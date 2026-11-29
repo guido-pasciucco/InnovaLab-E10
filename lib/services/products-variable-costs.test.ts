@@ -138,4 +138,45 @@ describe("deriveProductVariableCosts", () => {
       deriveProductVariableCosts(recipe, [{ ...supply, purchasePrice: null as unknown as string }]),
     ).toThrow(TypeError);
   });
+
+  it("keeps presentation costs identical when deriving through the shared helper", () => {
+    const flour: CatalogSupply = {
+      id: "flour",
+      kind: "supply",
+      purchasePrice: "100.00",
+      purchaseQuantity: "1",
+      purchaseUnit: "kg",
+    };
+    const packaging: CatalogSupply = {
+      id: "caja",
+      kind: "packaging",
+      purchasePrice: "50.00",
+      purchaseQuantity: "1",
+      purchaseUnit: "unidad",
+    };
+    const result = deriveProductVariableCosts(
+      {
+        yieldQuantity: "2",
+        recipe: [{ supplyId: "flour", supplyName: "Harina", quantity: "500", unit: "g" }],
+      },
+      [flour, packaging],
+      [
+        {
+          id: "p",
+          name: "Caja",
+          unitsPerPresentation: "6",
+          packaging: [{ supplyId: "caja", quantity: "2", unit: "docena" }],
+        },
+      ],
+    );
+
+    expect(result.variableCostsUnavailableCode).toBeNull();
+    expect(result.variableCosts).toMatchObject({
+      ingredientsCost: "50.00",
+      unitCost: "25.00",
+      presentations: [
+        { totalCost: "1350.00", packaging: [{ supplyId: "caja", quantity: "24", unit: "unidad" }] },
+      ],
+    });
+  });
 });
