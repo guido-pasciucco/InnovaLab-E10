@@ -14,7 +14,6 @@ import { supplies } from "@/lib/db/supplies/table";
 
 import { createUser, deleteUser, type CreatedUser } from "../../tests/support/factories/user";
 import { loadTestEnv } from "../../tests/support/test-env";
-import { backfillProductVariableCosts } from "./product-variable-cost-backfill";
 import {
   createProductService,
   deleteProductService,
@@ -109,34 +108,15 @@ async function makeProduct(
   );
 }
 
-async function persistedVariableCosts(productId: string) {
-  const [row] = await db
-    .select({
-      status: products.variableCostStatus,
-      unitAmount: products.variableCostUnitAmount,
-      unitNumerator: products.variableCostUnitNumerator,
-      unitDenominator: products.variableCostUnitDenominator,
-      recipeAmount: products.variableCostRecipeAmount,
-      recipeNumerator: products.variableCostRecipeNumerator,
-      recipeDenominator: products.variableCostRecipeDenominator,
-      unavailableCode: products.variableCostUnavailableCode,
-      calculatedAt: products.variableCostCalculatedAt,
-    })
-    .from(products)
-    .where(eq(products.id, productId));
-
-  if (!row) throw new Error("persisted product not found");
-  return row;
-}
-
-async function businessIdFor(userId: CreatedUser["id"]): Promise<string> {
-  const [business] = await db
-    .select({ id: businesses.id })
-    .from(businesses)
-    .where(eq(businesses.ownerUserId, userId))
-    .limit(1);
-  if (!business) throw new Error("test business was not created");
-  return business.id;
+async function costsOf(userId: CreatedUser["id"], productId: string) {
+  const product = await getProductService(userId, productId, db);
+  if (!product) throw new Error("product not found");
+  return {
+    unitCost: product.variableCosts?.unitCost ?? null,
+    ingredientsCost: product.variableCosts?.ingredientsCost ?? null,
+    exact: product.variableCosts?.exact ?? null,
+    unavailableCode: product.variableCostsUnavailableCode,
+  };
 }
 
 describe("products service", () => {
@@ -212,7 +192,7 @@ describe("products service", () => {
     await expect(listProductsService(user.id, db)).resolves.toHaveLength(0);
   });
 
-  it("persists rounded and exact current costs without using the rounded CVU as input", async () => {
+  it("computes rounded and exact costs without using the rounded value as input", async () => {
     const user = await makeUser();
     const supply = await makeSupply(user.id, {
       purchasePrice: "1.00",
@@ -231,20 +211,18 @@ describe("products service", () => {
     );
 
     expect(product.variableCosts?.unitCost).toBe("0.33");
-    await expect(persistedVariableCosts(product.id)).resolves.toMatchObject({
-      status: "ready",
-      unitAmount: "0.33",
-      unitNumerator: "1",
-      unitDenominator: "3",
-      recipeAmount: "1.00",
-      recipeNumerator: "1",
-      recipeDenominator: "1",
+    await expect(costsOf(user.id, product.id)).resolves.toMatchObject({
+      unitCost: "0.33",
+      ingredientsCost: "1.00",
+      exact: {
+        unitCost: { numerator: "1", denominator: "3" },
+        ingredientsCost: { numerator: "1", denominator: "1" },
+      },
       unavailableCode: null,
-      calculatedAt: expect.any(Date),
     });
   });
 
-  it("keeps zero as a ready current cost instead of an unavailable cost", async () => {
+  it("keeps zero as a computed cost instead of an unavailable one", async () => {
     const user = await makeUser();
     const supply = await makeSupply(user.id, {
       purchasePrice: "0.00",
@@ -253,16 +231,14 @@ describe("products service", () => {
     });
     const product = await makeProduct(user.id, supply.id, "unidad", "1");
 
-    await expect(persistedVariableCosts(product.id)).resolves.toMatchObject({
-      status: "ready",
-      unitAmount: "0.00",
-      unitNumerator: "0",
-      unitDenominator: "1",
+    await expect(costsOf(user.id, product.id)).resolves.toMatchObject({
+      unitCost: "0.00",
+      exact: { unitCost: { numerator: "0", denominator: "1" } },
       unavailableCode: null,
     });
   });
 
-  it("updates the persisted exact CVU when the recipe yield changes", async () => {
+  it("computes the new exact cost when the recipe yield changes", async () => {
     const user = await makeUser();
     const supply = await makeSupply(user.id, {
       purchasePrice: "1.00",
@@ -282,15 +258,13 @@ describe("products service", () => {
       db,
     );
 
-    await expect(persistedVariableCosts(product.id)).resolves.toMatchObject({
-      status: "ready",
-      unitAmount: "0.33",
-      unitNumerator: "1",
-      unitDenominator: "3",
+    await expect(costsOf(user.id, product.id)).resolves.toMatchObject({
+      unitCost: "0.33",
+      exact: { unitCost: { numerator: "1", denominator: "3" } },
     });
   });
 
-  it("keeps recipe and persisted CVU unchanged when an edit is rejected", async () => {
+  it("keeps the recipe unchanged when an edit is rejected", async () => {
     const user = await makeUser();
     const supply = await makeSupply(user.id, {
       purchasePrice: "1.00",
@@ -298,7 +272,6 @@ describe("products service", () => {
       purchaseUnit: "unidad",
     });
     const product = await makeProduct(user.id, supply.id, "unidad", "1");
-    const before = await persistedVariableCosts(product.id);
 
     await expect(
       updateProductService(
@@ -313,7 +286,6 @@ describe("products service", () => {
       ),
     ).rejects.toMatchObject({ code: "VALIDATION" });
 
-    await expect(persistedVariableCosts(product.id)).resolves.toEqual(before);
     await expect(getProductService(user.id, product.id, db)).resolves.toMatchObject({
       name: product.name,
       yieldQuantity: "12",
@@ -321,7 +293,7 @@ describe("products service", () => {
     });
   });
 
-  it("leaves a historical product pending without fabricating a cost", async () => {
+  it("reports a missing yield for a historical product without fabricating a cost", async () => {
     const user = await makeUser();
     const [business] = await db
       .insert(businesses)
@@ -335,54 +307,10 @@ describe("products service", () => {
       .returning();
     if (!legacy) throw new Error("historical product was not created");
 
-    await expect(persistedVariableCosts(legacy.id)).resolves.toMatchObject({
-      status: "pending",
-      unitAmount: null,
-      unitNumerator: null,
-      unitDenominator: null,
-      recipeAmount: null,
-      unavailableCode: null,
-      calculatedAt: null,
+    await expect(costsOf(user.id, legacy.id)).resolves.toMatchObject({
+      unitCost: null,
+      unavailableCode: "MISSING_YIELD",
     });
-  });
-
-  it("backfills pending products with a yield once and leaves ready results intact", async () => {
-    const user = await makeUser();
-    const supply = await makeSupply(user.id, {
-      purchasePrice: "1.00",
-      purchaseQuantity: "1",
-      purchaseUnit: "unidad",
-    });
-    const product = await makeProduct(user.id, supply.id, "unidad", "1");
-
-    await db
-      .update(products)
-      .set({
-        variableCostStatus: "pending",
-        variableCostUnitAmount: null,
-        variableCostUnitNumerator: null,
-        variableCostUnitDenominator: null,
-        variableCostRecipeAmount: null,
-        variableCostRecipeNumerator: null,
-        variableCostRecipeDenominator: null,
-        variableCostUnavailableCode: null,
-        variableCostCalculatedAt: null,
-      })
-      .where(eq(products.id, product.id));
-
-    const businessId = await businessIdFor(user.id);
-    await expect(backfillProductVariableCosts({ batchSize: 10, businessId }, db)).resolves.toEqual({
-      processed: 1,
-      nextAfterProductId: null,
-    });
-    const afterFirst = await persistedVariableCosts(product.id);
-    expect(afterFirst).toMatchObject({ status: "ready", unitAmount: "0.08" });
-
-    await expect(backfillProductVariableCosts({ batchSize: 10, businessId }, db)).resolves.toEqual({
-      processed: 0,
-      nextAfterProductId: null,
-    });
-    await expect(persistedVariableCosts(product.id)).resolves.toEqual(afterFirst);
   });
 
   it("normalizes a catalog alias to its canonical unit", async () => {

@@ -21,11 +21,6 @@ import { AppError } from "@/lib/errors/app-error";
 import { getSupplyUnit, getSupplyUnitFamily } from "@/lib/schemas/supplies/units";
 import type { VerifiedUserId } from "@/lib/services/auth";
 import { isSupplyUsedByPresentation } from "./presentations";
-import { recalculatePersistedProductVariableCostsTx } from "./products";
-import {
-  lockVariableCostSupplies,
-  runVariableCostTransaction,
-} from "./variable-cost-transaction";
 
 // Supply catalog persistence (ADR 0005: the catalog lives server-side only).
 // Input is validated with the server gate from lib/db, never with the client
@@ -85,45 +80,7 @@ export async function updateSupplyService(
 ): Promise<SupplyRow | null> {
   const supply = updateSupplyInputSchema.parse(input);
 
-  return runVariableCostTransaction(db, async (tx) => {
-    // Do not reveal recipe usage for a foreign or absent supply.
-    const [preliminaryOwner] = await tx
-      .select({ id: supplies.id })
-      .from(supplies)
-      .where(and(eq(supplies.id, supplyId), eq(supplies.userId, userId)))
-      .limit(1);
-    if (!preliminaryOwner) return null;
-
-    // Read the affected graph before locking it. Serializable isolation makes
-    // a concurrent recipe rewrite retry; the stable supply/product lock order
-    // prevents a stale catalog snapshot from committing.
-    const affectedRows = await tx
-      .select({ productId: products.id })
-      .from(productIngredients)
-      .innerJoin(products, eq(productIngredients.productId, products.id))
-      .innerJoin(businesses, eq(products.businessId, businesses.id))
-      .where(
-        and(
-          eq(productIngredients.supplyId, supplyId),
-          eq(products.isActive, true),
-          eq(businesses.ownerUserId, userId),
-        ),
-      );
-    const affectedProductIds = [...new Set(affectedRows.map((row) => row.productId))].sort();
-    const relatedIngredients =
-      affectedProductIds.length === 0
-        ? []
-        : await tx
-            .select({ supplyId: productIngredients.supplyId })
-            .from(productIngredients)
-            .where(inArray(productIngredients.productId, affectedProductIds));
-
-    const lockedSupplies = await lockVariableCostSupplies(tx, userId, [
-      supplyId,
-      ...relatedIngredients.map((ingredient) => ingredient.supplyId),
-    ]);
-    if (!lockedSupplies.some((locked) => locked.id === supplyId)) return null;
-
+  return db.transaction(async (tx) => {
     const [existing] = await tx
       .select()
       .from(supplies)
@@ -147,15 +104,6 @@ export async function updateSupplyService(
       }
     }
 
-    if (affectedProductIds.length > 0) {
-      await tx
-        .select({ id: products.id })
-        .from(products)
-        .where(inArray(products.id, affectedProductIds))
-        .orderBy(products.id)
-        .for("update");
-    }
-
     const [row] = await tx
       .update(supplies)
       .set({
@@ -169,13 +117,7 @@ export async function updateSupplyService(
       .where(and(eq(supplies.id, supplyId), eq(supplies.userId, userId)))
       .returning();
 
-    if (!row) return null;
-
-    for (const productId of affectedProductIds) {
-      await recalculatePersistedProductVariableCostsTx(tx, userId, productId);
-    }
-
-    return row;
+    return row ?? null;
   });
 }
 
