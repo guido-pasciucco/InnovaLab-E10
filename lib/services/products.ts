@@ -1,13 +1,8 @@
 import "server-only";
 
 import { and, eq, inArray } from "drizzle-orm";
-import {
-  adaptCatalogVariableCosts,
-  type CatalogPresentation,
-  type CatalogSupply,
-} from "@/lib/calc/adaptCatalogVariableCosts";
-import { calculateVariableCosts } from "@/lib/calc/calculateVariableCosts";
-import { convertRecipeQuantityToMinimumUnits } from "@/lib/calc/recipeUnits";
+import type { CatalogSupply } from "@/lib/calc/adaptCatalogVariableCosts";
+import { deriveProductCosts } from "@/lib/calc/deriveProductCosts";
 
 import {
   businesses,
@@ -71,94 +66,17 @@ export type PresentationForCost = {
  * Computes a current cost from source records without using rounded output.
  * Presentations are optional: the persisted product cost never includes them,
  * while the P12 view (#298) passes them to get each presentation's cost.
+ *
+ * The derivation lives in lib/calc so the product form can show the exact
+ * same value while the user is still editing the draft.
  */
 export function deriveProductVariableCosts(
   product: Pick<ProductItem, "yieldQuantity" | "recipe">,
   catalog: readonly CatalogSupply[],
   presentations: readonly PresentationForCost[] = [],
 ): ProductVariableCostsState {
-  if (product.yieldQuantity === null) {
-    return { variableCosts: null, variableCostsUnavailableCode: "MISSING_YIELD" };
-  }
-  if (product.recipe.length === 0) {
-    return { variableCosts: null, variableCostsUnavailableCode: null };
-  }
-
-  const catalogById = new Map(catalog.map((supply) => [supply.id, supply]));
-  const normalizedRecipe = product.recipe.map((ingredient) => {
-    const supply = catalogById.get(ingredient.supplyId);
-    if (!supply) return ingredient;
-
-    const quantity = convertRecipeQuantityToMinimumUnits(
-      ingredient.quantity,
-      ingredient.unit,
-    );
-    if (quantity === null) return null;
-
-    // The converted quantity is in the minimum unit of the line's catalog unit.
-    return { ...ingredient, quantity, unit: getSupplyUnit(ingredient.unit)!.minimumUnit };
-  });
-
-  if (normalizedRecipe.some((ingredient) => ingredient === null)) {
-    return { variableCosts: null, variableCostsUnavailableCode: "UNSUPPORTED_RECIPE_UNIT" };
-  }
-
-  const recipeForCost = normalizedRecipe as ProductItem["recipe"];
-
-  // Packaging lines are converted to the packaging's minimum unit, exactly like
-  // recipe lines (2 docenas → 24 unidades).
-  const presentationsForCost = presentations.map((presentation) => ({
-    ...presentation,
-    packaging: presentation.packaging.map((line) => {
-      const supply = catalogById.get(line.supplyId);
-      if (!supply) return line;
-
-      const quantity = convertRecipeQuantityToMinimumUnits(line.quantity, line.unit);
-      if (quantity === null) return null;
-
-      return { ...line, quantity, unit: getSupplyUnit(line.unit)!.minimumUnit };
-    }),
-  }));
-
-  if (
-    presentationsForCost.some((presentation) =>
-      presentation.packaging.some((line) => line === null),
-    )
-  ) {
-    return { variableCosts: null, variableCostsUnavailableCode: "UNSUPPORTED_RECIPE_UNIT" };
-  }
-
-  const usedSupplyIds = new Set([
-    ...product.recipe.map((ingredient) => ingredient.supplyId),
-    ...presentations.flatMap((presentation) =>
-      presentation.packaging.map((line) => line.supplyId),
-    ),
-  ]);
-
-  const adapted = adaptCatalogVariableCosts({
-    catalog: [...usedSupplyIds].flatMap((supplyId) => {
-      const supply = catalogById.get(supplyId);
-      return supply ? [supply] : [];
-    }),
-    recipe: {
-      yieldQuantity: product.yieldQuantity,
-      ingredients: recipeForCost.map((ingredient) => ({
-        supplyId: ingredient.supplyId,
-        quantity: ingredient.quantity,
-        unit: ingredient.unit,
-      })),
-    },
-    presentations: presentationsForCost as CatalogPresentation[],
-  });
-
-  if (!adapted.ok) {
-    return { variableCosts: null, variableCostsUnavailableCode: adapted.code };
-  }
-
-  const result = calculateVariableCosts(adapted.input);
-  return result.ok
-    ? { variableCosts: result, variableCostsUnavailableCode: null }
-    : { variableCosts: null, variableCostsUnavailableCode: result.code };
+  const { costs, unavailableCode } = deriveProductCosts(product, catalog, presentations);
+  return { variableCosts: costs, variableCostsUnavailableCode: unavailableCode };
 }
 
 // numeric(14,4) always returns four decimals ("250.0000"). The recipe form
