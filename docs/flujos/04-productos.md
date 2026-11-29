@@ -5,9 +5,9 @@ Alta y edición de productos, sus recetas y la capacidad mensual. Aquí se obtie
 ## Recorrido
 
 1. El usuario entra a **Productos** desde el menú, desde la página inicial o desde Insumos.
-2. Crea un producto con **nombre, receta, rendimiento y capacidad mensual**.
-3. La receta se arma eligiendo insumos ya cargados: por cada renglón se indica cantidad usada y su unidad.
-4. El sistema muestra el CVU en el mismo formulario y lo recalcula en vivo ante cualquier cambio.
+2. Crea un producto con **nombre, rendimiento y capacidad mensual** (2026-11-29: la receta ya no se carga en este paso).
+3. Desde el catálogo abre **Ingredientes** y arma la receta renglón por renglón, eligiendo insumos ya cargados y su cantidad y unidad. Cada renglón se guarda y se valida por separado.
+4. El sistema muestra el CVU en la pantalla de ingredientes y lo recalcula en vivo ante cualquier cambio. Un producto sin ingredientes se guarda igual y no tiene costo variable mientras tanto.
 5. Puede agregar cuantos productos quiera, editarlos o borrarlos. No hay cierre de lista.
 
 ## Datos del producto
@@ -15,7 +15,7 @@ Alta y edición de productos, sus recetas y la capacidad mensual. Aquí se obtie
 | Dato | Regla |
 | --- | --- |
 | Nombre | Texto libre. |
-| Receta | Uno o más renglones. Cada renglón = insumo del catálogo + cantidad usada + unidad de la cantidad usada. Sin campo "modo de compra". |
+| Receta | Cero o más renglones (2026-11-29: antes hacía falta al menos uno). Cada renglón = insumo del catálogo + cantidad usada + unidad de la cantidad usada, validados de a uno. Sin campo "modo de compra". |
 | Rendimiento | Un solo valor para toda la receta (no por renglón). Default `1`, debe ser > 0. Todas las cantidades se cargan para ese rendimiento. |
 | Capacidad mensual | Campo editable del formulario ("¿Cuántas unidades pensás fabricar este mes?"). No tiene pantalla propia ni entidad "plan del mes". |
 

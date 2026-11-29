@@ -1,4 +1,5 @@
 import { expect, test } from "../fixtures";
+import { createProductWithIngredient } from "../helpers/product";
 
 test("el catálogo de productos comparte el patrón de insumos", async ({
   authedPage,
@@ -60,20 +61,7 @@ test("busca productos por nombre y por insumo de la receta", async ({
   ).toBeVisible();
 
   async function createProduct(name: string, supply: string) {
-    await authedPage.goto("/products");
-    await authedPage.getByRole("button", { name: "+ Nuevo" }).click();
-    const dialog = authedPage.getByRole("dialog", { name: "Nuevo producto" });
-    await dialog.getByLabel("Nombre del producto").fill(name);
-    await dialog.getByLabel("Insumo").selectOption({ label: supply });
-    await dialog.getByLabel("Cantidad").fill("100");
-    await dialog.getByLabel("Unidad", { exact: true }).selectOption("g");
-    await dialog.getByLabel(/obtenés con esta receta/i).fill("12");
-    await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
-    await expect(
-      authedPage.getByRole("status").filter({
-        hasText: "Producto guardado en tu catálogo.",
-      }),
-    ).toBeVisible();
+    await createProductWithIngredient(authedPage, { name, supply, quantity: "100", unit: "g" });
   }
 
   await createProduct("Pan flauta", "Harina 000");
