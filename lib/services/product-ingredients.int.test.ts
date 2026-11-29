@@ -1,6 +1,4 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
-
 import { products } from "@/lib/db/business/table";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 

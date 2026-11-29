@@ -50,6 +50,7 @@ async function validateLine(
   tx: Tx,
   userId: VerifiedUserId,
   input: unknown,
+  fieldKey: "unit" | "recipe" = "unit",
 ): Promise<ValidatedLine> {
   const line = productIngredientInputSchema.parse(input);
   const [supply] = await tx
@@ -64,7 +65,7 @@ async function validateLine(
   if (!isRecipeUnitAllowed(getSupplyUnitFamily(supply.purchaseUnit), line.unit)) {
     throw new AppError("VALIDATION", {
       formErrors: [],
-      fieldErrors: { unit: [RECIPE_UNIT_FAMILY_MESSAGE] },
+      fieldErrors: { [fieldKey]: [RECIPE_UNIT_FAMILY_MESSAGE] },
     });
   }
 
@@ -72,7 +73,12 @@ async function validateLine(
 }
 
 /** @throws AppError VALIDATION when the supply is already in the recipe */
-async function rejectDuplicate(tx: Tx, productId: string, supplyId: string) {
+async function rejectDuplicate(
+  tx: Tx,
+  productId: string,
+  supplyId: string,
+  fieldKey: "supplyId" | "recipe" = "supplyId",
+) {
   const [existing] = await tx
     .select({ id: productIngredients.id })
     .from(productIngredients)
@@ -87,9 +93,41 @@ async function rejectDuplicate(tx: Tx, productId: string, supplyId: string) {
   if (existing) {
     throw new AppError("VALIDATION", {
       formErrors: [],
-      fieldErrors: { supplyId: [RECIPE_SUPPLY_DUPLICATE_MESSAGE] },
+      fieldErrors: { [fieldKey]: [RECIPE_SUPPLY_DUPLICATE_MESSAGE] },
     });
   }
+}
+
+type IngredientLine = { supplyId: string; quantity: string; unit: string };
+
+// Used by the product service when a caller still sends the whole recipe. The
+// product row owns the transaction; validation and writes stay here.
+export async function insertIngredientsTx(
+  tx: Tx,
+  userId: VerifiedUserId,
+  productId: string,
+  lines: readonly IngredientLine[],
+): Promise<void> {
+  for (const line of lines) {
+    const validated = await validateLine(tx, userId, line, "recipe");
+    await rejectDuplicate(tx, productId, validated.supplyId, "recipe");
+    await tx.insert(productIngredients).values({
+      productId,
+      supplyId: validated.supplyId,
+      quantity: validated.quantity,
+      unit: validated.unit,
+    });
+  }
+}
+
+export async function replaceIngredientsTx(
+  tx: Tx,
+  userId: VerifiedUserId,
+  productId: string,
+  lines: readonly IngredientLine[],
+): Promise<void> {
+  await tx.delete(productIngredients).where(eq(productIngredients.productId, productId));
+  await insertIngredientsTx(tx, userId, productId, lines);
 }
 
 export async function addProductIngredientService(
@@ -172,6 +210,19 @@ export async function removeProductIngredientService(
   });
 
   return removed ? getProductService(userId, productId, db) : null;
+}
+
+// Used by the supply-in-use dialog: drop one line without rewriting the whole
+// product. Leaving the recipe empty is allowed.
+export async function removeSupplyFromProductService(
+  userId: VerifiedUserId,
+  productId: string,
+  supplyId: string,
+  db: Db = getDrizzleClient(),
+): Promise<ProductItem | null> {
+  const product = await getProductService(userId, productId, db);
+  if (!product || !product.recipe.some((item) => item.supplyId === supplyId)) return null;
+  return removeProductIngredientService(userId, productId, supplyId, db);
 }
 
 export async function listProductIngredientsService(
