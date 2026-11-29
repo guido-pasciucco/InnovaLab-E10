@@ -12,6 +12,8 @@ SELECT
 FROM public.products p
 JOIN public.businesses b ON b.id = p.business_id
 WHERE b.owner_user_id = analyst.current_user_id();--> statement-breakpoint
+-- Recreating the view drops its privileges; restore the reader grant.
+GRANT SELECT ON analyst.products TO analyst_reader;--> statement-breakpoint
 COMMENT ON VIEW analyst.products IS 'Productos del emprendedor, uno por fila.';--> statement-breakpoint
 COMMENT ON COLUMN analyst.products.id IS 'Identificador del producto.';--> statement-breakpoint
 COMMENT ON COLUMN analyst.products.name IS 'Nombre del producto.';--> statement-breakpoint
