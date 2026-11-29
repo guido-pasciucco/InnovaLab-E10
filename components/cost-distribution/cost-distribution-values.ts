@@ -142,7 +142,7 @@ function unavailableNote(row: CostDistributionRow): string | null {
 
 function toRowView(row: CostDistributionRow): DistributionRowView {
   return {
-    id: row.productId,
+    id: row.rowId,
     name: row.name,
     capacity: formatCapacity(row.capacity),
     share: formatShare(row.share),

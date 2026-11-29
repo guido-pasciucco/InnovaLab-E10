@@ -30,10 +30,6 @@ import {
 import type { VerifiedUserId } from "@/lib/services/auth";
 import type { Tx } from "./calculations";
 import { deriveProductVariableCosts, getProductService, toFormQuantity } from "./products";
-import {
-  lockVariableCostSupplies,
-  runVariableCostTransaction,
-} from "./variable-cost-transaction";
 
 // Commercial presentations of a product (P12, #298). Owner scoping: a
 // presentation is reached through products → businesses.ownerUserId, and its
@@ -96,8 +92,7 @@ async function findOwnedPresentation(
   return row?.presentation ?? null;
 }
 
-// Validates packaging lines against the caller's catalog after locking those
-// rows, so a concurrent kind/unit change of the same packaging cannot pass.
+// Validates packaging lines against the caller's catalog.
 async function resolvePackaging(
   tx: Tx,
   userId: VerifiedUserId,
@@ -106,7 +101,10 @@ async function resolvePackaging(
   if (packaging.length === 0) return [];
 
   const ids = packaging.map((line) => line.supplyId);
-  const rows = await lockVariableCostSupplies(tx, userId, ids);
+  const rows = await tx
+    .select()
+    .from(supplies)
+    .where(and(eq(supplies.userId, userId), inArray(supplies.id, ids)));
 
   if (rows.length !== new Set(ids).size) {
     throw new AppError("SUPPLY_NOT_FOUND");
@@ -292,7 +290,7 @@ export async function createPresentationService(
 ): Promise<PresentationItem | null> {
   if (!isUuid(productId)) return null;
 
-  return runVariableCostTransaction(db, async (tx) => {
+  return db.transaction(async (tx) => {
     const owned = await findOwnedProductId(tx, userId, productId);
     if (!owned) return null;
 
@@ -308,7 +306,7 @@ export async function updatePresentationService(
 ): Promise<PresentationItem | null> {
   if (!isUuid(presentationId)) return null;
 
-  return runVariableCostTransaction(db, async (tx) => {
+  return db.transaction(async (tx) => {
     const existing = await findOwnedPresentation(tx, userId, presentationId);
     if (!existing) return null;
 
@@ -318,7 +316,7 @@ export async function updatePresentationService(
 
 // Used by the supply-in-use dialog: drop one packaging line from a
 // presentation, reusing the normal presentation update path so validation and
-// cost recomputation stay in one place.
+// cost computation stay in one place.
 export async function removePackagingFromPresentationService(
   userId: VerifiedUserId,
   presentationId: string,

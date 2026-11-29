@@ -20,8 +20,8 @@ verificación visual. No cambia cálculos, unidades, rendimiento ni persistencia
 | --- | --- |
 | En móvil, nombre y capacidad seguían en dos columnas: `FormGrid` ya trae `grid-cols-2` y la clase `grid-cols-1` no podía ganar. | `FormGrid` acepta `stackOnMobile` (por defecto `false`, así Insumos no cambia). El formulario lo usa para una columna en móvil y dos desde `sm`. |
 | En escritorio, el rótulo largo de capacidad desalineaba los inputs. | Se reserva el alto de dos líneas para los rótulos desde `sm`, sin cambiar los textos. |
-| Al editar, el importe del producto guardado parecía ya reflejar cambios sin guardar. | Si el formulario está sucio, el bloque pasa a `Último resultado guardado / Cambios sin guardar` y explica que se recalcula al guardar. El motor no se ejecuta en el cliente. |
 | **QA-297-01:** al modificar solo el rendimiento, el importe guardado seguía rotulado como vigente. | `setValue("yieldQuantity", …)` no marcaba `isDirty` (por defecto `shouldDirty: false`). Se agregó `shouldDirty: true` junto a `shouldValidate`, sin tocar el motor. El caso quedó cubierto por un test e2e específico. |
+| **2026-11-29:** había que guardar para ver el importe recalculado. | El formulario deriva el costo en vivo con la misma función pura que usa el servidor. Mientras hay cambios sin guardar, el bloque se rotula `Vista previa / Sin guardar` y muestra el valor guardado como referencia. |
 
 Estos puntos quedan cubiertos por `tests/e2e/products/visual-adaptation.spec.ts`.
 
@@ -42,7 +42,6 @@ Capturas del código final de este PR, tomadas con Playwright contra Supabase lo
 - `issue-288-formulario-movil-receta.png` — renglones de receta en móvil.
 - `issue-288-detalle-receta-costo.png` — detalle con rendimiento, capacidad y costo variable.
 - `issue-288-formulario-datos-incompletos.png` — errores de validación, capacidad sin cargar y resultado pendiente.
-- `issue-288-edicion-costo-guardado.png` — edición con cambios sin guardar: importe anterior marcado como *Último resultado guardado*.
 
 Para regenerarlas: `bun run dev` y recorrer `/products` → `+ Nuevo` / `Ver receta` / `Editar`.
 

@@ -41,6 +41,7 @@ describe("toCostDistributionView", () => {
         rows: [
           row({}),
           row({
+            rowId: "p2",
             productId: "p2",
             name: "Facturas",
             capacity: 20,
@@ -81,6 +82,7 @@ describe("toCostDistributionView", () => {
         rows: [
           row({}),
           row({
+            rowId: "p2",
             productId: "p2",
             name: "Sin receta",
             capacity: 20,
@@ -116,6 +118,7 @@ describe("toCostDistributionView", () => {
         rows: [
           row({}),
           row({
+            rowId: "p2",
             productId: "p2",
             name: "Sin capacidad",
             capacity: null,

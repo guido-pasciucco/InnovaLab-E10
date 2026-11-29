@@ -22,6 +22,8 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { saveProduct } from "@/app/(business)/products/actions";
+import type { CatalogSupply } from "@/lib/calc/adaptCatalogVariableCosts";
+import { deriveProductCosts } from "@/lib/calc/deriveProductCosts";
 import type {
   ProductFormValues,
   ProductItem,
@@ -157,6 +159,31 @@ export function ProductForm({
   const monthlyCapacity = useWatch({ control, name: "monthlyCapacity" });
   const showMonthlyCapacityWarning =
     isMonthlyCapacityMissing(monthlyCapacity);
+
+  // The form owns the catalog snapshot. Feed it to the same pure derivation
+  // the server uses on read so the preview and the saved amount cannot diverge.
+  const catalog = useMemo<CatalogSupply[]>(
+    () =>
+      supplies.map((supply) => ({
+        id: supply.id,
+        kind: "supply",
+        purchasePrice: supply.purchasePrice,
+        purchaseQuantity: supply.purchaseQuantity,
+        purchaseUnit: supply.purchaseUnit,
+      })),
+    [supplies],
+  );
+
+  const costPreview = useMemo(() => {
+    const draft = schema.safeParse({
+      name: productName ?? "",
+      monthlyCapacity: monthlyCapacity ?? "",
+      yieldQuantity: yieldQuantity ?? "",
+      recipe: recipeValues ?? [],
+    });
+
+    return draft.success ? deriveProductCosts(draft.data, catalog) : null;
+  }, [catalog, monthlyCapacity, productName, recipeValues, schema, yieldQuantity]);
 
   const hasServerFieldErrors = useServerFieldErrors(state, setError, SERVER_FIELDS);
   const isSubmittingRef = useRef(false);
@@ -410,16 +437,16 @@ export function ProductForm({
         id={`${sectionId}-cost`}
         eyebrow="Costeo"
         title="Costo variable"
-        description="Se calcula con los ingredientes de la receta y el rendimiento; no se edita acá."
+        description="Se calcula con los ingredientes de la receta y el rendimiento, y se actualiza mientras editás."
       >
         <VariableCostResult
-          costs={product?.variableCosts ?? null}
-          unavailableCode={product?.variableCostsUnavailableCode ?? null}
-          pending={!product}
-          // Only the saved calculation is available on the client; when the
-          // form is dirty we label it as the previous result instead of
-          // implying it already reflects the edits (#288 QA).
-          stale={Boolean(product && isDirty && product.variableCosts)}
+          costs={costPreview?.costs ?? product?.variableCosts ?? null}
+          unavailableCode={
+            costPreview?.unavailableCode ?? product?.variableCostsUnavailableCode ?? null
+          }
+          preview={isDirty && costPreview?.costs != null}
+          savedCosts={isDirty ? (product?.variableCosts ?? null) : null}
+          stale={Boolean(product && isDirty && !costPreview?.costs && product.variableCosts)}
         />
       </FormSection>
 

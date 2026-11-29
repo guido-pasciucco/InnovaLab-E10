@@ -57,6 +57,8 @@ export function toRecipeSupplyOptions(
     id: string;
     name: string;
     kind: string;
+    purchasePrice: string;
+    purchaseQuantity: string;
     purchaseUnit: string;
   }[],
 ): RecipeSupplyOption[] {
@@ -67,6 +69,9 @@ export function toRecipeSupplyOptions(
       name: supply.name,
       family: getSupplyUnitFamily(supply.purchaseUnit),
       defaultUnit: getSupplyUnitBasis(supply.purchaseUnit)?.minimumUnit ?? "",
+      purchasePrice: supply.purchasePrice,
+      purchaseQuantity: supply.purchaseQuantity,
+      purchaseUnit: supply.purchaseUnit,
     }));
 }
 
@@ -150,10 +155,14 @@ export type ProductItem = {
     | null;
 };
 
-// Minimal shape the recipe selector needs from the supply catalog.
+// Catalog snapshot for the form: the selector needs the unit family and the
+// live cost preview needs the purchase price, quantity and unit.
 export type RecipeSupplyOption = {
   id: string;
   name: string;
   family: SupplyUnitFamily | null;
   defaultUnit: string;
+  purchasePrice: string;
+  purchaseQuantity: string;
+  purchaseUnit: string;
 };

@@ -6,8 +6,8 @@ import { createProductFormSchema, toRecipeSupplyOptions } from "./products";
 // Messages are defined once in the schema and shown by RHF in the client.
 // The server reuses the same field rules when persistence lands.
 const supplyOptions: RecipeSupplyOption[] = [
-  { id: "supply-harina", name: "Harina 000", family: "mass", defaultUnit: "g" },
-  { id: "supply-sal", name: "Sal", family: "mass", defaultUnit: "g" },
+  { id: "supply-harina", name: "Harina 000", family: "mass", defaultUnit: "g", purchasePrice: "100.00", purchaseQuantity: "1", purchaseUnit: "kg" },
+  { id: "supply-sal", name: "Sal", family: "mass", defaultUnit: "g", purchasePrice: "10.00", purchaseQuantity: "1", purchaseUnit: "kg" },
 ];
 const schema = createProductFormSchema(supplyOptions);
 
@@ -157,7 +157,7 @@ describe("createProductFormSchema", () => {
 
   it("rejects any unit for a supply without a catalog family", () => {
     const options: RecipeSupplyOption[] = [
-      { id: "supply-legacy", name: "Harina", family: null, defaultUnit: "" },
+      { id: "supply-legacy", name: "Harina", family: null, defaultUnit: "", purchasePrice: "10.00", purchaseQuantity: "1", purchaseUnit: "bolsa" },
     ];
 
     expect(
@@ -311,18 +311,24 @@ describe("toRecipeSupplyOptions", () => {
           id: "supply-harina",
           name: "Harina 000",
           kind: "supply",
+          purchasePrice: "100.00",
+          purchaseQuantity: "1",
           purchaseUnit: "kg",
         },
         {
           id: "packaging-caja",
           name: "Caja de 6",
           kind: "packaging",
+          purchasePrice: "50.00",
+          purchaseQuantity: "1",
           purchaseUnit: "caja",
         },
         {
           id: "supply-sal",
           name: "Sal",
           kind: "supply",
+          purchasePrice: "10.00",
+          purchaseQuantity: "1",
           purchaseUnit: "kg",
         },
       ]),
@@ -332,8 +338,19 @@ describe("toRecipeSupplyOptions", () => {
         name: "Harina 000",
         family: "mass",
         defaultUnit: "g",
+        purchasePrice: "100.00",
+        purchaseQuantity: "1",
+        purchaseUnit: "kg",
       },
-      { id: "supply-sal", name: "Sal", family: "mass", defaultUnit: "g" },
+      {
+        id: "supply-sal",
+        name: "Sal",
+        family: "mass",
+        defaultUnit: "g",
+        purchasePrice: "10.00",
+        purchaseQuantity: "1",
+        purchaseUnit: "kg",
+      },
     ]);
   });
 
@@ -344,6 +361,8 @@ describe("toRecipeSupplyOptions", () => {
           id: "packaging-caja",
           name: "Caja de 6",
           kind: "packaging",
+          purchasePrice: "50.00",
+          purchaseQuantity: "1",
           purchaseUnit: "caja",
         },
       ]),
@@ -357,6 +376,8 @@ describe("toRecipeSupplyOptions", () => {
           id: "supply-legacy",
           name: "Harina",
           kind: "supply",
+          purchasePrice: "10.00",
+          purchaseQuantity: "1",
           purchaseUnit: "bolsa",
         },
       ]),
@@ -366,6 +387,9 @@ describe("toRecipeSupplyOptions", () => {
         name: "Harina",
         family: null,
         defaultUnit: "",
+        purchasePrice: "10.00",
+        purchaseQuantity: "1",
+        purchaseUnit: "bolsa",
       },
     ]);
   });

@@ -27,7 +27,7 @@ async function savedUnitCost(page: Page): Promise<string> {
   return ((await result.locator("p.text-2xl").textContent()) ?? "").trim();
 }
 
-test("el formulario es responsive, alinea los campos y no anticipa el costo recalculado", async ({
+test("el formulario es responsive, alinea los campos y anticipa el costo recalculado", async ({
   authedPage,
 }) => {
   await authedPage.setViewportSize({ width: 1440, height: 1400 });
@@ -99,16 +99,17 @@ test("el formulario es responsive, alinea los campos y no anticipa el costo reca
   await authedPage.keyboard.press("Escape");
   await expect(detail).toHaveCount(0);
 
-  // Editing an ingredient keeps the old amount, explicitly marked as saved.
+  // Editing an ingredient previews the new amount without saving it.
   await authedPage.getByRole("button", { name: "Editar Alfajores" }).click();
   dialog = authedPage.getByRole("dialog", { name: "Editar producto" });
   await dialog.getByLabel("Cantidad").first().fill("500");
   const result = authedPage.getByRole("region", {
     name: "Costo variable calculado",
   });
-  await expect(result).toContainText("Último resultado guardado");
-  await expect(result).toContainText("Cambios sin guardar");
-  expect(await savedUnitCost(authedPage)).toBe(savedAmount);
+  await expect(result).toContainText("Vista previa");
+  await expect(result).toContainText("Sin guardar");
+  await expect(result).toContainText(`Guardado: ${savedAmount}`);
+  expect(await savedUnitCost(authedPage)).not.toBe(savedAmount);
 
   // Only after saving does the detail show the recalculated amount.
   await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
@@ -126,7 +127,7 @@ test("el formulario es responsive, alinea los campos y no anticipa el costo reca
 // QA-297-01: yieldQuantity goes through setValue(), which does not mark the
 // form dirty unless shouldDirty is requested. Changing only the yield must
 // still label the previous calculation as saved.
-test("marca el costo guardado como desactualizado al cambiar solo el rendimiento", async ({
+test("muestra la vista previa al cambiar solo el rendimiento", async ({
   authedPage,
 }) => {
   await authedPage.setViewportSize({ width: 1440, height: 1100 });
@@ -152,6 +153,6 @@ test("marca el costo guardado como desactualizado al cambiar solo el rendimiento
   const result = authedPage.getByRole("region", {
     name: "Costo variable calculado",
   });
-  await expect(result).toContainText("Último resultado guardado");
-  await expect(result).toContainText("Cambios sin guardar");
+  await expect(result).toContainText("Vista previa");
+  await expect(result).toContainText("Sin guardar");
 });
