@@ -34,10 +34,6 @@ import {
 } from "@/lib/schemas/supplies/units";
 import type { VerifiedUserId } from "@/lib/services/auth";
 import { getOrCreateDefaultBusiness, type Tx } from "./calculations";
-import {
-  lockVariableCostSupplies,
-  runVariableCostTransaction,
-} from "./variable-cost-transaction";
 
 // Product + recipe persistence for the catalog (#255). Owner scoping:
 // products are reached through businesses.ownerUserId and recipe lines through
@@ -62,18 +58,6 @@ export type ProductVariableCostsState = Pick<
   ProductItem,
   "variableCosts" | "variableCostsUnavailableCode"
 >;
-
-type PersistedVariableCosts = {
-  variableCostStatus: "pending" | "ready" | "unavailable";
-  variableCostUnitAmount: string | null;
-  variableCostUnitNumerator: string | null;
-  variableCostUnitDenominator: string | null;
-  variableCostRecipeAmount: string | null;
-  variableCostRecipeNumerator: string | null;
-  variableCostRecipeDenominator: string | null;
-  variableCostUnavailableCode: string | null;
-  variableCostCalculatedAt: Date | null;
-};
 
 /** A presentation as the cost engine reads it: units plus packaging lines. */
 export type PresentationForCost = {
@@ -177,38 +161,6 @@ export function deriveProductVariableCosts(
     : { variableCosts: null, variableCostsUnavailableCode: result.code };
 }
 
-function persistenceFromVariableCosts(
-  state: ProductVariableCostsState,
-): PersistedVariableCosts {
-  if (state.variableCosts) {
-    const { exact, unitCost, ingredientsCost } = state.variableCosts;
-    return {
-      variableCostStatus: "ready",
-      variableCostUnitAmount: unitCost,
-      variableCostUnitNumerator: exact.unitCost.numerator,
-      variableCostUnitDenominator: exact.unitCost.denominator,
-      variableCostRecipeAmount: ingredientsCost,
-      variableCostRecipeNumerator: exact.ingredientsCost.numerator,
-      variableCostRecipeDenominator: exact.ingredientsCost.denominator,
-      variableCostUnavailableCode: null,
-      variableCostCalculatedAt: new Date(),
-    };
-  }
-
-  return {
-    variableCostStatus:
-      state.variableCostsUnavailableCode === null ? "pending" : "unavailable",
-    variableCostUnitAmount: null,
-    variableCostUnitNumerator: null,
-    variableCostUnitDenominator: null,
-    variableCostRecipeAmount: null,
-    variableCostRecipeNumerator: null,
-    variableCostRecipeDenominator: null,
-    variableCostUnavailableCode: state.variableCostsUnavailableCode,
-    variableCostCalculatedAt: new Date(),
-  };
-}
-
 // numeric(14,4) always returns four decimals ("250.0000"). The recipe form
 // accepts up to four and must be able to round-trip the saved value, so the API
 // trims trailing zeros without changing the stored precision.
@@ -240,117 +192,23 @@ function toProductItem(
   };
 }
 
-function persistedVariableCosts(product: Product): ProductVariableCostsState {
-  if (
-    product.variableCostStatus === "ready" &&
-    product.variableCostUnitAmount !== null &&
-    product.variableCostUnitNumerator !== null &&
-    product.variableCostUnitDenominator !== null &&
-    product.variableCostRecipeAmount !== null &&
-    product.variableCostRecipeNumerator !== null &&
-    product.variableCostRecipeDenominator !== null
-  ) {
-    const unitRatio =
-      product.variableCostUnitDenominator === "1"
-        ? product.variableCostUnitNumerator
-        : `${product.variableCostUnitNumerator}/${product.variableCostUnitDenominator}`;
-
-    return {
-      variableCosts: {
-        ok: true,
-        ingredientsCost: product.variableCostRecipeAmount,
-        recipeYield: toYieldQuantity(product.yieldQuantity) ?? "",
-        unitCost: product.variableCostUnitAmount,
-        unitCostCalculationValue: unitRatio,
-        exact: {
-          ingredientsCost: {
-            numerator: product.variableCostRecipeNumerator,
-            denominator: product.variableCostRecipeDenominator,
-          },
-          unitCost: {
-            numerator: product.variableCostUnitNumerator,
-            denominator: product.variableCostUnitDenominator,
-          },
-        },
-        presentations: [],
-      },
-      variableCostsUnavailableCode: null,
-    };
-  }
-
-  return {
-    variableCosts: null,
-    variableCostsUnavailableCode:
-      product.variableCostStatus === "unavailable"
-        ? (product.variableCostUnavailableCode as ProductItem["variableCostsUnavailableCode"])
-        : null,
-  };
-}
-
-/**
- * Stores the exact current variable-cost result in the caller's transaction.
- * It deliberately receives `tx`: create/update and their derived values either
- * commit together or roll back together; it never starts a nested transaction.
- * A future supply-update path must use this same helper after acquiring its
- * supply/product locks in the documented global order.
- */
-export async function persistProductVariableCostsTx(
-  tx: Tx,
+// The catalog is loaded inside each request and passed to the pure cost engine.
+// Nothing derived is stored: every reader computes the same number from the
+// same source records, so a price change cannot leave a stale value behind.
+async function loadCatalog(
+  db: Db | Tx,
   userId: VerifiedUserId,
-  product: Product,
-  ingredients: ProductIngredient[],
-  suppliesById: Map<string, RecipeSupply>,
-): Promise<ProductVariableCostsState> {
-  const item = toProductItem(product, ingredients, suppliesById);
-  const catalog = await tx.select().from(supplies).where(eq(supplies.userId, userId));
-  const state = deriveProductVariableCosts(item, catalog);
-
-  await tx
-    .update(products)
-    .set(persistenceFromVariableCosts(state))
-    .where(eq(products.id, product.id));
-
-  return state;
-}
-
-/** Recalculates one already-locked product from the persisted catalog. */
-export async function recalculatePersistedProductVariableCostsTx(
-  tx: Tx,
-  userId: VerifiedUserId,
-  productId: string,
-): Promise<ProductVariableCostsState | null> {
-  const [row] = await tx
-    .select({ product: products })
-    .from(products)
-    .innerJoin(businesses, eq(products.businessId, businesses.id))
-    .where(
-      and(
-        eq(products.id, productId),
-        eq(businesses.ownerUserId, userId),
-        eq(products.isActive, true),
-      ),
-    )
-    .limit(1);
-
-  if (!row) return null;
-
-  const ingredients = await tx
-    .select()
-    .from(productIngredients)
-    .where(eq(productIngredients.productId, productId))
-    .orderBy(productIngredients.createdAt, productIngredients.id);
-  const catalog = await tx.select().from(supplies).where(eq(supplies.userId, userId));
-  const suppliesById = new Map(
-    catalog.map((supply) => [
-      supply.id,
-      {
-        name: supply.name,
-        purchaseUnit: supply.purchaseUnit,
-      },
-    ]),
-  );
-
-  return persistProductVariableCostsTx(tx, userId, row.product, ingredients, suppliesById);
+): Promise<CatalogSupply[]> {
+  return db
+    .select({
+      id: supplies.id,
+      kind: supplies.kind,
+      purchasePrice: supplies.purchasePrice,
+      purchaseQuantity: supplies.purchaseQuantity,
+      purchaseUnit: supplies.purchaseUnit,
+    })
+    .from(supplies)
+    .where(eq(supplies.userId, userId));
 }
 
 async function mapRecipeRows(
@@ -480,6 +338,8 @@ export async function listProductsService(
     recipesByProduct.set(ingredient.productId, recipe);
   }
 
+  const catalog = await loadCatalog(db, userId);
+
   return productRows.map(({ product }) => {
     const item: ProductItem = {
       id: product.id,
@@ -490,7 +350,7 @@ export async function listProductsService(
       variableCosts: null,
       variableCostsUnavailableCode: null,
     };
-    return { ...item, ...persistedVariableCosts(product) };
+    return { ...item, ...deriveProductVariableCosts(item, catalog) };
   });
 }
 
@@ -525,7 +385,8 @@ export async function getProductService(
     variableCostsUnavailableCode: null,
     recipe: await mapRecipeRows(db, productId),
   };
-  return { ...item, ...persistedVariableCosts(row.product) };
+  const catalog = await loadCatalog(db, userId);
+  return { ...item, ...deriveProductVariableCosts(item, catalog) };
 }
 
 export async function createProductService(
@@ -535,15 +396,7 @@ export async function createProductService(
 ): Promise<ProductItem> {
   const data = saveProductInputSchema.parse(input);
 
-  return runVariableCostTransaction(db, async (tx) => {
-    const lockedSupplies = await lockVariableCostSupplies(
-      tx,
-      userId,
-      data.recipe.map((item) => item.supplyId),
-    );
-    if (lockedSupplies.length !== new Set(data.recipe.map((item) => item.supplyId)).size) {
-      throw new AppError("SUPPLY_NOT_FOUND");
-    }
+  return db.transaction(async (tx) => {
     const suppliesById = await resolveRecipeSupplies(userId, data.recipe, tx);
     const recipe = resolveRecipeUnits(data.recipe, suppliesById);
     const business = await getOrCreateDefaultBusiness(tx, userId);
@@ -577,14 +430,8 @@ export async function createProductService(
       .returning();
 
     const item = toProductItem(product, ingredients, suppliesById);
-    const variableCosts = await persistProductVariableCostsTx(
-      tx,
-      userId,
-      product,
-      ingredients,
-      suppliesById,
-    );
-    return { ...item, ...variableCosts };
+    const catalog = await loadCatalog(tx, userId);
+    return { ...item, ...deriveProductVariableCosts(item, catalog) };
   });
 }
 
@@ -596,7 +443,7 @@ export async function updateProductService(
 ): Promise<ProductItem | null> {
   const data = saveProductInputSchema.parse(input);
 
-  return runVariableCostTransaction(db, async (tx) => {
+  return db.transaction(async (tx) => {
     // Preserve the public not-found contract before inspecting recipe rows of
     // a product that might belong to another owner.
     const [preliminaryOwner] = await tx
@@ -616,21 +463,6 @@ export async function updateProductService(
       return null;
     }
 
-    const existingRecipe = await tx
-      .select({ supplyId: productIngredients.supplyId })
-      .from(productIngredients)
-      .where(eq(productIngredients.productId, productId));
-    const lockedSupplies = await lockVariableCostSupplies(tx, userId, [
-      ...existingRecipe.map((item) => item.supplyId),
-      ...data.recipe.map((item) => item.supplyId),
-    ]);
-    const expectedSupplyCount = new Set([
-      ...existingRecipe.map((item) => item.supplyId),
-      ...data.recipe.map((item) => item.supplyId),
-    ]).size;
-    if (lockedSupplies.length !== expectedSupplyCount) {
-      throw new AppError("SUPPLY_NOT_FOUND");
-    }
     const [owned] = await tx
       .select({ id: products.id })
       .from(products)
@@ -686,20 +518,14 @@ export async function updateProductService(
       .returning();
 
     const item = toProductItem(product, ingredients, suppliesById);
-    const variableCosts = await persistProductVariableCostsTx(
-      tx,
-      userId,
-      product,
-      ingredients,
-      suppliesById,
-    );
-    return { ...item, ...variableCosts };
+    const catalog = await loadCatalog(tx, userId);
+    return { ...item, ...deriveProductVariableCosts(item, catalog) };
   });
 }
 
 // Used by the supply-in-use dialog: drop one ingredient from a recipe without
 // making the user rewrite the whole product. It reuses the normal update path
-// so locking, unit resolution and CVU recalculation stay in one place.
+// so unit resolution and cost computation stay in one place.
 /** @throws AppError PRODUCT_NOT_FOUND | PRODUCT_RECIPE_NEEDS_INGREDIENT */
 export async function removeSupplyFromProductService(
   userId: VerifiedUserId,

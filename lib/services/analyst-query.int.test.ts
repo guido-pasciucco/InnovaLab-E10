@@ -66,7 +66,7 @@ describe("runAnalystQueryService results", () => {
   it("returns dates, numerics, big integers, booleans and nulls as JSON safe values", async () => {
     const result = await runAnalystQueryService(
       userA.id,
-      "select created_at, count(*) over () as n, variable_cost_unit_amount, is_active, sku_or_slug from analyst.products",
+      "select created_at, count(*) over () as n, yield_quantity, is_active, sku_or_slug from analyst.products",
       {},
       db,
     );
@@ -74,7 +74,7 @@ describe("runAnalystQueryService results", () => {
     const [row] = result.rows;
     expect(typeof row.created_at).toBe("string");
     expect(["string", "number"]).toContain(typeof row.n);
-    expect(row.variable_cost_unit_amount).toBeNull();
+    expect(row.yield_quantity).toBeNull();
     expect(row.is_active).toBe(true);
     expect(JSON.parse(JSON.stringify(result.rows))).toEqual(result.rows);
   });
