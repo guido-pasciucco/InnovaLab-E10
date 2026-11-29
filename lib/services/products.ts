@@ -34,10 +34,24 @@ import {
 } from "@/lib/schemas/supplies/units";
 import type { VerifiedUserId } from "@/lib/services/auth";
 import { getOrCreateDefaultBusiness, type Tx } from "./calculations";
+import { recordChanges, type CollectionChangeSpec } from "./change-log";
 import {
   lockVariableCostSupplies,
   runVariableCostTransaction,
 } from "./variable-cost-transaction";
+
+// Recipe rows are rewritten on every save, so their surrogate ids are not
+// stable. The change log keys each line by the business key instead.
+function recipeChangeCollection(productId: string): Record<string, CollectionChangeSpec> {
+  return {
+    recipe: {
+      entityType: "ProductIngredient",
+      keyField: "supplyId",
+      fields: ["quantity", "unit"],
+      idPrefix: `${productId}:`,
+    },
+  };
+}
 
 // Product + recipe persistence for the catalog (#255). Owner scoping:
 // products are reached through businesses.ownerUserId and recipe lines through
@@ -576,6 +590,23 @@ export async function createProductService(
       )
       .returning();
 
+    await recordChanges(tx, userId, {
+      entityType: "Product",
+      entityId: product.id,
+      before: null,
+      after: {
+        name: product.name,
+        monthlyCapacity: product.monthlyCapacity,
+        yieldQuantity: product.yieldQuantity,
+        recipe: ingredients.map((item) => ({
+          supplyId: item.supplyId,
+          quantity: item.quantity,
+          unit: item.unit,
+        })),
+      },
+      collections: recipeChangeCollection(product.id),
+    });
+
     const item = toProductItem(product, ingredients, suppliesById);
     const variableCosts = await persistProductVariableCostsTx(
       tx,
@@ -599,8 +630,8 @@ export async function updateProductService(
   return runVariableCostTransaction(db, async (tx) => {
     // Preserve the public not-found contract before inspecting recipe rows of
     // a product that might belong to another owner.
-    const [preliminaryOwner] = await tx
-      .select({ id: products.id })
+    const [existingProduct] = await tx
+      .select({ product: products })
       .from(products)
       .innerJoin(businesses, eq(products.businessId, businesses.id))
       .where(
@@ -612,12 +643,16 @@ export async function updateProductService(
       )
       .limit(1);
 
-    if (!preliminaryOwner) {
+    if (!existingProduct) {
       return null;
     }
 
     const existingRecipe = await tx
-      .select({ supplyId: productIngredients.supplyId })
+      .select({
+        supplyId: productIngredients.supplyId,
+        quantity: productIngredients.quantity,
+        unit: productIngredients.unit,
+      })
       .from(productIngredients)
       .where(eq(productIngredients.productId, productId));
     const lockedSupplies = await lockVariableCostSupplies(tx, userId, [
@@ -685,6 +720,29 @@ export async function updateProductService(
       )
       .returning();
 
+    const previousProduct = existingProduct.product;
+    await recordChanges(tx, userId, {
+      entityType: "Product",
+      entityId: productId,
+      before: {
+        name: previousProduct.name,
+        monthlyCapacity: previousProduct.monthlyCapacity,
+        yieldQuantity: previousProduct.yieldQuantity,
+        recipe: existingRecipe,
+      },
+      after: {
+        name: product.name,
+        monthlyCapacity: product.monthlyCapacity,
+        yieldQuantity: product.yieldQuantity,
+        recipe: ingredients.map((item) => ({
+          supplyId: item.supplyId,
+          quantity: item.quantity,
+          unit: item.unit,
+        })),
+      },
+      collections: recipeChangeCollection(productId),
+    });
+
     const item = toProductItem(product, ingredients, suppliesById);
     const variableCosts = await persistProductVariableCostsTx(
       tx,
@@ -738,7 +796,7 @@ export async function deleteProductService(
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const [owned] = await tx
-      .select({ id: products.id })
+      .select({ product: products })
       .from(products)
       .innerJoin(businesses, eq(products.businessId, businesses.id))
       .where(
@@ -753,6 +811,15 @@ export async function deleteProductService(
     if (!owned) {
       return false;
     }
+
+    const beforeRecipe = await tx
+      .select({
+        supplyId: productIngredients.supplyId,
+        quantity: productIngredients.quantity,
+        unit: productIngredients.unit,
+      })
+      .from(productIngredients)
+      .where(eq(productIngredients.productId, productId));
 
     const presentationRows = await tx
       .select({ id: presentations.id })
@@ -777,6 +844,20 @@ export async function deleteProductService(
       .update(products)
       .set({ isActive: false, updatedAt: new Date() })
       .where(eq(products.id, productId));
+
+    const previousProduct = owned.product;
+    await recordChanges(tx, userId, {
+      entityType: "Product",
+      entityId: productId,
+      before: {
+        name: previousProduct.name,
+        monthlyCapacity: previousProduct.monthlyCapacity,
+        yieldQuantity: previousProduct.yieldQuantity,
+        recipe: beforeRecipe,
+      },
+      after: null,
+      collections: recipeChangeCollection(productId),
+    });
 
     return true;
   });
