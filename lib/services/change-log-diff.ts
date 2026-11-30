@@ -17,6 +17,7 @@ export type CollectionChangeSpec = {
 export type BuildChangeRowsInput = {
   changeSetId: string;
   userId: string;
+  businessId: string;
   entityType: string;
   entityId: string;
   before: ChangeState | null;
@@ -31,6 +32,7 @@ export type BuildChangeRowsInput = {
 export type ChangeRow = {
   changeSetId: string;
   userId: string;
+  businessId: string;
   entityType: string;
   entityId: string;
   field: string;
@@ -110,6 +112,7 @@ export function buildChangeRows(input: BuildChangeRowsInput): ChangeRow[] {
   const metadata = {
     changeSetId: input.changeSetId,
     userId: input.userId,
+    businessId: input.businessId,
     actorId: input.actorId ?? null,
     reason: input.reason ?? null,
     requestId: input.requestId ?? null,

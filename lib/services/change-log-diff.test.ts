@@ -4,12 +4,14 @@ import { buildChangeRows } from "./change-log-diff";
 
 const changeSetId = "00000000-0000-4000-8000-000000000001";
 const userId = "00000000-0000-4000-8000-000000000002";
+const businessId = "00000000-0000-4000-8000-000000000005";
 const productId = "00000000-0000-4000-8000-000000000003";
 const flourId = "00000000-0000-4000-8000-000000000004";
 
 const base = {
   changeSetId,
   userId,
+  businessId,
   entityType: "Supply",
   entityId: "supply-1",
   actorId: null,

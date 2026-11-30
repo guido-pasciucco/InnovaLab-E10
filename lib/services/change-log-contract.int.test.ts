@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { and, eq, sql } from "drizzle-orm";
 
+import { businesses } from "@/lib/db/business/table";
 import { changes } from "@/lib/db/changes/table";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 
@@ -62,6 +63,20 @@ async function makeUser(): Promise<CreatedUser> {
   return user;
 }
 
+async function businessIdFor(userId: string) {
+  const [existing] = await db
+    .select({ id: businesses.id })
+    .from(businesses)
+    .where(eq(businesses.ownerUserId, userId))
+    .limit(1);
+  if (existing) return existing.id;
+  const [created] = await db
+    .insert(businesses)
+    .values({ name: "Mi negocio", ownerUserId: userId })
+    .returning({ id: businesses.id });
+  return created.id;
+}
+
 async function rejectionMessages(promise: Promise<unknown>): Promise<string> {
   try {
     await promise;
@@ -98,8 +113,8 @@ describe("change log contract probes", () => {
     const entityId = randomUUID();
     const exact = "0.123456789012345678901234567891";
 
-    await db.transaction((tx) =>
-      recordChanges(tx, user.id, {
+    await db.transaction(async (tx) =>
+      recordChanges(tx, user.id, { businessId: await businessIdFor(user.id),
         entityType: "Supply",
         entityId,
         before: null,
@@ -179,8 +194,8 @@ describe("change log contract probes", () => {
     const from = new Date(Date.now() - 60_000);
     const to = new Date(Date.now() + 60_000);
 
-    await db.transaction((tx) =>
-      recordChanges(tx, owner.id, {
+    await db.transaction(async (tx) =>
+      recordChanges(tx, owner.id, { businessId: await businessIdFor(owner.id),
         entityType: "Supply",
         entityId,
         before: null,
@@ -245,8 +260,8 @@ describe("change log contract probes", () => {
   it("rejects raw SQL UPDATE and DELETE on the history table", async () => {
     const user = await makeUser();
 
-    await db.transaction((tx) =>
-      recordChanges(tx, user.id, {
+    await db.transaction(async (tx) =>
+      recordChanges(tx, user.id, { businessId: await businessIdFor(user.id),
         entityType: "Supply",
         entityId: "immutable",
         before: null,
@@ -270,8 +285,8 @@ describe("change log contract probes", () => {
   it("leaves the stored row byte-identical after rejected UPDATE and DELETE", async () => {
     const user = await makeUser();
 
-    await db.transaction((tx) =>
-      recordChanges(tx, user.id, {
+    await db.transaction(async (tx) =>
+      recordChanges(tx, user.id, { businessId: await businessIdFor(user.id),
         entityType: "Supply",
         entityId: "immutable-bytes",
         before: null,

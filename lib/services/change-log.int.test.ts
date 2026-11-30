@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { eq } from "drizzle-orm";
 
+import { businesses } from "@/lib/db/business/table";
 import { changes } from "@/lib/db/changes/table";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 
@@ -58,6 +59,20 @@ async function makeUser(): Promise<CreatedUser> {
   return user;
 }
 
+async function businessIdFor(userId: string) {
+  const [existing] = await db
+    .select({ id: businesses.id })
+    .from(businesses)
+    .where(eq(businesses.ownerUserId, userId))
+    .limit(1);
+  if (existing) return existing.id;
+  const [created] = await db
+    .insert(businesses)
+    .values({ name: "Mi negocio", ownerUserId: userId })
+    .returning({ id: businesses.id });
+  return created.id;
+}
+
 describe("recordChanges", () => {
   it("writes one row per entered field on creation", async () => {
     const user = await makeUser();
@@ -109,7 +124,7 @@ describe("recordChanges", () => {
 
     await expect(
       db.transaction(async (tx) => {
-        await recordChanges(tx, user.id, {
+        await recordChanges(tx, user.id, { businessId: await businessIdFor(user.id),
           entityType: "Supply",
           entityId: "rolled-back",
           before: null,
@@ -127,8 +142,8 @@ describe("recordChanges", () => {
   it("rejects UPDATE and DELETE on the history table", async () => {
     const user = await makeUser();
     const changeSetId = randomUUID();
-    await db.transaction((tx) =>
-      recordChanges(tx, user.id, {
+    await db.transaction(async (tx) =>
+      recordChanges(tx, user.id, { businessId: await businessIdFor(user.id),
         entityType: "Supply",
         entityId: "immutable",
         before: null,
@@ -153,8 +168,8 @@ describe("recordChanges", () => {
     const from = new Date(Date.now() - 60_000);
     const to = new Date(Date.now() + 60_000);
 
-    await db.transaction((tx) =>
-      recordChanges(tx, user.id, {
+    await db.transaction(async (tx) =>
+      recordChanges(tx, user.id, { businessId: await businessIdFor(user.id),
         entityType: "Supply",
         entityId,
         before: null,
@@ -166,6 +181,61 @@ describe("recordChanges", () => {
     expect(await getEntityChanges(db, user.id, "Supply", entityId)).toHaveLength(1);
     expect(await getChangesInRange(db, user.id, from, to)).toHaveLength(1);
     expect(await getChangesByActor(db, user.id, actorId)).toHaveLength(1);
+  });
+});
+
+describe("business-scoped history", () => {
+  it("stamps rows with the owner's business and an ordered sequence", async () => {
+    const user = await makeUser();
+    const businessId = await businessIdFor(user.id);
+    await createSupplyService(user.id, supplyInput, db);
+
+    const rows = await db
+      .select()
+      .from(changes)
+      .where(eq(changes.businessId, businessId))
+      .orderBy(changes.sequence);
+
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => row.businessId === businessId)).toBe(true);
+    const sequences = rows.map((row) => row.sequence);
+    expect(sequences.every((value) => typeof value === "number")).toBe(true);
+    expect(sequences.every((value, index) => index === 0 || value > sequences[index - 1])).toBe(
+      true,
+    );
+  });
+
+  it("assigns distinct sequence values to two records in one transaction", async () => {
+    const user = await makeUser();
+    const businessId = await businessIdFor(user.id);
+    const first = randomUUID();
+    const second = randomUUID();
+
+    await db.transaction(async (tx) => {
+      await recordChanges(tx, user.id, {
+        businessId,
+        entityType: "Supply",
+        entityId: first,
+        before: null,
+        after: { name: "Primera" },
+      });
+      await recordChanges(tx, user.id, {
+        businessId,
+        entityType: "Supply",
+        entityId: second,
+        before: null,
+        after: { name: "Segunda" },
+      });
+    });
+
+    const rows = await db
+      .select()
+      .from(changes)
+      .where(eq(changes.businessId, businessId))
+      .orderBy(changes.sequence);
+    const sequences = rows.map((row) => row.sequence);
+    expect(new Set(sequences).size).toBe(sequences.length);
+    expect(sequences[0]).toBeLessThan(sequences[1]);
   });
 });
 

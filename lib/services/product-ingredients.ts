@@ -76,6 +76,7 @@ async function recordRecipeChange(
   };
 
   await recordChanges(tx, userId, {
+    businessId: product.businessId,
     entityType: "Product",
     entityId: productId,
     before: { ...fields, recipe: before },

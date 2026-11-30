@@ -21,6 +21,7 @@ import { AppError } from "@/lib/errors/app-error";
 import { getSupplyUnit, getSupplyUnitFamily } from "@/lib/schemas/supplies/units";
 import type { VerifiedUserId } from "@/lib/services/auth";
 import { recordChanges } from "./change-log";
+import { getOrCreateDefaultBusiness } from "./calculations";
 import { isSupplyUsedByPresentation } from "./presentations";
 
 // Supply catalog persistence (ADR 0005: the catalog lives server-side only).
@@ -55,6 +56,7 @@ export async function createSupplyService(
   const supply = createSupplyInputSchema.parse(input);
 
   return db.transaction(async (tx) => {
+    const business = await getOrCreateDefaultBusiness(tx, userId);
     const [row] = await tx
       .insert(supplies)
       .values({
@@ -72,6 +74,7 @@ export async function createSupplyService(
     }
 
     await recordChanges(tx, userId, {
+      businessId: business.id,
       entityType: "Supply",
       entityId: row.id,
       before: null,
@@ -97,6 +100,7 @@ export async function updateSupplyService(
   const supply = updateSupplyInputSchema.parse(input);
 
   return db.transaction(async (tx) => {
+    const business = await getOrCreateDefaultBusiness(tx, userId);
     const [existing] = await tx
       .select()
       .from(supplies)
@@ -137,6 +141,7 @@ export async function updateSupplyService(
 
     // No derived cost is persisted: the next read derives it from this row.
     await recordChanges(tx, userId, {
+      businessId: business.id,
       entityType: "Supply",
       entityId: supplyId,
       before: {
@@ -261,6 +266,7 @@ export async function deleteSupplyService(
   }
 
   return db.transaction(async (tx) => {
+    const business = await getOrCreateDefaultBusiness(tx, userId);
     const [row] = await tx
       .delete(supplies)
       .where(and(eq(supplies.id, supplyId), eq(supplies.userId, userId)))
@@ -268,6 +274,7 @@ export async function deleteSupplyService(
 
     if (row) {
       await recordChanges(tx, userId, {
+        businessId: business.id,
         entityType: "Supply",
         entityId: supplyId,
         before: {

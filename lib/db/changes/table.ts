@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 /**
  * Append-only change log (phase 1).
@@ -26,6 +26,12 @@ export const changes = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     changeSetId: uuid("change_set_id").notNull(),
     userId: uuid("user_id").notNull(),
+    // Nullable only for rows written before phase 2. Every new row carries the
+    // business it belongs to, and replay reads only rows with this id set.
+    businessId: uuid("business_id"),
+    // Global monotonic order. A version marker is a sequence value, so two
+    // saves that happen at the same millisecond still have a defined order.
+    sequence: bigint("sequence", { mode: "number" }).generatedByDefaultAsIdentity().notNull(),
     entityType: text("entity_type").notNull(),
     entityId: text("entity_id").notNull(),
     field: text("field").notNull(),

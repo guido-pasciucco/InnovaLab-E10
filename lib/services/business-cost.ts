@@ -165,6 +165,7 @@ export async function addPeriodCostLineService(
 
     if (created) {
       await recordChanges(tx, userId, {
+        businessId: business.id,
         entityType: "PeriodCostLine",
         entityId: created.id,
         before: null,
@@ -211,6 +212,7 @@ export async function updatePeriodCostLineService(
     }
 
     await recordChanges(tx, userId, {
+      businessId,
       entityType: "PeriodCostLine",
       entityId: id,
       before: {
@@ -258,6 +260,7 @@ export async function removePeriodCostLineService(
     }
 
     await recordChanges(tx, userId, {
+      businessId,
       entityType: "PeriodCostLine",
       entityId: id,
       before: {

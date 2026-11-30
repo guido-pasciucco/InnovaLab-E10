@@ -255,6 +255,7 @@ export async function createProductService(
     }
 
     await recordChanges(tx, userId, {
+      businessId: business.id,
       entityType: "Product",
       entityId: product.id,
       before: null,
@@ -348,6 +349,7 @@ export async function updateProductService(
 
     const previousProduct = existingProduct.product;
     await recordChanges(tx, userId, {
+      businessId: previousProduct.businessId,
       entityType: "Product",
       entityId: productId,
       before: {
@@ -430,6 +432,7 @@ export async function deleteProductService(
 
     const previousProduct = owned.product;
     await recordChanges(tx, userId, {
+      businessId: previousProduct.businessId,
       entityType: "Product",
       entityId: productId,
       before: {
