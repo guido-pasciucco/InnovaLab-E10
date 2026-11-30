@@ -5,10 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useMemo, useState, useTransition } from "react";
 
 import { deleteProduct } from "@/app/(business)/products/actions";
-import type {
-  ProductItem,
-  RecipeSupplyOption,
-} from "@/lib/schemas/products/products";
+import type { ProductItem } from "@/lib/schemas/products/products";
 import { CatalogModal } from "@/components/ui/catalog-modal";
 import { normalizeForSearch } from "@/components/ui/normalize-search";
 import { ProductForm } from "./product-form";
@@ -17,7 +14,6 @@ import { ProductsTable } from "./products-table";
 
 type ProductsCatalogProps = {
   initialProducts: ProductItem[];
-  supplies: RecipeSupplyOption[];
   presentationNames?: Readonly<Record<string, string[]>>;
 };
 
@@ -25,7 +21,6 @@ type ProductsCatalogProps = {
 // the search and the modals, so the form never renders inline below the table.
 export function ProductsCatalog({
   initialProducts,
-  supplies,
   presentationNames = {},
 }: ProductsCatalogProps) {
   const [products, setProducts] = useState<ProductItem[]>(initialProducts);
@@ -188,13 +183,12 @@ export function ProductsCatalog({
       {showForm && (
         <CatalogModal
           title={formTitle}
-          description="Datos, receta y rendimiento en un solo lugar."
+          description="Datos y rendimiento del producto. Los ingredientes se cargan después."
           onClose={handleCancel}
           size="lg"
         >
           <ProductForm
             product={editing}
-            supplies={supplies}
             hasPresentations={
               editing ? (presentationNames[editing.id]?.length ?? 0) > 0 : false
             }

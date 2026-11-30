@@ -11,9 +11,9 @@ import {
   createProductService,
   deleteProductService,
   getProductService,
-  removeSupplyFromProductService,
   updateProductService,
 } from "./products";
+import { removeSupplyFromProductService } from "./product-ingredients";
 import {
   createSupplyService,
   deleteSupplyService,
@@ -445,7 +445,7 @@ describe("supplies service", () => {
     await expect(deleteSupplyService(user.id, harina.id, db)).resolves.toBe(true);
   });
 
-  it("refuses to remove the only ingredient of a recipe", async () => {
+  it("allows removing the only ingredient and leaves the product without a recipe", async () => {
     const user = await makeUser();
     const harina = await createSupplyService(user.id, validInput, db);
     const pan = await createProductService(
@@ -458,12 +458,10 @@ describe("supplies service", () => {
       db,
     );
 
-    await expect(
-      removeSupplyFromProductService(user.id, pan.id, harina.id, db),
-    ).rejects.toMatchObject({ code: "PRODUCT_RECIPE_NEEDS_INGREDIENT" });
-    await expect(deleteSupplyService(user.id, harina.id, db)).rejects.toMatchObject({
-      code: "SUPPLY_IN_USE",
-    });
+    const updated = await removeSupplyFromProductService(user.id, pan.id, harina.id, db);
+    expect(updated?.recipe).toEqual([]);
+    expect(updated?.variableCosts).toBeNull();
+    await expect(deleteSupplyService(user.id, harina.id, db)).resolves.toBe(true);
   });
 
   it("blocks changing the minimum unit of a supply used by a recipe", async () => {
