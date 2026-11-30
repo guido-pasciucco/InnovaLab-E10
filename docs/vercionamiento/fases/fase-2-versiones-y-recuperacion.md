@@ -18,7 +18,7 @@ Los resultados calculados **no se congelan**: se recalculan al mostrar la versi�
 | Generación | Manual y explícita; editar un dato no genera una versión. |
 | Contenido | Se reconstruyen los valores ingresados. Los resultados se recalculan al consultar; se acepta el cambio de resultados si cambia la fórmula (29/11/2026). Esto ajusta §3.3 y §3.4 del [contexto general](../otros/numora-especificacion-versionamiento.md) para esta fase. |
 | Negocio | De momento un usuario tiene un solo negocio: el único alta en producción es `getOrCreateDefaultBusiness` (`lib/services/calculations.ts:21-40`). Igual se guarda `businessId` explícito para no quedar atado. |
-| Concurrencia | No se genera una versión mientras haya un registro de cambios en curso; se exige en servidor y sin encolar (§6 del contexto general). El mecanismo está abierto en D-P2-4. |
+| Concurrencia | No se genera una versión mientras haya un registro de cambios en curso; se exige en servidor y sin encolar (§6 del contexto general). Se implementa con un lock por negocio dentro de la transacción: si hay escritura en curso, se rechaza (30/11/2026). |
 | Historial | Empieza con el primer dato real; no hay backfill (R5 de la [fase 1](fase-1-change-log-especificaciones.md)). |
 
 ## 2. Evidencia del repositorio
@@ -44,7 +44,7 @@ Se descarta el snapshot completo como mecanismo principal. El snapshot duplica e
 | Baseline y motor de replay | Partir del primer dato real y aplicar cambios hasta el marcador de la versión. | Falta |
 | Tabla `versions` con marcador | Identificar hasta qué punto del historial representa cada versión. | Falta |
 | Botón, listado y detalle | Generar y consultar versiones desde la vista del usuario. | Falta |
-| Snapshots como checkpoints | Reducir el costo de lectura cuando el historial crezca. | Diferido, con medición previa |
+| Snapshots como checkpoints | Guardar un estado completo de vez en cuando para reconstruir desde ahí en adelante, en vez de desde el primer cambio. | Diferido: solo si la medición de costo de lectura lo justifica |
 
 ### 3.1 Qué significan los dos riesgos de la reconstrucción
 
@@ -54,7 +54,7 @@ Se descarta el snapshot completo como mecanismo principal. El snapshot duplica e
 
 ## 4. Decisiones restantes
 
-- **D-P2-4 — ABIERTA: consistencia y concurrencia.** Ya está aprobado que no se genera una versión mientras haya registros en curso, en servidor y sin cola. Falta elegir el mecanismo. Ejemplo: el usuario cambia el precio de un insumo; la transacción escribe el nuevo precio y su fila de `changes`, y en ese instante llega el botón «Generar versión». Si se toma el marcador a mitad de camino, la versión puede quedar con el precio nuevo pero sin su registro —o con el registro de un campo y no el del otro—. La salida es un lock por negocio dentro de la transacción que genera la versión: si hay una escritura en curso, la acción se rechaza y el botón lo indica; no se espera ni se encola.
+- **D-P2-4 — CERRADA el 30/11/2026: lock por negocio.** No se genera una versión mientras haya registros en curso; se exige en servidor, sin cola y sin reintentos. Mecanismo: un lock por negocio dentro de la transacción que genera la versión. Si hay una escritura en curso, la acción se rechaza y el botón lo indica; no se espera ni se encola. Ejemplo que motivó la decisión: el usuario cambia el precio de un insumo; la transacción escribe el nuevo precio y su fila de `changes`, y en ese instante llega el botón «Generar versión». Sin el lock, el marcador podría caer a mitad de camino y la versión quedar con el precio nuevo pero sin su registro —o con un campo cambiado y el otro no—.
 - **D-P2-5 — ABIERTA:markup del negocio.** `default_markup_percent` cambia el resultado del cálculo. Hoy no hay pantalla que lo edite; se decide si se registra de todos modos para que el historial sea completo desde el primer día.
 
 ## 5. Diseño preliminar del botón y la vista
@@ -75,7 +75,7 @@ Se descarta el snapshot completo como mecanismo principal. El snapshot duplica e
 
 ## 7. Criterios de aceptación
 
-- [ ] D-P2-4 y D-P2-5 cerradas y registradas con fecha.
+- [ ] D-P2-5 cerrada y registrada con fecha (D-P2-4 ya está cerrada el 30/11/2026).
 - [ ] `changes` tiene `businessId` y un orden monotónico por negocio.
 - [ ] Todo escrito de cálculo —insumos, productos, receta, presentaciones, packaging, gastos y markups— registra cambios.
 - [ ] Existe un motor de replay con intérprete por `schemaVersion` y un baseline definido.
@@ -103,6 +103,8 @@ Se descarta el snapshot completo como mecanismo principal. El snapshot duplica e
 **L8** (29/11/2026) — «2- de momento no me importa que cambie el calculo y por ende qeu cambie el resultado de otra vercion, luego me puedo ocupar de verciona el calculo». Por eso no se guardan resultados ni versión de fórmula en esta fase.
 
 **L9** (29/11/2026) — «3- no entendi del todo», en referencia a la concurrencia. Se explicó en D-P2-4.
+
+**L10** (30/11/2026) — «si dale esa ultima pregunta si la apruevo pero que quiere decir esta frase / Los snapshots quedan diferidos como checkpoints de lectura, con medición previa — como decía tu propia nota». Se aprobó D-P2-4: lock por negocio que rechaza la generación si hay una escritura en curso, sin esperar ni encolar. Se aclaró que un checkpoint es un estado completo guardado de vez en cuando para no reconstruir desde el primer cambio, y que «con medición previa» significa no agregarlo hasta medir el costo real de reconstruir, según la nota del usuario en [ideas futuras](../otros/change-log-ideas-futuras.md#2-medición-para-decidir-snapshots-después).
 
 ## 9. Referencias
 
