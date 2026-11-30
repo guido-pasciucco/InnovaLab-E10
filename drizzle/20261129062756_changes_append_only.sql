@@ -1,5 +1,6 @@
-ALTER TABLE "changes" ENABLE ROW LEVEL SECURITY;
---> statement-breakpoint
+-- RLS is intentionally not enabled here. The server role has BYPASSRLS and
+-- the public Data API is revoked, so row isolation is enforced by services
+-- filtering on VerifiedUserId. See issue #353.
 CREATE OR REPLACE FUNCTION reject_changes_mutation() RETURNS trigger AS $$
 BEGIN
   RAISE EXCEPTION 'changes is append-only: % is not allowed', TG_OP
