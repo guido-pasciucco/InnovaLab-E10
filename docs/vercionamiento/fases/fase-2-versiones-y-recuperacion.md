@@ -16,7 +16,7 @@ Los resultados calculados **no se congelan**: se recalculan al mostrar la versi�
 | --- | --- |
 | Unidad de versión | El estado completo de lo que interviene en el cálculo de costos, no un producto aislado. Licitaciones y proveedores no entran (29/11/2026). |
 | Generación | Manual y explícita; editar un dato no genera una versión. |
-| Contenido | Se reconstruyen los valores ingresados. Los resultados se recalculan al consultar; se acepta el cambio de resultados si cambia la fórmula (29/11/2026). Esto ajusta §3.3 y §3.4 del [contexto general](../otros/numora-especificacion-versionamiento.md) para esta fase. |
+| Contenido | Se registra **todo dato que ingresa el usuario**; no se registran los valores calculados, que se recalculan al consultar. Se acepta el cambio de resultados si cambia la fórmula (29/11/2026). Esto ajusta §3.3 y §3.4 del [contexto general](../otros/numora-especificacion-versionamiento.md) para esta fase. |
 | Negocio | De momento un usuario tiene un solo negocio: el único alta en producción es `getOrCreateDefaultBusiness` (`lib/services/calculations.ts:21-40`). Igual se guarda `businessId` explícito para no quedar atado. |
 | Concurrencia | No se genera una versión mientras haya un registro de cambios en curso; se exige en servidor y sin encolar (§6 del contexto general). Se implementa con un lock por negocio dentro de la transacción: si hay escritura en curso, se rechaza (30/11/2026). |
 | Historial | Empieza con el primer dato real; no hay backfill (R5 de la [fase 1](fase-1-change-log-especificaciones.md)). |
@@ -55,7 +55,7 @@ Se descarta el snapshot completo como mecanismo principal. El snapshot duplica e
 ## 4. Decisiones restantes
 
 - **D-P2-4 — CERRADA el 30/11/2026: lock por negocio.** No se genera una versión mientras haya registros en curso; se exige en servidor, sin cola y sin reintentos. Mecanismo: un lock por negocio dentro de la transacción que genera la versión. Si hay una escritura en curso, la acción se rechaza y el botón lo indica; no se espera ni se encola. Ejemplo que motivó la decisión: el usuario cambia el precio de un insumo; la transacción escribe el nuevo precio y su fila de `changes`, y en ese instante llega el botón «Generar versión». Sin el lock, el marcador podría caer a mitad de camino y la versión quedar con el precio nuevo pero sin su registro —o con un campo cambiado y el otro no—.
-- **D-P2-5 — ABIERTA: markup del negocio.** `default_markup_percent` es un dato ingresado que cambia el precio sugerido; se edita en la pantalla Precios (`components/pricing/pricing-screen.tsx:285`) y hoy no registra cambios. La decisión es si se cablea en `saveDefaultMarkupPercentService` junto con los otros dos markups, para que una versión reconstruida use el recargo vigente en ese momento.
+- **D-P2-5 — CERRADA el 30/11/2026: se registra el markup ingresado.** `default_markup_percent` es un dato que el usuario carga en la pantalla Precios (`components/pricing/pricing-screen.tsx:285`), así que se cablea en `saveDefaultMarkupPercentService`. Lo calculado —precio, ganancia y margen— no se registra: se recalcula al leer. Regla general: entra al historial todo dato ingresado, no un resultado derivado.
 
 ## 5. Diseño preliminar del botón y la vista
 
@@ -75,7 +75,7 @@ Se descarta el snapshot completo como mecanismo principal. El snapshot duplica e
 
 ## 7. Criterios de aceptación
 
-- [ ] D-P2-5 cerrada y registrada con fecha (D-P2-4 ya está cerrada el 30/11/2026).
+- [x] Decisiones D-P2-1 a D-P2-5 cerradas y registradas con fecha.
 - [ ] `changes` tiene `businessId` y un orden monotónico por negocio.
 - [ ] Todo escrito de cálculo —insumos, productos, receta, presentaciones, packaging, gastos y markups— registra cambios.
 - [ ] Existe un motor de replay con intérprete por `schemaVersion` y un baseline definido.
@@ -107,6 +107,8 @@ Se descarta el snapshot completo como mecanismo principal. El snapshot duplica e
 **L10** (30/11/2026) — «si dale esa ultima pregunta si la apruevo pero que quiere decir esta frase / Los snapshots quedan diferidos como checkpoints de lectura, con medición previa — como decía tu propia nota». Se aprobó D-P2-4: lock por negocio que rechaza la generación si hay una escritura en curso, sin esperar ni encolar. Se aclaró que un checkpoint es un estado completo guardado de vez en cuando para no reconstruir desde el primer cambio, y que «con medición previa» significa no agregarlo hasta medir el costo real de reconstruir, según la nota del usuario en [ideas futuras](../otros/change-log-ideas-futuras.md#2-medición-para-decidir-snapshots-después).
 
 **L11** (30/11/2026) — Corrección por verificación: se había escrito que el markup por defecto del negocio no tenía pantalla de edición. Es incorrecto: se edita desde la pantalla Precios (`components/pricing/pricing-screen.tsx:285`) a través de `saveDefaultMarkupPercentService`. Esto refuerza D-P2-5: el recargo sí cambia con el uso normal y hoy no se registra.
+
+**L12** (30/11/2026) — «osea si es el dato que ingresa el usuario, si, los que se calculan no, por se se peuden recalcular». Se cerró D-P2-5: entra al historial todo dato ingresado, incluidos los tres markups; no entran precio, ganancia ni margen, que se derivan en cada lectura. Con esto quedan cerradas las cinco decisiones de diseño de la fase 2.
 
 ## 9. Referencias
 
