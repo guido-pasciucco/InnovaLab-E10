@@ -46,7 +46,7 @@ La fase 1 usa llamadas explícitas. Cualquier cambio de enfoque requiere una dec
 
 La intención es que no se genere una versión mientras haya registros de cambios en curso para ese negocio, sin encolar la solicitud ni esperar automáticamente. El mecanismo técnico todavía no está decidido y la generación de versiones no forma parte de la fase 1. Ver [contexto general](numora-especificacion-versionamiento.md#6-bloqueo-durante-el-registro-de-cambios-y-la-generación-de-versiones).
 
-La generación de versiones y su consulta se especifican en [fase 2](../fases/fase-2-versiones-y-recuperacion.md). La decisión entre snapshot completo y reconstrucción desde el historial sigue abierta en ese documento.
+La generación de versiones y su consulta se especifican en [fase 2](../fases/fase-2-versiones-y-recuperacion.md). El 29/11/2026 se eligió reconstruir desde el historial; el snapshot queda diferido como optimización de lectura.
 
 ## 6. Otras ideas que no son necesarias ahora
 

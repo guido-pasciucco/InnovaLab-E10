@@ -404,6 +404,14 @@ Las siguientes cuestiones no deben darse por resueltas:
 12. **Evolución del formato histórico:** definir cómo se interpretarán
     payloads antiguos si cambia el modelo de datos.
 
+**Actualización del 29/11/2026 (fase 2):** se resolvió el alcance del
+versionamiento: solo lo relacionado al cálculo de costos, sin licitaciones
+ni proveedores. Se adoptó la reconstrucción desde el change log como
+mecanismo, aceptando el costo de completar la cobertura y ordenar el
+historial. Se acepta también que los resultados se recalculen al mostrar
+una versión, sin conservar la fórmula original por ahora. El detalle y las
+decisiones restantes están en [la fase 2](../fases/fase-2-versiones-y-recuperacion.md).
+
 ## 9. Fuera de alcance por ahora
 
 -   Event Sourcing completo.

@@ -1,91 +1,108 @@
 # Fase 2 — Versiones guardadas: botón, estado y recuperación
 
-**Estado:** borrador de diseño. La decisión estructural D-P2-1 está abierta. No se implementa código ni migraciones hasta cerrarla.
-**Propósito:** definir cómo se guarda una versión del negocio con una acción explícita del usuario y cómo se consulta después desde su vista.
-**Alcance:** botón «Generar versión», registro de la versión, listado y detalle para el usuario, y el mecanismo de guardado/recuperación. El diff entre versiones y la reconstrucción de puntos arbitrarios quedan fuera de esta fase.
+**Estado:** borrador de diseño con dirección estructural definida el 29/11/2026. Falta cerrar el mecanismo de consistencia (D-P2-4) antes de escribir código o migraciones.
+**Propósito:** definir cómo se guarda una versión del negocio con una acción explícita y cómo se consulta después desde la vista del usuario.
+**Alcance:** solo lo relacionado al cálculo de costos —insumos, productos y su receta, presentaciones y packaging, gastos del período y márgenes. Licitaciones y proveedores quedan fuera: son un sistema aparte que se alimenta de los insumos, no se versiona acá.
 
 ## Resumen
 
-La pregunta que define el diseño no es si el botón existe, sino qué se guarda cuando se aprieta. Hay dos caminos: guardar el estado completo del negocio (snapshot) o guardar solo un marcador del historial y reconstruir el estado al leer. La dirección explorada hasta hoy era la segunda, pero el código actual no la soporta sin trabajo previo: el log no distingue negocios, no tiene orden confiable, cubre pocos escritos y no guarda resultados.
+La decisión estructural es **registrar cambios y reconstruir la versión al leer**, no guardar una fotografía completa por versión. Es el camino más complejo de los dos, pero es el que escala: el historial crece con lo que cambia, no con la cantidad de versiones, y permite consultar cualquier punto y comparar estados sin duplicar el negocio en cada guardado. Los snapshots físicos quedan como optimización futura, para cuando el costo de reconstruir lo justifique.
 
-**Recomendación preliminar:** guardar un snapshot por versión junto con los resultados calculados en ese momento y una marca del último cambio registrado. El marcador no se usa para reconstruir en esta fase; queda como puente para una comparación futura.
+Los resultados calculados **no se congelan**: se recalculan al mostrar la versión. Se acepta que, si cambia una fórmula, los números de una versión antigua cambien; la versión del cálculo se ocupará en otra etapa.
 
-## 1. Decisiones ya aprobadas que condicionan esta fase
+## 1. Decisiones vigentes que condicionan esta fase
 
 | Decisión | Regla |
 | --- | --- |
-| Unidad de versión | El estado completo de un negocio, no de un producto aislado (§3.1 del [contexto general](../otros/numora-especificacion-versionamiento.md)). |
-| Generación | Manual y explícita; no se crea una versión cada vez que se edita un dato (§3.2). |
-| Contenido | Se conservan los valores de los elementos y los resultados calculados que les corresponden (§3.3 y §3.4). |
-| Concurrencia | No se genera una versión mientras haya registros de cambios en curso para ese negocio; se exige en servidor, sin encolar (§6). |
-| Historial | El registro nace con el primer dato real; no hay backfill (R5 de la [fase 1](fase-1-change-log-especificaciones.md)). |
+| Unidad de versión | El estado completo de lo que interviene en el cálculo de costos, no un producto aislado. Licitaciones y proveedores no entran (29/11/2026). |
+| Generación | Manual y explícita; editar un dato no genera una versión. |
+| Contenido | Se reconstruyen los valores ingresados. Los resultados se recalculan al consultar; se acepta el cambio de resultados si cambia la fórmula (29/11/2026). Esto ajusta §3.3 y §3.4 del [contexto general](../otros/numora-especificacion-versionamiento.md) para esta fase. |
+| Negocio | De momento un usuario tiene un solo negocio: el único alta en producción es `getOrCreateDefaultBusiness` (`lib/services/calculations.ts:21-40`). Igual se guarda `businessId` explícito para no quedar atado. |
+| Concurrencia | No se genera una versión mientras haya un registro de cambios en curso; se exige en servidor y sin encolar (§6 del contexto general). El mecanismo está abierto en D-P2-4. |
+| Historial | Empieza con el primer dato real; no hay backfill (R5 de la [fase 1](fase-1-change-log-especificaciones.md)). |
 
 ## 2. Evidencia del repositorio
 
 | Hallazgo | Evidencia | Consecuencia |
 | --- | --- | --- |
-| `changes` no tiene `businessId` ni una secuencia monotónica; solo `occurredAt` y `changeSetId`. | `lib/db/changes/table.ts:26-46` | Hoy no se puede saber a qué negocio pertenece un cambio ni ordenarlo de forma inequívoca por negocio. |
-| El log cubre insumos, gastos del período, productos y líneas de receta. | `lib/services/supplies.ts:74,139,270`; `lib/services/business-cost.ts:167,213,260`; `lib/services/products.ts:257,350,432`; `lib/services/product-ingredients.ts:78-84` | Es una cobertura parcial del estado de un negocio. |
-| Presentaciones, markups, datos del negocio y licitaciones no registran cambios. | `lib/services/presentations.ts:199-251,370`; `lib/services/pricing.ts:124-226`; `lib/services/calculations.ts:35-38`; `lib/services/tenders.ts:157-209,509,716` | Una reconstrucción desde el log omitiría esos datos sin avisar. El hueco de markups ya está registrado en la fase 1 (L8). |
-| Todos los resultados se recalculan al leer; ninguno se persiste. | `lib/services/pricing.ts:29-32,89-111`; `lib/services/break-even.ts:100-129`; `lib/services/cost-distribution.ts:153-179` | No existe un resultado histórico que consultar: hay que capturarlo al generar la versión. |
-| `schemaVersion` de `changes` etiqueta la forma del payload, no la versión de la fórmula. | `lib/db/changes/table.ts:39` | No hay forma de saber con qué regla se obtuvo un resultado antiguo. |
-| No existe una función que arme el estado completo del negocio. | Composición actual en `app/(business)/inicio/page.tsx:23-37`; bloques en `lib/services/supplies.ts:38`, `lib/services/products.ts:135-188`, `lib/services/business-cost.ts:106-139`, `lib/services/presentations.ts:253,376`, `lib/services/sale-rows.ts:102-190` | Tanto el snapshot como la reconstrucción necesitan un agregador nuevo; la diferencia es qué se hace con él. |
-| Un usuario puede tener varios negocios y no hay un resolver único de «negocio actual». | `lib/services/calculations.ts:16-38`; `lib/services/supplies.ts:288-299`; `lib/services/business-cost.ts:71-82` | Una versión debe apuntar a un `businessId` explícito; no alcanza con el `userId`. |
-| `supplies` está keyado por `userId`, no por `businessId`. | `lib/db/supplies/table.ts:25-48` | El límite del «negocio» no coincide con el límite de todos sus datos. |
-| No hay tabla ni pantalla de versiones. | Sin `pgTable` de versión en `lib/db/`; único historial genérico en `lib/db/changes/table.ts:23-47` | Toda la persistencia y la UI de esta fase son nuevas. |
+| `changes` no tiene `businessId` ni secuencia monotónica; solo `occurredAt` y `changeSetId`. | `lib/db/changes/table.ts:26-46` | Hay que agregar ambos para saber qué cambios forman un negocio y en qué orden. |
+| El log cubre insumos, gastos del período, productos y líneas de receta. | `lib/services/supplies.ts:74,139,270`; `lib/services/business-cost.ts:167,213,260`; `lib/services/products.ts:257,350,432`; `lib/services/product-ingredients.ts:78-84` | Esta es la base sobre la que reconstruir. |
+| Faltan escritos de cálculo en el log: presentaciones, packaging y los tres markups. | `lib/services/presentations.ts:199-251,370`; `lib/services/pricing.ts:124-226` | Sin esos registros, una versión reconstruida omitiría presentaciones o márgenes. El hueco de markups ya estaba en la fase 1 (L8). |
+| Datos del negocio: nombre, tipo y markup por defecto no registran cambios. | `lib/services/calculations.ts:21-40`; `lib/db/business/table.ts:26-39` | Al ser un solo negocio por usuario y no tener pantalla de edición, hoy no cambian; se decide si se registran de todos modos. |
+| Todos los resultados se recalculan al leer; ninguno se persiste. | `lib/services/pricing.ts:29-32,89-111`; `lib/services/break-even.ts:100-129`; `lib/services/cost-distribution.ts:153-179` | Como se acepta el cambio de resultados, no hace falta una tabla de resultados ni una versión de fórmula en esta fase. |
+| No existe una función que arme el estado completo del negocio. | Composición actual en `app/(business)/inicio/page.tsx:23-37`; bloques en `lib/services/supplies.ts:38`, `lib/services/products.ts:135-188`, `lib/services/business-cost.ts:106-139`, `lib/services/presentations.ts:253,376`, `lib/services/sale-rows.ts:102-190` | Hace falta un agregador que reconstruya el estado a partir del log. |
+| No hay tabla ni pantalla de versiones. | Sin `pgTable` de versión en `lib/db/`; único historial genérico en `lib/db/changes/table.ts:23-47` | Toda la persistencia y la UI son nuevas. |
 
-## 3. D-P2-1 — ABIERTA: qué se guarda cuando se genera una versión
+## 3. D-P2-1 — CERRADA el 29/11/2026: registrar cambios y reconstruir
 
-| Opción | Mecanismo | Requiere | A favor | En contra |
-| --- | --- | --- | --- | --- |
-| **A. Snapshot completo** | Una fila de versión con el estado del negocio capturado ahora, los resultados calculados ahora y una etiqueta de versión de cálculo. | Un agregador que lea el estado; una tabla `versions`; calcular al guardar. | Lectura directa y O(1). Consistente por construcción. No depende de que el log esté completo. Los resultados quedan congelados junto a los valores. | Duplica datos por versión. Si aparece una entidad nueva y el agregador no se actualiza, el snapshot queda incompleto. Comparar dos versiones exige un diff explícito. |
-| **B. Cambios + reconstrucción** | Una fila de versión con un marcador que indica hasta dónde se aplica el historial; el estado se arma al leer. | Agregar `businessId` y secuencia a `changes`; cablear **todos** los escritos de negocio; motor de replay; versión de fórmula; definir baseline. | No duplica estado. Permite reconstruir cualquier punto, no solo los guardados. El diff entre dos estados reconstruidos sale casi gratis. | Hoy no es viable sin trabajo previo grande. Un camino de escritura sin log produce una versión silenciosamente incompleta. El replay tiene que sobrevivir a renombres de columnas y cambios de payload con el tiempo. |
-| **C. Híbrida (recomendación preliminar)** | Snapshot como payload de la versión + marcador del último `change_set_id` para auditoría y comparación futura. | Lo mismo que A, más guardar el marcador. | Lectura directa y consistente; deja abierta la reconstrucción y el diff para cuando el log esté completo. | Mismo costo de almacenamiento que A. El marcador no permite reconstruir hoy; es información para después. |
+Se descarta el snapshot completo como mecanismo principal. El snapshot duplica el estado en cada versión; con reconstrucción el costo crece con los cambios, no con las versiones, y comparar dos momentos es aplicar el mismo mecanismo dos veces. La contra es real —hay que construir el log completo y el motor de replay— y es el precio que se acepta a cambio de escalar.
 
-**Por qué la recomendación es C y no B:** para que B funcione primero habría que agregar `businessId` y orden a `changes`, cubrir presentaciones, markups, datos del negocio y licitaciones, crear un motor de replay y definir la versión de la fórmula. Ninguna de esas piezas existe hoy. Con C se puede mostrar una versión correcta apenas se arma el agregador de estado, y el cambio posterior a B no desperdicia el trabajo: el marcador ya quedó guardado.
+| Pieza | Qué resuelve | Estado |
+| --- | --- | --- |
+| `businessId` y secuencia monotónica en `changes` | Saber qué cambios pertenecen al negocio y en qué orden; hoy solo hay timestamps. | Falta |
+| Cobertura de presentaciones, packaging y markups | Que la versión reconstruida no omita datos del cálculo. | Falta |
+| Baseline y motor de replay | Partir del primer dato real y aplicar cambios hasta el marcador de la versión. | Falta |
+| Tabla `versions` con marcador | Identificar hasta qué punto del historial representa cada versión. | Falta |
+| Botón, listado y detalle | Generar y consultar versiones desde la vista del usuario. | Falta |
+| Snapshots como checkpoints | Reducir el costo de lectura cuando el historial crezca. | Diferido, con medición previa |
 
-Esto no cierra la decisión. Si se prefiere B, es una decisión de alcance aceptar ese trabajo previo antes del botón.
+### 3.1 Qué significan los dos riesgos de la reconstrucción
 
-## 4. Otras decisiones igual de importantes
+**Un camino sin log produce una versión incompleta sin avisar.** Ejemplo concreto: el usuario cambia el markup de un producto en la pantalla de precios. Ese escrito pasa por `lib/services/pricing.ts` y hoy no llama a `recordChanges`. Si después guarda una versión y se reconstruye hasta ese punto, el replay aplica los cambios que sí están —por ejemplo el precio del insumo— pero no el markup: la versión muestra el markup viejo. No hay error, no hay fila faltante en la lista, la versión simplemente está mal. Por eso hay que cablear primero los escritos de cálculo que faltan.
 
-Estas no son secundarias: cualquiera de ellas puede dejar una versión incompleta o engañosa aunque D-P2-1 esté bien resuelta.
+**El replay debe sobrevivir a cambios de esquema.** Ejemplo concreto: hoy se registra `quantity` como texto (`"500"`). Si en otro momento ese campo pasa a llamarse `amount`, o cambia la unidad con la que se interpreta, las filas viejas siguen diciendo `quantity` con el significado de antes. La función que reconstruye tiene que saber interpretar cada formato histórico —para eso existe `schemaVersion` en `changes`, hoy siempre en 1— o migrar esas filas. Si no, una versión de hace meses se reconstruye con valores equivocados o directamente falla. Se acepta el riesgo con una regla explícita: el intérprete de cada formato se conserva mientras existan versiones que lo usen.
 
-- **D-P2-2 — Identidad del negocio.** Hay varios negocios por usuario y tres resolvers distintos de «el por defecto», sin un flag de activo. Además, los insumos se keyan por `userId`. Hay que decidir a qué negocio apunta el botón, qué se muestra en la lista y si los insumos compartidos entran en todas las versiones.
-- **D-P2-3 — Resultados y versión de cálculo.** Precios, reparto de indirectos y equilibrio se recalculan al leer y no se guardan; `schemaVersion` no identifica la fórmula. Hay que decidir qué resultados se capturan al generar la versión y con qué etiqueta de regla, porque recalcular con la fórmula actual borraría el resultado histórico.
-- **D-P2-4 — Consistencia y concurrencia.** Ya está aprobado que no se genera una versión mientras haya un registro en curso, que se exige en servidor y que no hay cola. Falta elegir el mecanismo (por ejemplo un lock por negocio dentro de la transacción) y cómo se comporta el botón mientras tanto. Si se elige B, además hace falta un orden monotónico; con A/C no, pero el lock sigue siendo necesario para no capturar un estado a medias.
+## 4. Decisiones restantes
 
-## 5. Diseño preliminar del botón y la vista (bloqueado por D-P2-1)
+- **D-P2-4 — ABIERTA: consistencia y concurrencia.** Ya está aprobado que no se genera una versión mientras haya registros en curso, en servidor y sin cola. Falta elegir el mecanismo. Ejemplo: el usuario cambia el precio de un insumo; la transacción escribe el nuevo precio y su fila de `changes`, y en ese instante llega el botón «Generar versión». Si se toma el marcador a mitad de camino, la versión puede quedar con el precio nuevo pero sin su registro —o con el registro de un campo y no el del otro—. La salida es un lock por negocio dentro de la transacción que genera la versión: si hay una escritura en curso, la acción se rechaza y el botón lo indica; no se espera ni se encola.
+- **D-P2-5 — ABIERTA:markup del negocio.** `default_markup_percent` cambia el resultado del cálculo. Hoy no hay pantalla que lo edite; se decide si se registra de todos modos para que el historial sea completo desde el primer día.
 
-1. **Escritura:** una Server Action llama a un servicio con `userId` y `businessId` explícitos. El servicio toma un lock por negocio, arma el estado, calcula los resultados y escribe la versión en una sola transacción.
-2. **Listado:** versiones del negocio con número, fecha de creación y etiqueta de cálculo. Sin botón de comparación en esta fase.
-3. **Detalle:** valores capturados y resultados tal como se guardaron, no recalculados al mostrar.
-4. **Reglas del botón:** generate manual; sin regeneración automática; sin encolado; sin reintento automático.
+## 5. Diseño preliminar del botón y la vista
+
+1. **Escritura:** una Server Action llama a un servicio con `userId` y `businessId` explícitos. Bajo lock por negocio, lee el último punto consistente del historial y graba una fila de versión con su marcador.
+2. **Lectura:** el servicio reconstruye el estado hasta ese marcador y calcula los resultados con la lógica actual.
+3. **Listado:** versiones del negocio con número, fecha y estado; sin comparación en esta fase.
+4. **Detalle:** valores reconstruidos y resultados calculados al mostrar, con la aclaración de que los resultados pueden diferir de los que se vieron al guardar.
+5. **Reglas del botón:** generación manual, sin regeneración automática, sin encolado y sin reintento automático.
 
 ## 6. Fuera de alcance
 
-- Diff entre dos versiones y comparación de resultados.
-- Reconstrucción de puntos del historial que no tengan versión guardada.
-- Cola de generación, reintentos automáticos o snapshots periódicos.
-- Event Sourcing o cambio de las tablas de negocio a proyecciones.
-- Versionamiento completo de fórmulas de cálculo.
-- Licitaciones, salvo que D-P2-2 las declare parte del negocio a versionar.
+- Licitaciones, proveedores, ofertas, órdenes de compra y borradores de licitación.
+- Versionamiento del cálculo o congelamiento de resultados históricos.
+- Cola de generación, reintentos automáticos y snapshots periódicos.
+- Event Sourcing: las tablas de negocio siguen siendo la fuente de verdad.
+- Diff y comparación entre versiones; reconstrucción de puntos sin versión guardada.
 
-## 7. Criterios de aceptación (sin cerrar hasta resolver D-P2-1 a D-P2-4)
+## 7. Criterios de aceptación
 
-- [ ] D-P2-1, D-P2-2, D-P2-3 y D-P2-4 cerradas y registradas con fecha.
-- [ ] Generar versión es una acción explícita; editar datos no genera versiones.
-- [ ] La versión queda ligada a un `businessId` explícito y visible al usuario.
-- [ ] La vista muestra valores y resultados tal como se capturaron, sin recalcularlos.
+- [ ] D-P2-4 y D-P2-5 cerradas y registradas con fecha.
+- [ ] `changes` tiene `businessId` y un orden monotónico por negocio.
+- [ ] Todo escrito de cálculo —insumos, productos, receta, presentaciones, packaging, gastos y markups— registra cambios.
+- [ ] Existe un motor de replay con intérprete por `schemaVersion` y un baseline definido.
+- [ ] Generar versión es una acción explícita y queda ligada a un marcador consistente.
 - [ ] No se puede generar una versión mientras haya una escritura en curso para ese negocio, verificado en servidor.
-- [ ] Tests de integración del servicio con base real y E2E del botón y del listado.
+- [ ] La vista muestra valores reconstruidos y resultados calculados al leer.
+- [ ] Tests de integración del replay y del servicio con base real, y E2E del botón y del listado.
 
 ## 8. Log
 
 **L1** — «vamos de nuevo con la discucion del snapshot y crea la fase 2 para implementar esto del boton de guardar, crear vista de las verciones guardadas, pero vamos a discutir sobre el tema de guardar snapshot completa o si solo guardar los cambios y recontruir la vercion solicitada para mostrar la vercion guardada, por que creo que es lo mas importante para definir el diseño del sistema de guardado y recuperacion de una vercion, no se si hya algo mas asi de importante»
 
-**L2** — Se crea esta especificación con la decisión estructural abierta. El usuario quiere discutir primero snapshot contra reconstrucción antes de implementar; el documento registra la evidencia que hace falta para decidir, no una decisión tomada.
+**L2** — Se creó la especificación con la decisión abierta y el mapa de evidencia del repositorio.
 
-**L3** — Handoff de `gentle-ai-explore`: `changes` no tiene `businessId` ni secuencia; la cobertura del log es parcial; los resultados se recalculan y no se persisten; no hay agregador de estado del negocio; un usuario puede tener varios negocios y los resolvers por defecto no coinciden. Ver sección 2 con evidencia por archivo y línea.
+**L3** — Handoff de `gentle-ai-explore`: `changes` no tiene `businessId` ni secuencia; la cobertura del log es parcial; los resultados se recalculan y no se persisten; no hay agregador de estado del negocio; un usuario puede tener varios negocios en el esquema.
+
+**L4** (29/11/2026) — «la seccion de licitaciones no tendra vercionamiento, eso es aparte, licitaciones solo se alimenta de los datos de los insumos del emprendedor, solo se verciona todo lo relacionado al calculo de costos»
+
+**L5** (29/11/2026) — «no me quiero ir por lo mas simple, quiero or por lo que me permita escalar a futuro o que me de eficiencia a cambio de complegidad»
+
+**L6** (29/11/2026) — «no entendi esto Hoy un camino sin log produce una versión incompleta sin avisar, y el replay debe sobrevivir a cambios de esquema». Se explicó con ejemplos en la sección 3.1.
+
+**L7** (29/11/2026) — «1- de momento solo existe un negocio por ususario, no puede crear mas de un negocio». Verificado: el único alta en producción es `getOrCreateDefaultBusiness`. El esquema no impide varios, pero la regla vigente para esta fase es uno solo.
+
+**L8** (29/11/2026) — «2- de momento no me importa que cambie el calculo y por ende qeu cambie el resultado de otra vercion, luego me puedo ocupar de verciona el calculo». Por eso no se guardan resultados ni versión de fórmula en esta fase.
+
+**L9** (29/11/2026) — «3- no entendi del todo», en referencia a la concurrencia. Se explicó en D-P2-4.
 
 ## 9. Referencias
 
