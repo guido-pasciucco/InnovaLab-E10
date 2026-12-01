@@ -293,6 +293,7 @@ async function writePresentation(
     entityId: row.id,
     before: previous
       ? {
+          productId,
           name: previous.name,
           unitsPerPresentation: previous.unitsPerPresentation,
           monthlyCapacity: previous.monthlyCapacity,
@@ -300,6 +301,7 @@ async function writePresentation(
         }
       : null,
     after: {
+      productId,
       name: row.name,
       unitsPerPresentation: row.unitsPerPresentation,
       monthlyCapacity: row.monthlyCapacity,
@@ -428,6 +430,7 @@ export async function deletePresentationService(
 
     const businessId = await businessIdOfProduct(tx, existing.productId);
     const before = {
+      productId: existing.productId,
       name: existing.name,
       unitsPerPresentation: existing.unitsPerPresentation,
       monthlyCapacity: existing.monthlyCapacity,

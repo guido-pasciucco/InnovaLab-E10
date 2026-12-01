@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 
 import { Card, PageShell } from "@/components/ui/page-shell";
 import { requireUser } from "@/lib/auth/require-user";
+import { formatARS } from "@/lib/money/format";
 import { getUserDefaultBusiness } from "@/lib/services/supplies";
+import { deriveVersionResults } from "@/lib/services/version-results";
 import { getVersionService } from "@/lib/services/versions";
 
 function display(value: unknown) {
@@ -33,6 +35,7 @@ export default async function VersionDetailPage({ params }: { params: Promise<{ 
   if (!detail) notFound();
 
   const { version, state } = detail;
+  const results = deriveVersionResults(state);
 
   return (
     <PageShell
@@ -47,6 +50,31 @@ export default async function VersionDetailPage({ params }: { params: Promise<{ 
         ) : (
           <p className="text-sm text-fg-muted">Sin datos cargados en este punto.</p>
         )}
+      </Card>
+
+      <Card title="Resultados calculados">
+        {results.length === 0 ? (
+          <p className="text-sm text-fg-muted">Sin productos para calcular.</p>
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {results.map((result) => (
+              <li key={result.productId} className="rounded-xl bg-surface-tint p-3">
+                <p className="font-semibold">{result.name}</p>
+                <p>
+                  Costo unitario: {result.unitCost ? formatARS(result.unitCost) : "—"} · Precio
+                  sugerido: {result.suggestedPrice ? formatARS(result.suggestedPrice) : "—"}
+                </p>
+                {result.unavailableCode && (
+                  <p className="text-xs text-fg-muted">Sin resultado: {result.unavailableCode}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-xs text-fg-muted">
+          Los resultados se calculan con la lógica vigente al consultar; pueden diferir de los que
+          viste al guardar.
+        </p>
       </Card>
 
       <Card title="Insumos">
