@@ -92,6 +92,41 @@ describe("applyChanges", () => {
     expect(state.packaging).toEqual([]);
   });
 
+  it("keeps a collection line deleted after its later null field rows", () => {
+    const state = applyChanges([
+      change({
+        entityType: "ProductIngredient",
+        entityId: "p1:harina",
+        field: "quantity",
+        before: null,
+        after: "250",
+      }),
+      change({
+        entityType: "ProductIngredient",
+        entityId: "p1:harina",
+        field: "unit",
+        before: null,
+        after: "g",
+      }),
+      change({
+        entityType: "ProductIngredient",
+        entityId: "p1:harina",
+        field: "quantity",
+        before: "250",
+        after: null,
+      }),
+      change({
+        entityType: "ProductIngredient",
+        entityId: "p1:harina",
+        field: "unit",
+        before: "g",
+        after: null,
+      }),
+    ]);
+
+    expect(state.recipe).toEqual([]);
+  });
+
   it("rejects a payload shape it does not know how to interpret", () => {
     expect(() =>
       applyChanges([

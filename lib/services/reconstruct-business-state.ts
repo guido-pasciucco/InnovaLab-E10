@@ -110,6 +110,10 @@ export function applyChanges(input: readonly ReplayableChange[]): ReconstructedB
   };
   const recipe = new Map<string, RecipeLine>();
   const packaging = new Map<string, PackagingLine>();
+  // A deletion emits one row per field. Once the quantity row removes the line,
+  // the following unit=null row must not bring it back.
+  const removedRecipe = new Set<string>();
+  const removedPackaging = new Set<string>();
 
   for (const raw of ordered) {
     const row = interpret(raw);
@@ -118,31 +122,27 @@ export function applyChanges(input: readonly ReplayableChange[]): ReconstructedB
       const parts = splitCompositeId(row.entityId);
       if (!parts) throw new Error(`Malformed collection id: ${row.entityId}`);
       const key = row.entityId;
-      if (row.entityType === "ProductIngredient") {
-        const line = recipe.get(key) ?? {
-          productId: parts.ownerId,
-          supplyId: parts.itemId,
-          quantity: null,
-          unit: null,
-        };
-        if (row.field === "quantity" || row.field === "unit") {
-          Object.assign(line, { [row.field]: row.after });
-        }
-        if (row.field === "quantity" && row.after === null) recipe.delete(key);
-        else recipe.set(key, line);
-      } else {
-        const line = packaging.get(key) ?? {
-          presentationId: parts.ownerId,
-          supplyId: parts.itemId,
-          quantity: null,
-          unit: null,
-        };
-        if (row.field === "quantity" || row.field === "unit") {
-          Object.assign(line, { [row.field]: row.after });
-        }
-        if (row.field === "quantity" && row.after === null) packaging.delete(key);
-        else packaging.set(key, line);
+      const removed = row.entityType === "ProductIngredient" ? removedRecipe : removedPackaging;
+      const lines = row.entityType === "ProductIngredient" ? recipe : packaging;
+
+      // A later creation of the same business key reinstates the line.
+      if (row.before === null && row.after !== null) removed.delete(key);
+      if (removed.has(key)) continue;
+
+      if (row.field === "quantity" && row.after === null) {
+        removed.add(key);
+        lines.delete(key);
+        continue;
       }
+      if (row.field !== "quantity" && row.field !== "unit") continue;
+
+      const line =
+        lines.get(key) ??
+        (row.entityType === "ProductIngredient"
+          ? { productId: parts.ownerId, supplyId: parts.itemId, quantity: null, unit: null }
+          : { presentationId: parts.ownerId, supplyId: parts.itemId, quantity: null, unit: null });
+      Object.assign(line, { [row.field]: row.after });
+      lines.set(key, line as never);
       continue;
     }
 
