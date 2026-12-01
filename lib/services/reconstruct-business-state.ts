@@ -5,6 +5,7 @@ import { and, asc, eq, lte, max } from "drizzle-orm";
 import { changes, type StoredChangeValue } from "@/lib/db/changes/table";
 import type { Db } from "@/lib/db/client";
 import type { VerifiedUserId } from "./auth";
+import type { Tx } from "./calculations";
 
 /**
  * Rebuilds the cost-calculation state of a business from the change log.
@@ -178,7 +179,7 @@ function decode(row: { before: StoredChangeValue | null; after: StoredChangeValu
 }
 
 export async function currentBusinessSequence(
-  db: Db,
+  db: Db | Tx,
   userId: VerifiedUserId,
   businessId: string,
 ): Promise<number> {
@@ -190,7 +191,7 @@ export async function currentBusinessSequence(
 }
 
 export async function reconstructBusinessState(
-  db: Db,
+  db: Db | Tx,
   userId: VerifiedUserId,
   businessId: string,
   upToSequence: number,

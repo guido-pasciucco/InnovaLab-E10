@@ -10,6 +10,7 @@ import * as help from "./help/table";
 import * as knowledge from "./knowledge/table";
 import * as profile from "./profile/table";
 import * as relations from "./relations";
+import * as versions from "./versions/table";
 
 // Runtime Drizzle client for Server Components, Server Actions and Route
 // Handlers. Connects through DATABASE_URL, the Supabase transaction pooler
@@ -22,6 +23,7 @@ const schema = {
   ...costs,
   ...knowledge,
   ...help,
+  ...versions,
   ...relations,
 };
 

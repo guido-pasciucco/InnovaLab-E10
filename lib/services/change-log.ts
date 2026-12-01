@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 
 import { changes, type StoredChangeValue } from "@/lib/db/changes/table";
 import type { Db } from "@/lib/db/client";
@@ -26,6 +26,12 @@ export async function recordChanges(
   userId: VerifiedUserId,
   input: RecordChangesInput,
 ): Promise<void> {
+  // Every logged write holds this transaction-scoped lock, so a version can
+  // detect an in-flight save with a non-blocking try-lock on the same key.
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${'business:' + input.businessId}, 0))`,
+  );
+
   const rows = buildChangeRows({
     ...input,
     userId,
