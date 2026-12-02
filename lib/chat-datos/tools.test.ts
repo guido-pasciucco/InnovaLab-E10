@@ -257,7 +257,7 @@ describe("get_break_even", () => {
 
   it("returns what is missing and no figures when the catalog is not ready", async () => {
     const { breakEven } = setup({
-      getBreakEven: vi.fn(async () => ({
+      getBreakEven: vi.fn(async (): Promise<BreakEven> => ({
         ...READY_BREAK_EVEN,
         status: "incomplete",
         rows: [],
