@@ -63,7 +63,7 @@ function run(model: MockLanguageModelV4, overrides: Partial<ChatDatosAgentOption
     instructions: "Reglas del agente.",
     question: "¿Cuánto gasté por mes?",
     history: [],
-    deps: { runSql, searchDocuments },
+    deps: { runSql, searchDocuments, getBreakEven: vi.fn() },
     showSql: false,
     log: (entry) => logs.push(entry),
     ...overrides,
@@ -151,7 +151,7 @@ describe("streamChatDatosAnswer", () => {
     expect(JSON.stringify(call.prompt[3])).toContain("¿y el mes pasado?");
     expect(call.maxOutputTokens).toBe(CHAT_DATOS_MAX_OUTPUT_TOKENS);
     expect(call.temperature).toBe(0);
-    expect(call.tools?.map((tool) => tool.name).sort()).toEqual(["run_sql", "search_documents"]);
+    expect(call.tools?.map((tool) => tool.name).sort()).toEqual(["get_break_even", "run_sql", "search_documents"]);
   });
 
   it("stops after the step limit even if the model never stops asking for the query", async () => {
@@ -184,7 +184,7 @@ describe("streamChatDatosAnswer", () => {
     // Bedrock refuses tool calls in the history when the request has no tools:
     // the last call keeps them, and never asks for "none".
     for (const call of model.doStreamCalls) {
-      expect(call.tools).toHaveLength(2);
+      expect(call.tools).toHaveLength(3);
       expect(call.toolChoice).not.toEqual({ type: "none" });
     }
   });
@@ -195,7 +195,7 @@ describe("streamChatDatosAnswer", () => {
     });
     const rejection = new AppError("ANALYST_QUERY_REJECTED", { reason: "Solo se permite SELECT." });
     const { stream, logs } = run(model, {
-      deps: { runSql: vi.fn().mockRejectedValue(rejection), searchDocuments: vi.fn(async () => []) },
+      deps: { runSql: vi.fn().mockRejectedValue(rejection), searchDocuments: vi.fn(async () => []), getBreakEven: vi.fn() },
     });
 
     await readStream(stream);
@@ -229,6 +229,7 @@ describe("streamChatDatosAnswer", () => {
       deps: {
         runSql: vi.fn().mockRejectedValue(new Error("connection to 10.0.0.5:5432 refused")),
         searchDocuments: vi.fn(async () => []),
+        getBreakEven: vi.fn(),
       },
     });
 

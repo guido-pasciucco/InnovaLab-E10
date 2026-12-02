@@ -4,15 +4,17 @@ import { z } from "zod";
 import { AppError } from "@/lib/errors/app-error";
 import type { AnalystQueryResult } from "@/lib/services/analyst-query";
 import type { KnowledgeHit } from "@/lib/services/knowledge-search";
+import type { BreakEven, BreakEvenExclusionReason, BreakEvenStatus } from "@/lib/types/break-even";
 
 import { chartSpecSchema, resolveChart, type ResolvedChart } from "./chart-spec";
 
-// The two tools the agent can call. They take their data sources as
-// functions, already tied to the signed-in user by the route, so these tools
-// never see a user id and tests run without a database or AWS.
+// The tools the agent can call. They take their data sources as functions,
+// already tied to the signed-in user by the route, so these tools never see a
+// user id and tests run without a database or AWS.
 export type ChatDatosToolDeps = {
   searchDocuments: (query: string) => Promise<KnowledgeHit[]>;
   runSql: (sql: string) => Promise<AnalystQueryResult>;
+  getBreakEven: () => Promise<BreakEven>;
 };
 
 export type SearchDocumentsOutput =
@@ -37,6 +39,37 @@ export type RunSqlOutput =
 
 export const SEARCH_DOCUMENTS_TOOL = "search_documents";
 export const RUN_SQL_TOOL = "run_sql";
+export const GET_BREAK_EVEN_TOOL = "get_break_even";
+
+const BREAK_EVEN_STATUS: Record<BreakEvenStatus, string> = {
+  ready: "Listo: estos son los números del catálogo vigente.",
+  no_products: "Todavía no hay productos.",
+  no_capacity: "Ningún producto tiene capacidad mensual mayor a cero.",
+  no_expenses: "Este mes no hay gastos cargados.",
+  no_prices: "Falta el recargo para calcular el precio.",
+  incomplete: "Faltan datos de algún producto con capacidad, así que no hay cifras.",
+  no_break_even: "Con estos precios y costos el equilibrio no se alcanza.",
+};
+
+const BREAK_EVEN_REASON: Record<BreakEvenExclusionReason, string> = {
+  NO_CAPACITY: "sin capacidad mensual",
+  NO_VARIABLE_COST: "sin costo variable",
+  NO_PRICE: "sin precio",
+};
+
+export type BreakEvenOutput =
+  | {
+      ok: true;
+      period: string;
+      status: BreakEvenStatus;
+      estado: string;
+      faltan: { producto: string; motivo: string }[];
+      columns?: string[];
+      rows?: Record<string, string>[];
+      truncated?: false;
+      totales?: { gastos: string; unidades: string; ventas: string };
+    }
+  | { ok: false; reason: string };
 
 export function createChatDatosTools(deps: ChatDatosToolDeps) {
   const searchDocuments = tool({
@@ -132,7 +165,61 @@ export function createChatDatosTools(deps: ChatDatosToolDeps) {
     },
   });
 
-  return { [SEARCH_DOCUMENTS_TOOL]: searchDocuments, [RUN_SQL_TOOL]: runSql };
+  const getBreakEven = tool({
+    description:
+      "Calcula el precio sugerido y el punto de equilibrio del catálogo vigente, el mismo de la pantalla Punto de Equilibrio. " +
+      "No recibe parámetros. No está guardado: no lo reemplaces con SQL ni con un mes anterior. " +
+      "Si status no es ready, no hay cifras: decí qué falta usando estado y faltan.",
+    inputSchema: z.object({}),
+    execute: async (): Promise<BreakEvenOutput> => {
+      try {
+        return toBreakEvenOutput(await deps.getBreakEven());
+      } catch (err) {
+        if (err instanceof AppError) {
+          return { ok: false, reason: "No pude calcular el equilibrio con los datos de esta cuenta." };
+        }
+        throw err;
+      }
+    },
+  });
+
+  return {
+    [SEARCH_DOCUMENTS_TOOL]: searchDocuments,
+    [RUN_SQL_TOOL]: runSql,
+    [GET_BREAK_EVEN_TOOL]: getBreakEven,
+  };
+}
+
+function toBreakEvenOutput(result: BreakEven): BreakEvenOutput {
+  const faltan = result.excluded.map((row) => ({
+    producto: row.name,
+    motivo: BREAK_EVEN_REASON[row.reason],
+  }));
+  const base = {
+    ok: true as const,
+    period: result.period,
+    status: result.status,
+    estado: BREAK_EVEN_STATUS[result.status],
+    faltan,
+  };
+  if (result.status !== "ready" || result.totals === null) return base;
+
+  return {
+    ...base,
+    columns: ["producto", "precio", "cuota", "ventas"],
+    rows: result.rows.map((row) => ({
+      producto: row.name,
+      precio: row.price,
+      cuota: row.breakEvenUnitsWhole,
+      ventas: row.breakEvenSales,
+    })),
+    truncated: false,
+    totales: {
+      gastos: result.totals.periodFixedCosts,
+      unidades: result.totals.breakEvenUnitsWhole,
+      ventas: result.totals.breakEvenSales,
+    },
+  };
 }
 
 // The three failures of a query the model can act on. Anything else, such as a

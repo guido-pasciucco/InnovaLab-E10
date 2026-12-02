@@ -16,6 +16,7 @@ import {
 // the browser bundle; messages.test.ts checks they still match.
 export const RUN_SQL_PART = "tool-run_sql";
 export const SEARCH_DOCUMENTS_PART = "tool-search_documents";
+export const BREAK_EVEN_PART = "tool-get_break_even";
 
 // Same text the server sends when a stream breaks (STREAM_ERROR_TEXT in
 // lib/chat-datos/agent.ts), used for any failure the browser cannot explain.
@@ -58,7 +59,7 @@ export function toAnswerView(message: UIMessage): AnswerView {
   let working = false;
 
   for (const part of message.parts) {
-    if (part.type !== RUN_SQL_PART && part.type !== SEARCH_DOCUMENTS_PART) continue;
+    if (part.type !== RUN_SQL_PART && part.type !== SEARCH_DOCUMENTS_PART && part.type !== BREAK_EVEN_PART) continue;
     const tool = part as { state?: string; output?: unknown };
 
     if (tool.state !== "output-available") {
@@ -66,7 +67,7 @@ export function toAnswerView(message: UIMessage): AnswerView {
       continue;
     }
 
-    if (part.type === RUN_SQL_PART) {
+    if (part.type === RUN_SQL_PART || part.type === BREAK_EVEN_PART) {
       const query = readQuery(tool.output);
       if (query) queries.push(query);
     } else {

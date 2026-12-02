@@ -2,9 +2,10 @@ import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
 
 import { CHAT_DATOS_MAX_HISTORY_MESSAGE_CHARS } from "@/lib/chat-datos/request";
-import { RUN_SQL_TOOL, SEARCH_DOCUMENTS_TOOL } from "@/lib/chat-datos/tools";
+import { GET_BREAK_EVEN_TOOL, RUN_SQL_TOOL, SEARCH_DOCUMENTS_TOOL } from "@/lib/chat-datos/tools";
 
 import {
+  BREAK_EVEN_PART,
   GENERIC_ERROR_TEXT,
   RUN_SQL_PART,
   SEARCH_DOCUMENTS_PART,
@@ -43,6 +44,7 @@ describe("tool part names", () => {
   it("match the tools the server registers", () => {
     expect(RUN_SQL_PART).toBe(`tool-${RUN_SQL_TOOL}`);
     expect(SEARCH_DOCUMENTS_PART).toBe(`tool-${SEARCH_DOCUMENTS_TOOL}`);
+    expect(BREAK_EVEN_PART).toBe(`tool-${GET_BREAK_EVEN_TOOL}`);
   });
 });
 
@@ -108,6 +110,46 @@ describe("toAnswerView", () => {
     );
 
     expect(view.queries).toEqual([]);
+  });
+
+  it("shows the break-even rows and hides the table when there are no figures", () => {
+    const ready = toAnswerView(
+      message(
+        "assistant",
+        part({
+          type: BREAK_EVEN_PART,
+          toolCallId: "b1",
+          state: "output-available",
+          input: {},
+          output: {
+            ok: true,
+            columns: ["producto", "precio", "cuota", "ventas"],
+            rows: [{ producto: "Alfajor", precio: "663.00", cuota: "7", ventas: "4641.00" }],
+          },
+        }),
+      ),
+    );
+    const missing = toAnswerView(
+      message(
+        "assistant",
+        part({
+          type: BREAK_EVEN_PART,
+          toolCallId: "b2",
+          state: "output-available",
+          input: {},
+          output: { ok: true, status: "incomplete", faltan: [{ producto: "Alfajor", motivo: "sin precio" }] },
+        }),
+      ),
+    );
+
+    expect(ready.queries).toEqual([
+      {
+        columns: ["producto", "precio", "cuota", "ventas"],
+        rows: [{ producto: "Alfajor", precio: "663.00", cuota: "7", ventas: "4641.00" }],
+        truncated: false,
+      },
+    ]);
+    expect(missing.queries).toEqual([]);
   });
 
   it("is working while a tool call has not finished", () => {

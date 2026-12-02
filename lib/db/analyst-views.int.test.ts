@@ -33,6 +33,7 @@ let userA: CreatedUser;
 let userB: CreatedUser;
 let idsA: Record<ViewName, string>;
 let idsB: Record<ViewName, string>;
+let supplierIds: string[] = [];
 
 beforeAll(async () => {
   process.env.DATABASE_URL = loadTestEnv().DATABASE_URL;
@@ -40,13 +41,18 @@ beforeAll(async () => {
   db = getDrizzleClient();
   userA = await createUser();
   userB = await createUser();
-  idsA = (await seedAnalystData(db, userA.id, "A")).ids;
-  idsB = (await seedAnalystData(db, userB.id, "B")).ids;
+  const seededA = await seedAnalystData(db, userA.id, "A");
+  const seededB = await seedAnalystData(db, userB.id, "B");
+  idsA = seededA.ids;
+  idsB = seededB.ids;
+  supplierIds = [seededA.supplierUserId, seededB.supplierUserId];
 });
 
 afterAll(async () => {
   try {
-    await Promise.allSettled([userA, userB].filter(Boolean).map((user) => deleteUser(user.id)));
+    await Promise.allSettled(
+      [userA, userB, ...supplierIds.map((id) => ({ id }))].filter((user) => user?.id).map((user) => deleteUser(user.id)),
+    );
     if (db) await db.$client.end();
   } finally {
     globalThis.__drizzleClient = undefined;

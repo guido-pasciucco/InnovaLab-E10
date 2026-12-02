@@ -86,6 +86,7 @@ export function streamChatDatosAnswer(options: ChatDatosAgentOptions): ReadableS
         throw err;
       }
     },
+    getBreakEven: () => options.deps.getBreakEven(),
   });
 
   const result = streamText({

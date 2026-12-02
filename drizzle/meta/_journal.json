@@ -281,6 +281,13 @@
       "when": 1795940686095,
       "tag": "20261129082446_optimal_slayback",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796200000000,
+      "tag": "20261201213000_chat_datos_equilibrio_views",
+      "breakpoints": true
     }
   ]
 }
