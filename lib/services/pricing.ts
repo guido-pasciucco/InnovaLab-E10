@@ -24,6 +24,7 @@ import type {
 } from "@/lib/types/pricing";
 
 import { getOrCreateDefaultBusiness } from "./calculations";
+import { recordChanges } from "./change-log";
 import { getCostDistributionService } from "./cost-distribution";
 
 // Suggested prices (#312, D28/D29). Nothing here is stored: the unit cost comes
@@ -137,6 +138,14 @@ export async function saveDefaultMarkupPercentService(
       .where(eq(businesses.id, business.id))
       .returning({ defaultMarkupPercent: businesses.defaultMarkupPercent });
 
+    await recordChanges(tx, userId, {
+      businessId: business.id,
+      entityType: "Business",
+      entityId: business.id,
+      before: { defaultMarkupPercent: business.defaultMarkupPercent },
+      after: { defaultMarkupPercent: updated?.defaultMarkupPercent ?? null },
+    });
+
     return updated?.defaultMarkupPercent ?? null;
   });
 }
@@ -155,28 +164,42 @@ export async function saveProductMarkupPercentService(
   const id = uuidString.safeParse(productId);
   if (!id.success) throw new AppError("PRODUCT_NOT_FOUND");
 
-  const [owned] = await db
-    .select({ id: products.id })
-    .from(products)
-    .innerJoin(businesses, eq(products.businessId, businesses.id))
-    .where(
-      and(
-        eq(products.id, id.data),
-        eq(businesses.ownerUserId, userId),
-        eq(products.isActive, true),
-      ),
-    )
-    .limit(1);
+  return db.transaction(async (tx) => {
+    const [owned] = await tx
+      .select({
+        id: products.id,
+        businessId: products.businessId,
+        markupPercent: products.markupPercent,
+      })
+      .from(products)
+      .innerJoin(businesses, eq(products.businessId, businesses.id))
+      .where(
+        and(
+          eq(products.id, id.data),
+          eq(businesses.ownerUserId, userId),
+          eq(products.isActive, true),
+        ),
+      )
+      .limit(1);
 
-  if (!owned) throw new AppError("PRODUCT_NOT_FOUND");
+    if (!owned) throw new AppError("PRODUCT_NOT_FOUND");
 
-  const [updated] = await db
-    .update(products)
-    .set({ markupPercent, updatedAt: new Date() })
-    .where(eq(products.id, owned.id))
-    .returning({ markupPercent: products.markupPercent });
+    const [updated] = await tx
+      .update(products)
+      .set({ markupPercent, updatedAt: new Date() })
+      .where(eq(products.id, owned.id))
+      .returning({ markupPercent: products.markupPercent });
 
-  return updated?.markupPercent ?? null;
+    await recordChanges(tx, userId, {
+      businessId: owned.businessId,
+      entityType: "Product",
+      entityId: owned.id,
+      before: { markupPercent: owned.markupPercent },
+      after: { markupPercent: updated?.markupPercent ?? null },
+    });
+
+    return updated?.markupPercent ?? null;
+  });
 }
 
 /**
@@ -199,28 +222,42 @@ export async function saveSaleRowMarkupPercentService(
   const productId = uuidString.safeParse(target.productId);
   if (!presentationId.success || !productId.success) throw new AppError("PRODUCT_NOT_FOUND");
 
-  const [owned] = await db
-    .select({ id: presentations.id })
-    .from(presentations)
-    .innerJoin(products, eq(presentations.productId, products.id))
-    .innerJoin(businesses, eq(products.businessId, businesses.id))
-    .where(
-      and(
-        eq(presentations.id, presentationId.data),
-        eq(products.id, productId.data),
-        eq(businesses.ownerUserId, userId),
-        eq(products.isActive, true),
-      ),
-    )
-    .limit(1);
+  return db.transaction(async (tx) => {
+    const [owned] = await tx
+      .select({
+        id: presentations.id,
+        businessId: products.businessId,
+        markupPercent: presentations.markupPercent,
+      })
+      .from(presentations)
+      .innerJoin(products, eq(presentations.productId, products.id))
+      .innerJoin(businesses, eq(products.businessId, businesses.id))
+      .where(
+        and(
+          eq(presentations.id, presentationId.data),
+          eq(products.id, productId.data),
+          eq(businesses.ownerUserId, userId),
+          eq(products.isActive, true),
+        ),
+      )
+      .limit(1);
 
-  if (!owned) throw new AppError("PRODUCT_NOT_FOUND");
+    if (!owned) throw new AppError("PRODUCT_NOT_FOUND");
 
-  const [updated] = await db
-    .update(presentations)
-    .set({ markupPercent, updatedAt: new Date() })
-    .where(eq(presentations.id, owned.id))
-    .returning({ markupPercent: presentations.markupPercent });
+    const [updated] = await tx
+      .update(presentations)
+      .set({ markupPercent, updatedAt: new Date() })
+      .where(eq(presentations.id, owned.id))
+      .returning({ markupPercent: presentations.markupPercent });
 
-  return updated?.markupPercent ?? null;
+    await recordChanges(tx, userId, {
+      businessId: owned.businessId,
+      entityType: "Presentation",
+      entityId: owned.id,
+      before: { markupPercent: owned.markupPercent },
+      after: { markupPercent: updated?.markupPercent ?? null },
+    });
+
+    return updated?.markupPercent ?? null;
+  });
 }

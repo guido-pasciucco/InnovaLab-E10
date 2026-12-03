@@ -20,6 +20,8 @@ import { getDrizzleClient, type Db } from "@/lib/db/client";
 import { AppError } from "@/lib/errors/app-error";
 import { getSupplyUnit, getSupplyUnitFamily } from "@/lib/schemas/supplies/units";
 import type { VerifiedUserId } from "@/lib/services/auth";
+import { recordChanges } from "./change-log";
+import { getOrCreateDefaultBusiness } from "./calculations";
 import { isSupplyUsedByPresentation } from "./presentations";
 
 // Supply catalog persistence (ADR 0005: the catalog lives server-side only).
@@ -53,23 +55,40 @@ export async function createSupplyService(
 ): Promise<SupplyRow> {
   const supply = createSupplyInputSchema.parse(input);
 
-  const [row] = await db
-    .insert(supplies)
-    .values({
-      userId,
-      kind: supply.kind,
-      name: supply.name,
-      purchasePrice: supply.purchasePrice,
-      purchaseQuantity: supply.purchaseQuantity,
-      purchaseUnit: canonicalPurchaseUnit(supply.purchaseUnit),
-    })
-    .returning();
+  return db.transaction(async (tx) => {
+    const business = await getOrCreateDefaultBusiness(tx, userId);
+    const [row] = await tx
+      .insert(supplies)
+      .values({
+        userId,
+        kind: supply.kind,
+        name: supply.name,
+        purchasePrice: supply.purchasePrice,
+        purchaseQuantity: supply.purchaseQuantity,
+        purchaseUnit: canonicalPurchaseUnit(supply.purchaseUnit),
+      })
+      .returning();
 
-  if (!row) {
-    throw new AppError("INTERNAL", { cause: "createSupplyService: no row returned" });
-  }
+    if (!row) {
+      throw new AppError("INTERNAL", { cause: "createSupplyService: no row returned" });
+    }
 
-  return row;
+    await recordChanges(tx, userId, {
+      businessId: business.id,
+      entityType: "Supply",
+      entityId: row.id,
+      before: null,
+      after: {
+        kind: row.kind,
+        name: row.name,
+        purchasePrice: row.purchasePrice,
+        purchaseQuantity: row.purchaseQuantity,
+        purchaseUnit: row.purchaseUnit,
+      },
+    });
+
+    return row;
+  });
 }
 
 export async function updateSupplyService(
@@ -81,6 +100,7 @@ export async function updateSupplyService(
   const supply = updateSupplyInputSchema.parse(input);
 
   return db.transaction(async (tx) => {
+    const business = await getOrCreateDefaultBusiness(tx, userId);
     const [existing] = await tx
       .select()
       .from(supplies)
@@ -117,7 +137,30 @@ export async function updateSupplyService(
       .where(and(eq(supplies.id, supplyId), eq(supplies.userId, userId)))
       .returning();
 
-    return row ?? null;
+    if (!row) return null;
+
+    // No derived cost is persisted: the next read derives it from this row.
+    await recordChanges(tx, userId, {
+      businessId: business.id,
+      entityType: "Supply",
+      entityId: supplyId,
+      before: {
+        kind: existing.kind,
+        name: existing.name,
+        purchasePrice: existing.purchasePrice,
+        purchaseQuantity: existing.purchaseQuantity,
+        purchaseUnit: existing.purchaseUnit,
+      },
+      after: {
+        kind: row.kind,
+        name: row.name,
+        purchasePrice: row.purchasePrice,
+        purchaseQuantity: row.purchaseQuantity,
+        purchaseUnit: row.purchaseUnit,
+      },
+    });
+
+    return row;
   });
 }
 
@@ -204,7 +247,7 @@ export async function deleteSupplyService(
   // between SUPPLY_IN_USE and false would reveal whether another user's supply
   // is used in a recipe.
   const [existing] = await db
-    .select({ id: supplies.id })
+    .select()
     .from(supplies)
     .where(and(eq(supplies.id, supplyId), eq(supplies.userId, userId)))
     .limit(1);
@@ -222,12 +265,31 @@ export async function deleteSupplyService(
     throw new AppError("SUPPLY_IN_USE", { usages });
   }
 
-  const [row] = await db
-    .delete(supplies)
-    .where(and(eq(supplies.id, supplyId), eq(supplies.userId, userId)))
-    .returning({ id: supplies.id });
+  return db.transaction(async (tx) => {
+    const business = await getOrCreateDefaultBusiness(tx, userId);
+    const [row] = await tx
+      .delete(supplies)
+      .where(and(eq(supplies.id, supplyId), eq(supplies.userId, userId)))
+      .returning({ id: supplies.id });
 
-  return row !== undefined;
+    if (row) {
+      await recordChanges(tx, userId, {
+        businessId: business.id,
+        entityType: "Supply",
+        entityId: supplyId,
+        before: {
+          kind: existing.kind,
+          name: existing.name,
+          purchasePrice: existing.purchasePrice,
+          purchaseQuantity: existing.purchaseQuantity,
+          purchaseUnit: existing.purchaseUnit,
+        },
+        after: null,
+      });
+    }
+
+    return row !== undefined;
+  });
 }
 
 export async function getUserDefaultBusiness(

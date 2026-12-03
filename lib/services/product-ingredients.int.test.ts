@@ -4,6 +4,7 @@ import { getDrizzleClient, type Db } from "@/lib/db/client";
 
 import { createUser, deleteUser, type CreatedUser } from "../../tests/support/factories/user";
 import { loadTestEnv } from "../../tests/support/test-env";
+import { getEntityChanges } from "./change-log";
 import { getOrCreateDefaultBusiness } from "./calculations";
 import { listProductsService } from "./products";
 import {
@@ -200,6 +201,38 @@ describe("product ingredient services", () => {
     await expect(
       addProductIngredientService(user.id, product.id, line, db),
     ).rejects.toMatchObject({ code: "VALIDATION" });
+  });
+
+  it("records a change for each line write in the same transaction", async () => {
+    const user = await makeUser();
+    const supply = await makeSupply(user, "Harina 000");
+    const product = await makeProductWithoutRecipe(user);
+    const entityId = `${product.id}:${supply.id}`;
+
+    await addProductIngredientService(
+      user.id,
+      product.id,
+      { supplyId: supply.id, quantity: "500", unit: "g" },
+      db,
+    );
+    const afterAdd = await getEntityChanges(db, user.id, "ProductIngredient", entityId);
+    expect(afterAdd.length).toBeGreaterThan(0);
+    expect(afterAdd.every((change) => change.before === null)).toBe(true);
+
+    await updateProductIngredientService(
+      user.id,
+      product.id,
+      supply.id,
+      { supplyId: supply.id, quantity: "250", unit: "g" },
+      db,
+    );
+    const afterUpdate = await getEntityChanges(db, user.id, "ProductIngredient", entityId);
+    expect(afterUpdate.length).toBeGreaterThan(afterAdd.length);
+    expect(afterUpdate.some((change) => change.field === "quantity")).toBe(true);
+
+    await removeProductIngredientService(user.id, product.id, supply.id, db);
+    const afterRemove = await getEntityChanges(db, user.id, "ProductIngredient", entityId);
+    expect(afterRemove.some((change) => change.field === "quantity" && change.after === null)).toBe(true);
   });
 
   it("does not expose another user's product", async () => {

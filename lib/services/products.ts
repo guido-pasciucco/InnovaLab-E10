@@ -21,7 +21,25 @@ import type {
 } from "@/lib/schemas/products/products";
 import type { VerifiedUserId } from "@/lib/services/auth";
 import { getOrCreateDefaultBusiness, type Tx } from "./calculations";
-import { insertIngredientsTx, replaceIngredientsTx } from "./product-ingredients";
+import { recordChanges, type CollectionChangeSpec } from "./change-log";
+import {
+  insertIngredientsTx,
+  readRecipeLines,
+  replaceIngredientsTx,
+} from "./product-ingredients";
+
+// Recipe rows are rewritten on every save, so their surrogate ids are not
+// stable. The change log keys each line by the business key instead.
+export function recipeChangeCollection(productId: string): Record<string, CollectionChangeSpec> {
+  return {
+    recipe: {
+      entityType: "ProductIngredient",
+      keyField: "supplyId",
+      fields: ["quantity", "unit"],
+      idPrefix: `${productId}:`,
+    },
+  };
+}
 
 // Product + recipe persistence for the catalog (#255). Owner scoping:
 // products are reached through businesses.ownerUserId and recipe lines through
@@ -236,6 +254,20 @@ export async function createProductService(
       await insertIngredientsTx(tx, userId, product.id, data.recipe);
     }
 
+    await recordChanges(tx, userId, {
+      businessId: business.id,
+      entityType: "Product",
+      entityId: product.id,
+      before: null,
+      after: {
+        name: product.name,
+        monthlyCapacity: product.monthlyCapacity,
+        yieldQuantity: product.yieldQuantity,
+        recipe: await readRecipeLines(tx, product.id),
+      },
+      collections: recipeChangeCollection(product.id),
+    });
+
     const item = await getProductService(userId, product.id, tx);
     if (!item) throw new AppError("INTERNAL", undefined, { cause: "product lost after insert" });
     return item;
@@ -253,8 +285,8 @@ export async function updateProductService(
   return db.transaction(async (tx) => {
     // Preserve the public not-found contract before inspecting recipe rows of
     // a product that might belong to another owner.
-    const [preliminaryOwner] = await tx
-      .select({ id: products.id })
+    const [existingProduct] = await tx
+      .select({ product: products })
       .from(products)
       .innerJoin(businesses, eq(products.businessId, businesses.id))
       .where(
@@ -266,7 +298,7 @@ export async function updateProductService(
       )
       .limit(1);
 
-    if (!preliminaryOwner) {
+    if (!existingProduct) {
       return null;
     }
 
@@ -287,6 +319,11 @@ export async function updateProductService(
     if (!owned) {
       return null;
     }
+
+    // Snapshot the recipe before rewriting it so the change log can diff by
+    // business key; surrogate ids are reassigned on every save.
+    const existingRecipe = await readRecipeLines(tx, productId);
+
 
     const [product] = await tx
       .update(products)
@@ -310,6 +347,26 @@ export async function updateProductService(
       await replaceIngredientsTx(tx, userId, productId, data.recipe);
     }
 
+    const previousProduct = existingProduct.product;
+    await recordChanges(tx, userId, {
+      businessId: previousProduct.businessId,
+      entityType: "Product",
+      entityId: productId,
+      before: {
+        name: previousProduct.name,
+        monthlyCapacity: previousProduct.monthlyCapacity,
+        yieldQuantity: previousProduct.yieldQuantity,
+        recipe: existingRecipe,
+      },
+      after: {
+        name: product.name,
+        monthlyCapacity: product.monthlyCapacity,
+        yieldQuantity: product.yieldQuantity,
+        recipe: await readRecipeLines(tx, productId),
+      },
+      collections: recipeChangeCollection(productId),
+    });
+
     return getProductService(userId, productId, tx);
   });
 }
@@ -324,7 +381,7 @@ export async function deleteProductService(
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const [owned] = await tx
-      .select({ id: products.id })
+      .select({ product: products })
       .from(products)
       .innerJoin(businesses, eq(products.businessId, businesses.id))
       .where(
@@ -339,6 +396,15 @@ export async function deleteProductService(
     if (!owned) {
       return false;
     }
+
+    const beforeRecipe = await tx
+      .select({
+        supplyId: productIngredients.supplyId,
+        quantity: productIngredients.quantity,
+        unit: productIngredients.unit,
+      })
+      .from(productIngredients)
+      .where(eq(productIngredients.productId, productId));
 
     const presentationRows = await tx
       .select({ id: presentations.id })
@@ -363,6 +429,21 @@ export async function deleteProductService(
       .update(products)
       .set({ isActive: false, updatedAt: new Date() })
       .where(eq(products.id, productId));
+
+    const previousProduct = owned.product;
+    await recordChanges(tx, userId, {
+      businessId: previousProduct.businessId,
+      entityType: "Product",
+      entityId: productId,
+      before: {
+        name: previousProduct.name,
+        monthlyCapacity: previousProduct.monthlyCapacity,
+        yieldQuantity: previousProduct.yieldQuantity,
+        recipe: beforeRecipe,
+      },
+      after: null,
+      collections: recipeChangeCollection(productId),
+    });
 
     return true;
   });

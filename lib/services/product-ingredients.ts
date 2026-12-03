@@ -14,8 +14,9 @@ import {
 } from "@/lib/schemas/products/fields";
 import { getSupplyUnit, getSupplyUnitFamily, isRecipeUnitAllowed } from "@/lib/schemas/supplies/units";
 import type { VerifiedUserId } from "@/lib/services/auth";
+import { recordChanges } from "./change-log";
 import type { Tx } from "./calculations";
-import { getProductService } from "./products";
+import { getProductService, recipeChangeCollection } from "./products";
 
 // One recipe line at a time. The product service owns the product row; this
 // service owns validation and persistence of each ingredient line. Every write
@@ -37,6 +38,51 @@ async function loadOwnedProduct(tx: Tx, userId: VerifiedUserId, productId: strin
     .limit(1);
 
   return owned;
+}
+
+export async function readRecipeLines(tx: Tx, productId: string) {
+  return tx
+    .select({
+      supplyId: productIngredients.supplyId,
+      quantity: productIngredients.quantity,
+      unit: productIngredients.unit,
+    })
+    .from(productIngredients)
+    .where(eq(productIngredients.productId, productId));
+}
+
+type RecipeLines = Awaited<ReturnType<typeof readRecipeLines>>;
+
+// Each line write is a Product change so the versioning diff can emit an entry
+// per (productId, supplyId). Data and record share the same transaction (R2).
+async function recordRecipeChange(
+  tx: Tx,
+  userId: VerifiedUserId,
+  productId: string,
+  before: RecipeLines,
+  after: RecipeLines,
+) {
+  const [product] = await tx
+    .select()
+    .from(products)
+    .where(eq(products.id, productId))
+    .limit(1);
+  if (!product) return;
+
+  const fields = {
+    name: product.name,
+    monthlyCapacity: product.monthlyCapacity,
+    yieldQuantity: product.yieldQuantity,
+  };
+
+  await recordChanges(tx, userId, {
+    businessId: product.businessId,
+    entityType: "Product",
+    entityId: productId,
+    before: { ...fields, recipe: before },
+    after: { ...fields, recipe: after },
+    collections: recipeChangeCollection(productId),
+  });
 }
 
 type ValidatedLine = {
@@ -138,6 +184,7 @@ export async function addProductIngredientService(
 ): Promise<ProductItem | null> {
   const saved = await db.transaction(async (tx) => {
     if (!(await loadOwnedProduct(tx, userId, productId))) return null;
+    const before = await readRecipeLines(tx, productId);
     const line = await validateLine(tx, userId, input);
     await rejectDuplicate(tx, productId, line.supplyId);
 
@@ -147,6 +194,7 @@ export async function addProductIngredientService(
       quantity: line.quantity,
       unit: line.unit,
     });
+    await recordRecipeChange(tx, userId, productId, before, await readRecipeLines(tx, productId));
     return true;
   });
 
@@ -173,6 +221,7 @@ export async function updateProductIngredientService(
       )
       .limit(1);
     if (!existing) return null;
+    const before = await readRecipeLines(tx, productId);
 
     const line = await validateLine(tx, userId, input);
     if (line.supplyId !== supplyId) {
@@ -183,6 +232,7 @@ export async function updateProductIngredientService(
       .update(productIngredients)
       .set({ supplyId: line.supplyId, quantity: line.quantity, unit: line.unit })
       .where(eq(productIngredients.id, existing.id));
+    await recordRecipeChange(tx, userId, productId, before, await readRecipeLines(tx, productId));
     return true;
   });
 
@@ -197,6 +247,7 @@ export async function removeProductIngredientService(
 ): Promise<ProductItem | null> {
   const removed = await db.transaction(async (tx) => {
     if (!(await loadOwnedProduct(tx, userId, productId))) return false;
+    const before = await readRecipeLines(tx, productId);
     const result = await tx
       .delete(productIngredients)
       .where(
@@ -206,6 +257,9 @@ export async function removeProductIngredientService(
         ),
       )
       .returning({ id: productIngredients.id });
+    if (result.length > 0) {
+      await recordRecipeChange(tx, userId, productId, before, await readRecipeLines(tx, productId));
+    }
     return result.length > 0;
   });
 

@@ -11,6 +11,7 @@ import {
   removePackagingFromPresentationService,
   updatePresentationService,
 } from "./presentations";
+import { getEntityChanges } from "./change-log";
 import { createProductService } from "./products";
 import { createSupplyService, deleteSupplyService, updateSupplyService } from "./supplies";
 
@@ -111,6 +112,28 @@ function boxOfSix(boxId: string, labelId: string) {
 }
 
 describe("presentations service", () => {
+  it("logs presentation fields and packaging lines", async () => {
+    const user = await makeUser();
+    const { box: boxRow, label: labelRow, product } = await arrange(user);
+
+    const presentation = await createPresentationService(
+      user.id,
+      product.id,
+      boxOfSix(boxRow.id, labelRow.id),
+      db,
+    );
+    const fields = await getEntityChanges(db, user.id, "Presentation", presentation!.id);
+    const lines = await getEntityChanges(
+      db,
+      user.id,
+      "PresentationPackaging",
+      `${presentation!.id}:${boxRow.id}`,
+    );
+
+    expect(fields.some((change) => change.field === "name" && change.before === null)).toBe(true);
+    expect(lines.map((change) => change.field)).toEqual(expect.arrayContaining(["quantity", "unit"]));
+  });
+
   it("creates a presentation with its packaging", async () => {
     const user = await makeUser();
     const { box: boxRow, label: labelRow, product } = await arrange(user);
