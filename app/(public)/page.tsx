@@ -5,8 +5,8 @@ import { FinalCta } from "@/components/home/final-cta";
 import { PrivacySection } from "@/components/home/privacy-section";
 import { TestimonialsSection } from "@/components/home/testimonials-section";
 import { destinationHref, generalPage } from "@/components/home/navigation";
-import { FeatureCards } from "@/components/marketing/feature-cards";
-import { GeneralHero } from "@/components/marketing/general-hero";
+import { FeatureCards } from "@/components/public/feature-cards";
+import { GeneralHero } from "@/components/public/general-hero";
 import { getOptionalUser } from "@/lib/auth/optional-user";
 
 export const metadata: Metadata = {

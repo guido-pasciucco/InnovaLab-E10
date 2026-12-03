@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { FaqSection, type FaqItem } from "@/components/home/faq-section";
 import { FinalCta } from "@/components/home/final-cta";
 import { destinationHref, functionalityPages } from "@/components/home/navigation";
-import { BreakEvenExample } from "@/components/marketing/break-even-example";
-import { CalculatorHero } from "@/components/marketing/calculator-hero";
-import { CalculatorSteps } from "@/components/marketing/calculator-steps";
+import { BreakEvenExample } from "@/components/public/break-even-example";
+import { CalculatorHero } from "@/components/public/calculator-hero";
+import { CalculatorSteps } from "@/components/public/calculator-steps";
 import { getOptionalUser } from "@/lib/auth/optional-user";
 
 export const metadata: Metadata = {

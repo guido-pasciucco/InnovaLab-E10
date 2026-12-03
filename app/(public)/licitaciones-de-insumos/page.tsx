@@ -5,7 +5,7 @@ import { FinalCta } from "@/components/home/final-cta";
 import { CheckCircleIcon, PackageIcon } from "@/components/home/icons";
 import { destinationHref, functionalityPages } from "@/components/home/navigation";
 import { container, eyebrow, sectionLead, sectionTitle } from "@/components/home/styles";
-import { PageHero } from "@/components/marketing/page-hero";
+import { PageHero } from "@/components/public/page-hero";
 import { getOptionalUser } from "@/lib/auth/optional-user";
 
 export const metadata: Metadata = {

@@ -10,7 +10,7 @@ type FaqSectionProps = {
   faqs: readonly FaqItem[];
   title: string;
   lead?: string;
-  /** All marketing pages expose the same anchor for the dropdown links. */
+  /** All public pages expose the same anchor for the dropdown links. */
   id?: string;
 };
 

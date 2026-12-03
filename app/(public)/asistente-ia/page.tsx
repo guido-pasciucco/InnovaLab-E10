@@ -5,7 +5,7 @@ import { FinalCta } from "@/components/home/final-cta";
 import { CheckCircleIcon, SparklesIcon } from "@/components/home/icons";
 import { destinationHref, functionalityPages } from "@/components/home/navigation";
 import { container, eyebrow, sectionLead, sectionTitle } from "@/components/home/styles";
-import { PageHero } from "@/components/marketing/page-hero";
+import { PageHero } from "@/components/public/page-hero";
 import { getOptionalUser } from "@/lib/auth/optional-user";
 
 export const metadata: Metadata = {
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 const assistant = functionalityPages[2];
 
 // The same three prompts the app offers in /chat-datos, so they are known to
-// work against the account's data instead of being invented marketing copy.
+// work against the account's data instead of being invented public copy.
 const exampleQuestions = [
   "¿Cuántos productos tengo cargados?",
   "¿Qué insumos son los más caros?",

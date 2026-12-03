@@ -1,6 +1,6 @@
 // Single source for every number shown on the public calculator page.
 // The figures come from the same engine the private /precios and /equilibrio
-// pages use, so the marketing copy cannot drift from the app.
+// pages use, so the public copy cannot drift from the app.
 //
 // Harina $ 1.000/kg, receta de 1 kg que rinde 10 → $ 100 de costo variable por
 // alfajor. Caja $ 300. Unidad: 100 alfajores/mes. Caja x6: 50 cajas/mes.
@@ -31,7 +31,7 @@ export const referenceInput = {
 
 const result = calculatePortfolioBreakEven(referenceInput);
 
-// The example is a fixture: a failure here means the marketing numbers would
+// The example is a fixture: a failure here means the public numbers would
 // be wrong, so fail loudly at module load instead of rendering placeholders.
 if (!result.ok) {
   throw new Error(`Invalid calculator reference example: ${result.code}`);
