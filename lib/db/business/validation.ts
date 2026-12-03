@@ -124,14 +124,15 @@ export const saveProductInputSchema = z
     name: productNameField,
     monthlyCapacity: monthlyCapacityField,
     yieldQuantity: recipeYieldField,
-    recipe: z
-      .array(productIngredientInputSchema)
-      .min(1, { error: "Agregá al menos un insumo a la receta." }),
+    // Optional: the product can be created on its own and the recipe is then
+    // managed one line at a time by the ingredient service. A full save may
+    // still send the whole recipe, which the product service delegates.
+    recipe: z.array(productIngredientInputSchema).optional(),
   })
   .superRefine((value, ctx) => {
     const seen = new Set<string>();
 
-    value.recipe.forEach((item, index) => {
+    (value.recipe ?? []).forEach((item, index) => {
       if (seen.has(item.supplyId)) {
         ctx.addIssue({
           code: "custom",

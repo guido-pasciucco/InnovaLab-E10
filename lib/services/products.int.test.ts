@@ -733,4 +733,53 @@ describe("products service", () => {
       },
     });
   });
+
+  it("keeps existing lines on a product-only update", async () => {
+    const user = await makeUser();
+    const supply = await makeSupply(user.id);
+    const created = await makeProduct(user.id, supply.id);
+
+    const updated = await updateProductService(
+      user.id,
+      created.id,
+      { name: "Renombrado", monthlyCapacity: null, yieldQuantity: "12" },
+      db,
+    );
+
+    expect(updated?.name).toBe("Renombrado");
+    expect(updated?.recipe).toEqual(created.recipe);
+    expect(updated?.variableCosts?.unitCost).toBe(created.variableCosts?.unitCost);
+  });
+
+  it("creates a product without a recipe with null cost and no error code", async () => {
+    const user = await makeUser();
+
+    const created = await createProductService(
+      user.id,
+      { name: "Sin ingredientes", monthlyCapacity: null, yieldQuantity: "12" },
+      db,
+    );
+
+    expect(created.recipe).toEqual([]);
+    expect(created.variableCosts).toBeNull();
+    expect(created.variableCostsUnavailableCode).toBeNull();
+    await expect(listProductsService(user.id, db)).resolves.toEqual([
+      expect.objectContaining({ name: "Sin ingredientes", recipe: [], variableCosts: null }),
+    ]);
+  });
+
+  it("keeps the VALIDATION details shape for an invalid recipe unit", async () => {
+    const user = await makeUser();
+    const supply = await makeSupply(user.id);
+
+    await expect(makeProduct(user.id, supply.id, "L")).rejects.toMatchObject({
+      code: "VALIDATION",
+      details: {
+        formErrors: [],
+        fieldErrors: {
+          recipe: ["Elegí una unidad de medida de la misma familia que el insumo."],
+        },
+      },
+    });
+  });
 });

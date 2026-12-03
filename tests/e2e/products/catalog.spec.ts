@@ -1,4 +1,5 @@
 import { expect, test } from "../fixtures";
+import { createProductWithIngredient } from "../helpers/product";
 
 test("el catálogo de productos comparte el patrón de insumos", async ({
   authedPage,
@@ -60,20 +61,7 @@ test("busca productos por nombre y por insumo de la receta", async ({
   ).toBeVisible();
 
   async function createProduct(name: string, supply: string) {
-    await authedPage.goto("/products");
-    await authedPage.getByRole("button", { name: "+ Nuevo" }).click();
-    const dialog = authedPage.getByRole("dialog", { name: "Nuevo producto" });
-    await dialog.getByLabel("Nombre del producto").fill(name);
-    await dialog.getByLabel("Insumo").selectOption({ label: supply });
-    await dialog.getByLabel("Cantidad").fill("100");
-    await dialog.getByLabel("Unidad", { exact: true }).selectOption("g");
-    await dialog.getByLabel(/obtenés con esta receta/i).fill("12");
-    await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
-    await expect(
-      authedPage.getByRole("status").filter({
-        hasText: "Producto guardado en tu catálogo.",
-      }),
-    ).toBeVisible();
+    await createProductWithIngredient(authedPage, { name, supply, quantity: "100", unit: "g" });
   }
 
   await createProduct("Pan flauta", "Harina 000");
@@ -139,20 +127,12 @@ test("edita y borra un producto desde las acciones de la fila", async ({
     authedPage.getByRole("cell", { name: "Harina 000", exact: true }),
   ).toBeVisible();
 
-  await authedPage.goto("/products");
-  await authedPage.getByRole("button", { name: "+ Nuevo" }).click();
-  const created = authedPage.getByRole("dialog", { name: "Nuevo producto" });
-  await created.getByLabel("Nombre del producto").fill("Pan flauta");
-  await created.getByLabel("Insumo").selectOption({ label: "Harina 000" });
-  await created.getByLabel("Cantidad").fill("100");
-  await created.getByLabel("Unidad", { exact: true }).selectOption("g");
-  await created.getByLabel(/obtenés con esta receta/i).fill("12");
-  await created.getByRole("button", { name: "Guardar", exact: true }).click();
-  await expect(
-    authedPage.getByRole("status").filter({
-      hasText: "Producto guardado en tu catálogo.",
-    }),
-  ).toBeVisible();
+  await createProductWithIngredient(authedPage, {
+    name: "Pan flauta",
+    supply: "Harina 000",
+    quantity: "100",
+    unit: "g",
+  });
 
   // Editar desde la fila: el modal abre con los datos y reemplaza la fila.
   await authedPage.getByRole("button", { name: "Editar Pan flauta" }).click();
