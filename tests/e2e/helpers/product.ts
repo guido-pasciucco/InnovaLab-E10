@@ -9,6 +9,16 @@ type CreateProductOptions = {
   capacity?: string;
 };
 
+// The ingredients link is a client-side navigation, and /products and the
+// ingredients screen both have "+ Nuevo" and "Editar" buttons. Wait for the
+// destination heading so the next action never lands on the catalog page.
+export async function openIngredients(page: Page, productName: string) {
+  await page.getByRole("link", { name: `Ingredientes de ${productName}` }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: `Ingredientes de ${productName}` }),
+  ).toBeVisible();
+}
+
 // The product and its recipe are saved in two steps now. Leaves the browser on
 // /products so callers can assert the catalog row.
 export async function createProductWithIngredient(page: Page, options: CreateProductOptions) {
@@ -34,7 +44,7 @@ export async function createProductWithIngredient(page: Page, options: CreatePro
     page.getByRole("status").filter({ hasText: "Producto guardado en tu catálogo." }),
   ).toBeVisible();
 
-  await page.getByRole("link", { name: `Ingredientes de ${name}` }).click();
+  await openIngredients(page, name);
   await page.getByRole("button", { name: "+ Nuevo" }).click();
   const form = page.getByRole("dialog", { name: "Nuevo ingrediente" });
   await form.getByLabel("Insumo").selectOption({ label: supply });
