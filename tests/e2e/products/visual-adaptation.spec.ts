@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
+import { openIngredients } from "../helpers/product";
 
 // The product form owns name/capacity/yield; the ingredient screen owns the
 // recipe and the live cost preview. The engine is the same pure function.
@@ -89,7 +90,7 @@ test("el formulario es responsive y el costo se anticipa al editar ingredientes"
       .filter({ hasText: "Producto guardado en tu catálogo." }),
   ).toBeVisible();
 
-  await authedPage.getByRole("link", { name: "Ingredientes de Alfajores" }).click();
+  await openIngredients(authedPage, "Alfajores");
   await addIngredient(authedPage, "Harina 000", "250");
   await addIngredient(authedPage, "Aceite", "120");
   await addIngredient(authedPage, "Dulce de leche", "300");
@@ -105,7 +106,7 @@ test("el formulario es responsive y el costo se anticipa al editar ingredientes"
   await expect(detail).toHaveCount(0);
 
   // Editing an ingredient previews the new amount without saving it.
-  await authedPage.getByRole("link", { name: "Ingredientes de Alfajores" }).click();
+  await openIngredients(authedPage, "Alfajores");
   await authedPage.getByRole("button", { name: "Editar" }).first().click();
   const edit = authedPage.getByRole("dialog", { name: /Editar Harina 000/ });
   const preview = edit.getByRole("status");
@@ -142,7 +143,7 @@ test("el rendimiento se edita en el producto y el costo se recalcula en ingredie
       .filter({ hasText: "Producto guardado en tu catálogo." }),
   ).toBeVisible();
 
-  await authedPage.getByRole("link", { name: "Ingredientes de Pan de prueba" }).click();
+  await openIngredients(authedPage, "Pan de prueba");
   await addIngredient(authedPage, "Harina de prueba", "250");
   const before = await savedUnitCost(authedPage);
 
@@ -155,6 +156,6 @@ test("el rendimiento se edita en el producto y el costo se recalcula en ingredie
     authedPage.getByRole("status").filter({ hasText: "Producto actualizado." }),
   ).toBeVisible();
 
-  await authedPage.getByRole("link", { name: "Ingredientes de Pan de prueba" }).click();
+  await openIngredients(authedPage, "Pan de prueba");
   expect(await savedUnitCost(authedPage)).not.toBe(before);
 });
