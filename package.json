@@ -18,7 +18,7 @@
     "db:push": "bunx drizzle-kit push",
     "db:migrate:local": "DIRECT_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres bun scripts/deploy/migrate.ts",
     "db:reset:local": "supabase db reset && bun run db:migrate:local",
-    "db:seed": "bun --conditions=react-server scripts/seed/demo.ts",
+    "db:seed": "bun --conditions=react-server scripts/seed/run.ts",
     "knowledge:ingest": "bun --conditions=react-server --env-file=.env.local scripts/knowledge/ingest.ts",
     "test": "vitest run --project unit",
     "test:int": "vitest run --project integration",
