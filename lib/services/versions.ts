@@ -16,9 +16,14 @@ import {
 
 /**
  * Saved versions are markers into the change log. Generation is manual and
- * serialized per business: a logged write holds the same advisory lock, so a
- * version requested during a save is rejected instead of capturing a state
- * halfway through the operation.
+ * serialized per business: `recordChanges` takes the same advisory lock and
+ * holds it until the save commits, so a version requested while a save is
+ * logging its changes is rejected instead of capturing half of them.
+ *
+ * The lock is taken when the save logs, which is usually its last write. A
+ * version requested earlier in the save is not rejected: it marks the state
+ * before that save. Both outcomes are consistent because a version is rebuilt
+ * from the log, never from the business tables.
  */
 
 export type VersionDetail = {
