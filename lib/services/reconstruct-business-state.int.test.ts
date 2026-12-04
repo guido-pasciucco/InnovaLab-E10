@@ -10,7 +10,7 @@ import { loadTestEnv } from "../../tests/support/test-env";
 import { addPeriodCostLineService } from "./business-cost";
 import { createPresentationService } from "./presentations";
 import { saveDefaultMarkupPercentService } from "./pricing";
-import { createProductService } from "./products";
+import { createProductService, deleteProductService } from "./products";
 import {
   currentBusinessSequence,
   reconstructBusinessState,
@@ -107,6 +107,45 @@ describe("reconstructBusinessState", () => {
     expect(state.packaging).toEqual([
       expect.objectContaining({ quantity: "1", unit: "unidad" }),
     ]);
+  });
+
+  it("drops the presentations and packaging of a deleted product", async () => {
+    const user = await makeUser();
+    const box = await createSupplyService(
+      user.id,
+      {
+        kind: "packaging",
+        name: "Caja",
+        purchasePrice: "5000.00",
+        purchaseQuantity: "50",
+        purchaseUnit: "unidad",
+      },
+      db,
+    );
+    const product = await createProductService(
+      user.id,
+      { name: "Alfajor", yieldQuantity: "12", recipe: [] },
+      db,
+    );
+    await createPresentationService(user.id, product.id, {
+      name: "Caja x6",
+      unitsPerPresentation: "6",
+      packaging: [{ supplyId: box.id, quantity: "1", unit: "unidad" }],
+    }, db);
+
+    expect(await deleteProductService(user.id, product.id, db)).toBe(true);
+
+    const [business] = await db
+      .select({ id: businesses.id })
+      .from(businesses)
+      .where(eq(businesses.ownerUserId, user.id))
+      .limit(1);
+    const marker = await currentBusinessSequence(db, user.id, business.id);
+    const state = await reconstructBusinessState(db, user.id, business.id, marker);
+
+    expect(state.products).toEqual([]);
+    expect(state.presentations).toEqual([]);
+    expect(state.packaging).toEqual([]);
   });
 
   it("returns the empty baseline before the first change", async () => {

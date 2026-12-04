@@ -41,6 +41,20 @@ export function recipeChangeCollection(productId: string): Record<string, Collec
   };
 }
 
+// Packaging lines are keyed by supply within their presentation, like recipes.
+export function packagingChangeCollection(
+  presentationId: string,
+): Record<string, CollectionChangeSpec> {
+  return {
+    packaging: {
+      entityType: "PresentationPackaging",
+      keyField: "supplyId",
+      fields: ["quantity", "unit"],
+      idPrefix: `${presentationId}:`,
+    },
+  };
+}
+
 // Product + recipe persistence for the catalog (#255). Owner scoping:
 // products are reached through businesses.ownerUserId and recipe lines through
 // supplies.userId. The service validates with the server gate from lib/db,
@@ -407,9 +421,21 @@ export async function deleteProductService(
       .where(eq(productIngredients.productId, productId));
 
     const presentationRows = await tx
-      .select({ id: presentations.id })
+      .select()
       .from(presentations)
       .where(eq(presentations.productId, productId));
+    const packagingRows =
+      presentationRows.length > 0
+        ? await tx
+            .select()
+            .from(presentationPackaging)
+            .where(
+              inArray(
+                presentationPackaging.presentationId,
+                presentationRows.map((row) => row.id),
+              ),
+            )
+        : [];
 
     if (presentationRows.length > 0) {
       await tx.delete(presentationPackaging).where(
@@ -444,6 +470,31 @@ export async function deleteProductService(
       after: null,
       collections: recipeChangeCollection(productId),
     });
+
+    // The presentations go with the product; log each removal so a version
+    // reconstructed after this point does not keep them as orphans.
+    for (const presentation of presentationRows) {
+      await recordChanges(tx, userId, {
+        businessId: previousProduct.businessId,
+        entityType: "Presentation",
+        entityId: presentation.id,
+        before: {
+          productId,
+          name: presentation.name,
+          unitsPerPresentation: presentation.unitsPerPresentation,
+          monthlyCapacity: presentation.monthlyCapacity,
+          packaging: packagingRows
+            .filter((line) => line.presentationId === presentation.id)
+            .map((line) => ({
+              supplyId: line.supplyId,
+              quantity: line.quantity,
+              unit: line.unit,
+            })),
+        },
+        after: null,
+        collections: packagingChangeCollection(presentation.id),
+      });
+    }
 
     return true;
   });
