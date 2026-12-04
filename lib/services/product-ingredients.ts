@@ -17,6 +17,7 @@ import type { VerifiedUserId } from "@/lib/services/auth";
 import { recordChanges } from "./change-log";
 import type { Tx } from "./calculations";
 import { getProductService, recipeChangeCollection } from "./products";
+import { suppliesOwnedBy } from "./supply-ownership";
 
 // One recipe line at a time. The product service owns the product row; this
 // service owns validation and persistence of each ingredient line. Every write
@@ -101,7 +102,7 @@ async function validateLine(
   const [supply] = await tx
     .select({ kind: supplies.kind, purchaseUnit: supplies.purchaseUnit })
     .from(supplies)
-    .where(and(eq(supplies.id, line.supplyId), eq(supplies.userId, userId)))
+    .where(and(eq(supplies.id, line.supplyId), suppliesOwnedBy(userId)))
     .limit(1);
 
   if (!supply) throw new AppError("SUPPLY_NOT_FOUND");

@@ -23,6 +23,7 @@ import type { VerifiedUserId } from "@/lib/services/auth";
 import { recordChanges } from "./change-log";
 import { getOrCreateDefaultBusiness } from "./calculations";
 import { isSupplyUsedByPresentation } from "./presentations";
+import { suppliesOwnedBy } from "./supply-ownership";
 
 // Supply catalog persistence (ADR 0005: the catalog lives server-side only).
 // Input is validated with the server gate from lib/db, never with the client
@@ -43,7 +44,7 @@ export async function listSuppliesService(
   const rows = await db
     .select()
     .from(supplies)
-    .where(eq(supplies.userId, userId))
+    .where(suppliesOwnedBy(userId))
     .orderBy(supplies.createdAt, supplies.id);
   return rows;
 }
@@ -61,6 +62,7 @@ export async function createSupplyService(
       .insert(supplies)
       .values({
         userId,
+        businessId: business.id,
         kind: supply.kind,
         name: supply.name,
         purchasePrice: supply.purchasePrice,
@@ -104,7 +106,7 @@ export async function updateSupplyService(
     const [existing] = await tx
       .select()
       .from(supplies)
-      .where(and(eq(supplies.id, supplyId), eq(supplies.userId, userId)))
+      .where(and(eq(supplies.id, supplyId), suppliesOwnedBy(userId)))
       .limit(1);
     if (!existing) return null;
 
@@ -134,7 +136,7 @@ export async function updateSupplyService(
         purchaseUnit: canonicalPurchaseUnit(supply.purchaseUnit),
         updatedAt: new Date(),
       })
-      .where(and(eq(supplies.id, supplyId), eq(supplies.userId, userId)))
+      .where(and(eq(supplies.id, supplyId), suppliesOwnedBy(userId)))
       .returning();
 
     if (!row) return null;
@@ -245,7 +247,7 @@ export async function deleteSupplyService(
   const [existing] = await db
     .select()
     .from(supplies)
-    .where(and(eq(supplies.id, supplyId), eq(supplies.userId, userId)))
+    .where(and(eq(supplies.id, supplyId), suppliesOwnedBy(userId)))
     .limit(1);
 
   if (!existing) {
@@ -265,7 +267,7 @@ export async function deleteSupplyService(
     const business = await getOrCreateDefaultBusiness(tx, userId);
     const [row] = await tx
       .delete(supplies)
-      .where(and(eq(supplies.id, supplyId), eq(supplies.userId, userId)))
+      .where(and(eq(supplies.id, supplyId), suppliesOwnedBy(userId)))
       .returning({ id: supplies.id });
 
     if (row) {

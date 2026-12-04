@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { check, index, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { profiles } from "../profile/table";
 import type { SupplyKind } from "@/lib/schemas/supplies/fields";
@@ -27,6 +27,12 @@ export const supplies = pgTable("supplies", {
   userId: uuid("user_id")
     .notNull()
     .references(() => profiles.id, { onDelete: "cascade" }),
+  // The business that owns this supply. Services scope every read and write by
+  // it, never by user_id, which only survives until a follow-up migration
+  // drops it. The FK (ON DELETE CASCADE) lives in the custom migration
+  // 20261204170426_supplies_business_id.sql: lib/db/business/table.ts already
+  // imports this file, so referencing `businesses` here would close a cycle.
+  businessId: uuid("business_id").notNull(),
   kind: text("kind").$type<SupplyKind>().notNull().default("supply"),
   name: text("name").notNull(),
   purchasePrice: numeric("purchase_price", { precision: 12, scale: 2 }).notNull(),
@@ -45,6 +51,7 @@ export const supplies = pgTable("supplies", {
   // Second net for the field rules: the engine divides by this value.
   check("supplies_purchase_quantity_positive", sql`${table.purchaseQuantity} > 0`),
   check("supplies_kind_valid", sql`${table.kind} in ('supply', 'packaging')`),
+  index("supplies_business_id_idx").on(table.businessId),
 ]);
 
 // Single source of truth: row types are inferred from the table definitions,

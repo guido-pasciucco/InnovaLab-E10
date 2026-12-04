@@ -5,6 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 import { supplies } from "@/lib/db/supplies/table";
 
+import { defaultBusinessId } from "../../tests/support/factories/business";
 import { createUser, deleteUser, type CreatedUser } from "../../tests/support/factories/user";
 import { loadTestEnv } from "../../tests/support/test-env";
 import {
@@ -79,6 +80,7 @@ async function insertLegacySupply(userId: string) {
     .insert(supplies)
     .values({
       userId,
+      businessId: await defaultBusinessId(db, userId),
       kind: "supply",
       name: "Harina vieja",
       purchasePrice: "1000.00",
@@ -283,6 +285,35 @@ describe("supplies service", () => {
 
     expect(rowsA).toHaveLength(1);
     expect(rowsB).toHaveLength(0);
+  });
+
+  it("stores a new supply under the user's default business", async () => {
+    const user = await makeUser();
+    const created = await createSupplyService(user.id, validInput, db);
+
+    expect(created.businessId).toBe(await defaultBusinessId(db, user.id));
+  });
+
+  it("scopes supplies by the owner of their business, not by user_id", async () => {
+    const owner = await makeUser();
+    const other = await makeUser();
+    // user_id says `other`, but the supply belongs to the owner's business.
+    const [row] = await db
+      .insert(supplies)
+      .values({
+        userId: other.id,
+        businessId: await defaultBusinessId(db, owner.id),
+        kind: "supply",
+        name: "Azúcar",
+        purchasePrice: "1000.00",
+        purchaseQuantity: "1",
+        purchaseUnit: "kg",
+      })
+      .returning();
+
+    expect((await listSuppliesService(owner.id, db)).map((item) => item.id)).toEqual([row!.id]);
+    expect(await listSuppliesService(other.id, db)).toEqual([]);
+    expect(await deleteSupplyService(other.id, row!.id, db)).toBe(false);
   });
 
   it("update of another user's supply returns null", async () => {

@@ -36,10 +36,11 @@ import {
   packagingChangeCollection,
   toFormQuantity,
 } from "./products";
+import { suppliesOwnedBy } from "./supply-ownership";
 
 // Commercial presentations of a product (P12, #298). Owner scoping: a
 // presentation is reached through products → businesses.ownerUserId, and its
-// packaging lines through supplies.userId. Costs are never persisted here: the
+// packaging lines through the supply's business (suppliesOwnedBy). Costs are never persisted here: the
 // view computes them on read from the current catalog, so a packaging price
 // change is reflected without a recalculation step. The service validates with
 // the server gate from lib/db and throws (ZodError, AppError); doors translate.
@@ -131,7 +132,7 @@ async function resolvePackaging(
   const rows = await tx
     .select()
     .from(supplies)
-    .where(and(eq(supplies.userId, userId), inArray(supplies.id, ids)));
+    .where(and(suppliesOwnedBy(userId), inArray(supplies.id, ids)));
 
   if (rows.length !== new Set(ids).size) {
     throw new AppError("SUPPLY_NOT_FOUND");
@@ -320,7 +321,7 @@ export async function getProductPresentationsService(
     .where(eq(presentations.productId, productId))
     .orderBy(presentations.createdAt, presentations.id);
   const items = await readPresentations(db, presentationRows);
-  const catalog = await db.select().from(supplies).where(eq(supplies.userId, userId));
+  const catalog = await db.select().from(supplies).where(suppliesOwnedBy(userId));
 
   const usedPackagingIds = new Set(
     items.flatMap((item) => item.packaging.map((line) => line.supplyId)),
