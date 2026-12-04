@@ -69,7 +69,7 @@ async function makeProductWithoutRecipe(user: CreatedUser, name = "Pan flauta") 
 
   const [product] = await db
     .insert(products)
-    .values({ businessId: business.id, name, yieldQuantity: 12, isActive: true })
+    .values({ businessId: business.id, name, yieldQuantity: 12 })
     .returning();
 
   return product;

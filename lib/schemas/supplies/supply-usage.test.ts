@@ -11,7 +11,6 @@ describe("isSupplyUsageDetails", () => {
           productId: "product-1",
           productName: "Torta",
           ingredientCount: 3,
-          isActive: true,
         },
       ],
     };
@@ -28,7 +27,6 @@ describe("isSupplyUsageDetails", () => {
           productName: "Alfajores",
           presentationId: "presentation-2",
           presentationName: "Caja x6",
-          isActive: false,
         },
       ],
     };

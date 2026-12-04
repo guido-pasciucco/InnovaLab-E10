@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import {
-  boolean,
   check,
   index,
   integer,
@@ -54,7 +53,6 @@ export const products = pgTable("products", {
   markupPercent: numeric("markup_percent", { precision: 7, scale: 2 }),
   // Historical products can lack this source datum. New product writes require it.
   yieldQuantity: integer("yield_quantity"),
-  isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

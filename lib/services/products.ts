@@ -154,7 +154,7 @@ export async function listProductsService(
     .select({ product: products })
     .from(products)
     .innerJoin(businesses, eq(products.businessId, businesses.id))
-    .where(and(eq(businesses.ownerUserId, userId), eq(products.isActive, true)))
+    .where(eq(businesses.ownerUserId, userId))
     .orderBy(products.createdAt, products.id);
 
   if (productRows.length === 0) {
@@ -214,7 +214,6 @@ export async function getProductService(
       and(
         eq(products.id, productId),
         eq(businesses.ownerUserId, userId),
-        eq(products.isActive, true),
       ),
     )
     .limit(1);
@@ -307,7 +306,6 @@ export async function updateProductService(
         and(
           eq(products.id, productId),
           eq(businesses.ownerUserId, userId),
-          eq(products.isActive, true),
         ),
       )
       .limit(1);
@@ -324,7 +322,6 @@ export async function updateProductService(
         and(
           eq(products.id, productId),
           eq(businesses.ownerUserId, userId),
-          eq(products.isActive, true),
         ),
       )
       .for("update")
@@ -385,9 +382,9 @@ export async function updateProductService(
   });
 }
 
-// Soft delete: the product row stays with is_active = false (D32). Its recipe,
-// presentations and packaging are removed in the same transaction (D35), so a
-// supply used only by this product can be deleted afterwards.
+// Hard delete (D50): the product row goes, and its recipe, presentations and
+// packaging cascade with it, so a supply used only by this product can be
+// deleted afterwards. The change log keeps the history for saved versions.
 export async function deleteProductService(
   userId: VerifiedUserId,
   productId: string,
@@ -402,7 +399,6 @@ export async function deleteProductService(
         and(
           eq(products.id, productId),
           eq(businesses.ownerUserId, userId),
-          eq(products.isActive, true),
         ),
       )
       .limit(1);
@@ -437,24 +433,8 @@ export async function deleteProductService(
             )
         : [];
 
-    if (presentationRows.length > 0) {
-      await tx.delete(presentationPackaging).where(
-        inArray(
-          presentationPackaging.presentationId,
-          presentationRows.map((row) => row.id),
-        ),
-      );
-    }
-
-    await tx.delete(presentations).where(eq(presentations.productId, productId));
-    await tx
-      .delete(productIngredients)
-      .where(eq(productIngredients.productId, productId));
-
-    await tx
-      .update(products)
-      .set({ isActive: false, updatedAt: new Date() })
-      .where(eq(products.id, productId));
+    // The recipe, the presentations and their packaging cascade with the row.
+    await tx.delete(products).where(eq(products.id, productId));
 
     const previousProduct = owned.product;
     await recordChanges(tx, userId, {

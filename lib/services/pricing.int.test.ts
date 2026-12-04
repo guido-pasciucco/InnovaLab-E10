@@ -261,10 +261,10 @@ describe("markup write services", () => {
     ).rejects.toMatchObject({ code: "PRODUCT_NOT_FOUND" });
   });
 
-  it("does not modify an inactive product", async () => {
+  it("does not modify a deleted product", async () => {
     const { user } = await makePricedUser("120000");
     const [product] = await ownProducts(user.id);
-    await db.update(products).set({ isActive: false }).where(eq(products.id, product.id));
+    await db.delete(products).where(eq(products.id, product.id));
 
     await expect(
       saveProductMarkupPercentService(user.id, product.id, { markupPercent: "30" }, db),

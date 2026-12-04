@@ -32,7 +32,6 @@ async function loadOwnedProduct(tx: Tx, userId: VerifiedUserId, productId: strin
       and(
         eq(products.id, productId),
         eq(businesses.ownerUserId, userId),
-        eq(products.isActive, true),
       ),
     )
     .limit(1);

@@ -553,7 +553,7 @@ describe("products service", () => {
     await expect(listProductsService(user.id, db)).resolves.toHaveLength(0);
   });
 
-  it("soft deletes a product and hides it from the list", async () => {
+  it("deletes a product and hides it from the list", async () => {
     const user = await makeUser();
     const supply = await makeSupply(user.id);
     const product = await makeProduct(user.id, supply.id);
@@ -587,11 +587,11 @@ describe("products service", () => {
 
     expect(await deleteProductService(user.id, product.id, db)).toBe(true);
 
-    const [row] = await db
-      .select({ isActive: products.isActive })
+    const productRows = await db
+      .select({ id: products.id })
       .from(products)
       .where(eq(products.id, product.id));
-    expect(row?.isActive).toBe(false);
+    expect(productRows).toEqual([]);
 
     const ingredients = await db
       .select({ id: productIngredients.id })
