@@ -177,7 +177,6 @@ export async function saveProductMarkupPercentService(
         and(
           eq(products.id, id.data),
           eq(businesses.ownerUserId, userId),
-          eq(products.isActive, true),
         ),
       )
       .limit(1);
@@ -237,7 +236,6 @@ export async function saveSaleRowMarkupPercentService(
           eq(presentations.id, presentationId.data),
           eq(products.id, productId.data),
           eq(businesses.ownerUserId, userId),
-          eq(products.isActive, true),
         ),
       )
       .limit(1);

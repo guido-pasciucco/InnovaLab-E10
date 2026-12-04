@@ -175,7 +175,6 @@ async function getSupplyUsages(
     .select({
       productId: products.id,
       productName: products.name,
-      isActive: products.isActive,
     })
     .from(productIngredients)
     .innerJoin(products, eq(productIngredients.productId, products.id))
@@ -207,7 +206,6 @@ async function getSupplyUsages(
       productName: products.name,
       presentationId: presentations.id,
       presentationName: presentations.name,
-      isActive: products.isActive,
     })
     .from(presentationPackaging)
     .innerJoin(presentations, eq(presentationPackaging.presentationId, presentations.id))
@@ -224,7 +222,6 @@ async function getSupplyUsages(
       productId: row.productId,
       productName: row.productName,
       ingredientCount: ingredientCounts.get(row.productId) ?? 1,
-      isActive: row.isActive,
     })),
     ...presentationRows.map((row) => ({
       kind: "presentation" as const,
@@ -232,7 +229,6 @@ async function getSupplyUsages(
       productName: row.productName,
       presentationId: row.presentationId,
       presentationName: row.presentationName,
-      isActive: row.isActive,
     })),
   ];
 }

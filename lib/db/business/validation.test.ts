@@ -28,7 +28,6 @@ const validProduct = {
   name: "Vela aromática",
   skuOrSlug: "vela-aromatica",
   monthlyCapacity: "120",
-  isActive: true,
 };
 
 const validRecipeProduct = {

@@ -58,7 +58,6 @@ const ownedProduct = (userId: VerifiedUserId, productId: string) =>
   and(
     eq(products.id, productId),
     eq(businesses.ownerUserId, userId),
-    eq(products.isActive, true),
   );
 
 async function findOwnedProductId(
@@ -90,7 +89,6 @@ async function findOwnedPresentation(
       and(
         eq(presentations.id, presentationId),
         eq(businesses.ownerUserId, userId),
-        eq(products.isActive, true),
       ),
     )
     .limit(1);
@@ -455,7 +453,7 @@ export async function listPresentationNamesByProductService(
     .from(presentations)
     .innerJoin(products, eq(presentations.productId, products.id))
     .innerJoin(businesses, eq(products.businessId, businesses.id))
-    .where(and(eq(businesses.ownerUserId, userId), eq(products.isActive, true)))
+    .where(eq(businesses.ownerUserId, userId))
     .orderBy(presentations.createdAt, presentations.id);
 
   const names: Record<string, string[]> = {};
