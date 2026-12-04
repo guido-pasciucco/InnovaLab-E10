@@ -30,9 +30,10 @@ export default async function VersionDetailPage({
       title={`Versión ${version.number}`}
       description={
         <>
-          Guardada el {createdAt}. Es una copia de solo lectura del estado de tu
-          negocio en ese momento; los resultados se calculan con la lógica
-          vigente al consultar.
+          Guardada el {createdAt}. Es una copia de solo lectura de lo que
+          cargaste o modificaste desde que empezó el historial de cambios; los
+          datos anteriores a ese momento no aparecen. Los resultados se
+          calculan con la lógica vigente al consultar.
         </>
       }
       links={[{ href: "/versiones", label: "Volver a versiones" }]}

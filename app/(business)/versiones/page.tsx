@@ -15,7 +15,7 @@ export default async function VersionsPage() {
     <PageShell
       eyebrow={business?.name ?? "Numora"}
       title="Versiones"
-      description="Cada versión guarda el estado de tu negocio en un punto del historial. Los resultados se calculan al consultarla."
+      description="Cada versión guarda el estado de tu negocio en un punto del historial. Solo incluye lo que cargaste o modificaste desde que empezó el historial de cambios. Los resultados se calculan al consultarla."
       actions={<GenerateVersionButton />}
     >
       <Card title="Versiones guardadas">
