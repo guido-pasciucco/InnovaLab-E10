@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { productNameField } from "@/lib/schemas/calculator-setup/fields";
-import type { CatalogVariableCostsAdapterErrorCode } from "@/lib/calc/adaptCatalogVariableCosts";
+import type { CatalogSupply, CatalogVariableCostsAdapterErrorCode } from "@/lib/calc/adaptCatalogVariableCosts";
 import type { VariableCostsErrorCode, VariableCostsSuccess } from "@/lib/calc/calculateVariableCosts";
 import { recipeYieldField } from "../recipe-yield/fields";
 import {
@@ -36,10 +36,14 @@ export const recipeItemSchema = z.object({
   unit: recipeUnitField,
 });
 
-const productFormObjectSchema = z.object({
+// Product-only form: the recipe is edited on its own screen, one line at a time.
+export const productFormSchema = z.object({
   name: productNameField,
   monthlyCapacity: monthlyCapacityField,
   yieldQuantity: recipeYieldField,
+});
+
+const productFormObjectSchema = productFormSchema.extend({
   recipe: z
     .array(recipeItemSchema)
     .min(1, { error: "Agregá al menos un insumo a la receta." }),
@@ -129,7 +133,34 @@ export function createProductFormSchema(
 // Single source of truth: types are inferred from the schema, no hand-written
 // interface to keep in sync. The form type is the input side because the
 // capacity travels as text while the user types; the server rule parses it.
-export type ProductFormValues = z.input<typeof productFormObjectSchema>;
+export type ProductFormValues = z.input<typeof productFormSchema>;
+
+// One ingredient line, checked against the catalog snapshot carried by the
+// ingredient screen. The server repeats these rules in the ingredient service.
+export function createIngredientFormSchema(supplies: readonly RecipeSupplyOption[]) {
+  return recipeItemSchema.superRefine((item, ctx) => {
+    const supply = supplies.find((candidate) => candidate.id === item.supplyId);
+
+    if (!supply) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Ese insumo ya no está disponible en tu catálogo.",
+        path: ["supplyId"],
+      });
+      return;
+    }
+
+    if (!isRecipeUnitAllowed(supply.family, item.unit)) {
+      ctx.addIssue({
+        code: "custom",
+        message: RECIPE_UNIT_FAMILY_MESSAGE,
+        path: ["unit"],
+      });
+    }
+  });
+}
+
+export type IngredientFormValues = z.input<typeof recipeItemSchema>;
 
 // Shape the client needs to list, edit and show a saved recipe. The supply
 // name is a snapshot for the UI, filled by the service join.
@@ -166,3 +197,15 @@ export type RecipeSupplyOption = {
   purchaseQuantity: string;
   purchaseUnit: string;
 };
+
+// The catalog snapshot is enough for both the live preview and the pure cost
+// engine, without importing anything from the server.
+export function toCatalogSupplies(options: readonly RecipeSupplyOption[]): CatalogSupply[] {
+  return options.map((supply) => ({
+    id: supply.id,
+    kind: "supply",
+    purchasePrice: supply.purchasePrice,
+    purchaseQuantity: supply.purchaseQuantity,
+    purchaseUnit: supply.purchaseUnit,
+  }));
+}

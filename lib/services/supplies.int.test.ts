@@ -5,15 +5,16 @@ import { eq, sql } from "drizzle-orm";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 import { supplies } from "@/lib/db/supplies/table";
 
+import { defaultBusinessId } from "../../tests/support/factories/business";
 import { createUser, deleteUser, type CreatedUser } from "../../tests/support/factories/user";
 import { loadTestEnv } from "../../tests/support/test-env";
 import {
   createProductService,
   deleteProductService,
   getProductService,
-  removeSupplyFromProductService,
   updateProductService,
 } from "./products";
+import { removeSupplyFromProductService } from "./product-ingredients";
 import {
   createSupplyService,
   deleteSupplyService,
@@ -79,6 +80,7 @@ async function insertLegacySupply(userId: string) {
     .insert(supplies)
     .values({
       userId,
+      businessId: await defaultBusinessId(db, userId),
       kind: "supply",
       name: "Harina vieja",
       purchasePrice: "1000.00",
@@ -285,6 +287,35 @@ describe("supplies service", () => {
     expect(rowsB).toHaveLength(0);
   });
 
+  it("stores a new supply under the user's default business", async () => {
+    const user = await makeUser();
+    const created = await createSupplyService(user.id, validInput, db);
+
+    expect(created.businessId).toBe(await defaultBusinessId(db, user.id));
+  });
+
+  it("scopes supplies by the owner of their business, not by user_id", async () => {
+    const owner = await makeUser();
+    const other = await makeUser();
+    // user_id says `other`, but the supply belongs to the owner's business.
+    const [row] = await db
+      .insert(supplies)
+      .values({
+        userId: other.id,
+        businessId: await defaultBusinessId(db, owner.id),
+        kind: "supply",
+        name: "Azúcar",
+        purchasePrice: "1000.00",
+        purchaseQuantity: "1",
+        purchaseUnit: "kg",
+      })
+      .returning();
+
+    expect((await listSuppliesService(owner.id, db)).map((item) => item.id)).toEqual([row!.id]);
+    expect(await listSuppliesService(other.id, db)).toEqual([]);
+    expect(await deleteSupplyService(other.id, row!.id, db)).toBe(false);
+  });
+
   it("update of another user's supply returns null", async () => {
     const userA = await makeUser();
     const userB = await makeUser();
@@ -445,7 +476,7 @@ describe("supplies service", () => {
     await expect(deleteSupplyService(user.id, harina.id, db)).resolves.toBe(true);
   });
 
-  it("refuses to remove the only ingredient of a recipe", async () => {
+  it("allows removing the only ingredient and leaves the product without a recipe", async () => {
     const user = await makeUser();
     const harina = await createSupplyService(user.id, validInput, db);
     const pan = await createProductService(
@@ -458,12 +489,10 @@ describe("supplies service", () => {
       db,
     );
 
-    await expect(
-      removeSupplyFromProductService(user.id, pan.id, harina.id, db),
-    ).rejects.toMatchObject({ code: "PRODUCT_RECIPE_NEEDS_INGREDIENT" });
-    await expect(deleteSupplyService(user.id, harina.id, db)).rejects.toMatchObject({
-      code: "SUPPLY_IN_USE",
-    });
+    const updated = await removeSupplyFromProductService(user.id, pan.id, harina.id, db);
+    expect(updated?.recipe).toEqual([]);
+    expect(updated?.variableCosts).toBeNull();
+    await expect(deleteSupplyService(user.id, harina.id, db)).resolves.toBe(true);
   });
 
   it("blocks changing the minimum unit of a supply used by a recipe", async () => {

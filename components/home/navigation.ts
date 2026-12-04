@@ -1,6 +1,6 @@
 // Shared public navigation. Pure data so the header, the footer and the pages
 // describe the same three functionalities without duplicating labels or paths.
-// Every section link is absolute: it has to work from any marketing page.
+// Every section link is absolute: it has to work from any public page.
 
 export type MarketingSection = {
   label: string;
@@ -68,7 +68,7 @@ export const generalPage = {
 } as const;
 
 /**
- * A marketing CTA points at a private route. Anonymous visitors go through
+ * A public CTA points at a private route. Anonymous visitors go through
  * /login?next=... and come back to that route once the session is created;
  * signed-in visitors go straight there.
  */

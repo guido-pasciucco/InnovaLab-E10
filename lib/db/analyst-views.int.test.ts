@@ -1,8 +1,9 @@
-import { sql, type SQL } from "drizzle-orm";
+import { eq, sql, type SQL } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { ANALYST_VIEWS, type AnalystView } from "@/lib/analyst/views";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
+import { tenderDrafts, type TenderDraftContent } from "@/lib/db/tenders/table";
 
 import { seedAnalystData } from "../../tests/support/factories/analyst-data";
 import { createUser, deleteUser, type CreatedUser } from "../../tests/support/factories/user";
@@ -129,6 +130,50 @@ describe("analyst views", () => {
     `);
 
     expect(rows.map((row) => row.name)).toEqual([...VIEWS].sort());
+  });
+
+  it("returns NULL supply_name when the draft points at another user's supply", async () => {
+    const [saved] = await db
+      .select({ content: tenderDrafts.content })
+      .from(tenderDrafts)
+      .where(eq(tenderDrafts.ownerUserId, userA.id));
+    const original = saved.content;
+
+    try {
+      await db
+        .update(tenderDrafts)
+        .set({
+          content: {
+            ...original,
+            items: [
+              { supplyId: idsB.supplies, quantity: "1", specs: "", startingPrice: "50" },
+              { supplyId: "not-a-uuid", quantity: "1", specs: "detalle", startingPrice: "1" },
+            ],
+          },
+        })
+        .where(eq(tenderDrafts.ownerUserId, userA.id));
+
+      const rows = await asAnalyst(
+        userA.id,
+        sql`select id, supply_name, specs from analyst.tender_draft_items order by id`,
+      );
+
+      expect(rows).toEqual([{ id: idsB.supplies, supply_name: null, specs: null }]);
+
+      await db.execute(sql`
+        update public.tender_drafts
+        set content = jsonb_set(content, '{items}', '{"supplyId":"nope"}'::jsonb)
+        where owner_user_id = ${userA.id}
+      `);
+      const broken = await asAnalyst(userA.id, sql`select id from analyst.tender_draft_items`);
+
+      expect(broken).toEqual([]);
+    } finally {
+      await db
+        .update(tenderDrafts)
+        .set({ content: original satisfies TenderDraftContent })
+        .where(eq(tenderDrafts.ownerUserId, userA.id));
+    }
   });
 });
 

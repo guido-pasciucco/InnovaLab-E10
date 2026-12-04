@@ -29,11 +29,18 @@ import {
 } from "@/lib/schemas/supplies/units";
 import type { VerifiedUserId } from "@/lib/services/auth";
 import type { Tx } from "./calculations";
-import { deriveProductVariableCosts, getProductService, toFormQuantity } from "./products";
+import { recordChanges } from "./change-log";
+import {
+  deriveProductVariableCosts,
+  getProductService,
+  packagingChangeCollection,
+  toFormQuantity,
+} from "./products";
+import { suppliesOwnedBy } from "./supply-ownership";
 
 // Commercial presentations of a product (P12, #298). Owner scoping: a
 // presentation is reached through products → businesses.ownerUserId, and its
-// packaging lines through supplies.userId. Costs are never persisted here: the
+// packaging lines through the supply's business (suppliesOwnedBy). Costs are never persisted here: the
 // view computes them on read from the current catalog, so a packaging price
 // change is reflected without a recalculation step. The service validates with
 // the server gate from lib/db and throws (ZodError, AppError); doors translate.
@@ -52,7 +59,6 @@ const ownedProduct = (userId: VerifiedUserId, productId: string) =>
   and(
     eq(products.id, productId),
     eq(businesses.ownerUserId, userId),
-    eq(products.isActive, true),
   );
 
 async function findOwnedProductId(
@@ -84,12 +90,34 @@ async function findOwnedPresentation(
       and(
         eq(presentations.id, presentationId),
         eq(businesses.ownerUserId, userId),
-        eq(products.isActive, true),
       ),
     )
     .limit(1);
 
   return row?.presentation ?? null;
+}
+
+async function businessIdOfProduct(tx: Tx, productId: string) {
+  const [row] = await tx
+    .select({ businessId: products.businessId })
+    .from(products)
+    .where(eq(products.id, productId))
+    .limit(1);
+  if (!row) {
+    throw new AppError("INTERNAL", undefined, { cause: "presentation owner not found" });
+  }
+  return row.businessId;
+}
+
+async function readPackagingLines(tx: Tx, presentationId: string) {
+  return tx
+    .select({
+      supplyId: presentationPackaging.supplyId,
+      quantity: presentationPackaging.quantity,
+      unit: presentationPackaging.unit,
+    })
+    .from(presentationPackaging)
+    .where(eq(presentationPackaging.presentationId, presentationId));
 }
 
 // Validates packaging lines against the caller's catalog.
@@ -104,7 +132,7 @@ async function resolvePackaging(
   const rows = await tx
     .select()
     .from(supplies)
-    .where(and(eq(supplies.userId, userId), inArray(supplies.id, ids)));
+    .where(and(suppliesOwnedBy(userId), inArray(supplies.id, ids)));
 
   if (rows.length !== new Set(ids).size) {
     throw new AppError("SUPPLY_NOT_FOUND");
@@ -204,6 +232,11 @@ async function writePresentation(
   existingId?: string,
 ): Promise<PresentationItem> {
   const data = savePresentationInputSchema.parse(input);
+  const businessId = await businessIdOfProduct(tx, productId);
+  const [previous] = existingId
+    ? await tx.select().from(presentations).where(eq(presentations.id, existingId)).limit(1)
+    : [];
+  const previousPackaging = existingId ? await readPackagingLines(tx, existingId) : [];
   const packaging = await resolvePackaging(tx, userId, data.packaging);
   await assertNameAvailable(tx, productId, data.name, existingId);
 
@@ -247,6 +280,28 @@ async function writePresentation(
   }
 
   const [item] = await readPresentations(tx, [row]);
+  await recordChanges(tx, userId, {
+    businessId,
+    entityType: "Presentation",
+    entityId: row.id,
+    before: previous
+      ? {
+          productId,
+          name: previous.name,
+          unitsPerPresentation: previous.unitsPerPresentation,
+          monthlyCapacity: previous.monthlyCapacity,
+          packaging: previousPackaging,
+        }
+      : null,
+    after: {
+      productId,
+      name: row.name,
+      unitsPerPresentation: row.unitsPerPresentation,
+      monthlyCapacity: row.monthlyCapacity,
+      packaging: await readPackagingLines(tx, row.id),
+    },
+    collections: packagingChangeCollection(row.id),
+  });
   return item!;
 }
 
@@ -266,7 +321,7 @@ export async function getProductPresentationsService(
     .where(eq(presentations.productId, productId))
     .orderBy(presentations.createdAt, presentations.id);
   const items = await readPresentations(db, presentationRows);
-  const catalog = await db.select().from(supplies).where(eq(supplies.userId, userId));
+  const catalog = await db.select().from(supplies).where(suppliesOwnedBy(userId));
 
   const usedPackagingIds = new Set(
     items.flatMap((item) => item.packaging.map((line) => line.supplyId)),
@@ -366,8 +421,25 @@ export async function deletePresentationService(
     const existing = await findOwnedPresentation(tx, userId, presentationId);
     if (!existing) return false;
 
+    const businessId = await businessIdOfProduct(tx, existing.productId);
+    const before = {
+      productId: existing.productId,
+      name: existing.name,
+      unitsPerPresentation: existing.unitsPerPresentation,
+      monthlyCapacity: existing.monthlyCapacity,
+      packaging: await readPackagingLines(tx, existing.id),
+    };
+
     // presentation_packaging rows cascade with the presentation.
     await tx.delete(presentations).where(eq(presentations.id, existing.id));
+    await recordChanges(tx, userId, {
+      businessId,
+      entityType: "Presentation",
+      entityId: existing.id,
+      before,
+      after: null,
+      collections: packagingChangeCollection(existing.id),
+    });
     return true;
   });
 }
@@ -382,7 +454,7 @@ export async function listPresentationNamesByProductService(
     .from(presentations)
     .innerJoin(products, eq(presentations.productId, products.id))
     .innerJoin(businesses, eq(products.businessId, businesses.id))
-    .where(and(eq(businesses.ownerUserId, userId), eq(products.isActive, true)))
+    .where(eq(businesses.ownerUserId, userId))
     .orderBy(presentations.createdAt, presentations.id);
 
   const names: Record<string, string[]> = {};

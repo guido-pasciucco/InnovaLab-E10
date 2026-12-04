@@ -10,40 +10,57 @@ import {
   presentations,
   productIngredients,
   products,
-  type Product,
-  type ProductIngredient,
 } from "@/lib/db/business/table";
 import { saveProductInputSchema } from "@/lib/db/business/validation";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 import { supplies } from "@/lib/db/supplies/table";
 import { AppError } from "@/lib/errors/app-error";
-import { RECIPE_UNIT_FAMILY_MESSAGE } from "@/lib/schemas/products/fields";
 import type {
   ProductItem,
   ProductRecipeItem,
 } from "@/lib/schemas/products/products";
-import {
-  getSupplyUnit,
-  isRecipeUnitAllowed,
-  getSupplyUnitFamily,
-} from "@/lib/schemas/supplies/units";
 import type { VerifiedUserId } from "@/lib/services/auth";
 import { getOrCreateDefaultBusiness, type Tx } from "./calculations";
+import { recordChanges, type CollectionChangeSpec } from "./change-log";
+import {
+  insertIngredientsTx,
+  readRecipeLines,
+  replaceIngredientsTx,
+} from "./product-ingredients";
+import { suppliesOwnedBy } from "./supply-ownership";
+
+// Recipe rows are rewritten on every save, so their surrogate ids are not
+// stable. The change log keys each line by the business key instead.
+export function recipeChangeCollection(productId: string): Record<string, CollectionChangeSpec> {
+  return {
+    recipe: {
+      entityType: "ProductIngredient",
+      keyField: "supplyId",
+      fields: ["quantity", "unit"],
+      idPrefix: `${productId}:`,
+    },
+  };
+}
+
+// Packaging lines are keyed by supply within their presentation, like recipes.
+export function packagingChangeCollection(
+  presentationId: string,
+): Record<string, CollectionChangeSpec> {
+  return {
+    packaging: {
+      entityType: "PresentationPackaging",
+      keyField: "supplyId",
+      fields: ["quantity", "unit"],
+      idPrefix: `${presentationId}:`,
+    },
+  };
+}
 
 // Product + recipe persistence for the catalog (#255). Owner scoping:
 // products are reached through businesses.ownerUserId and recipe lines through
-// supplies.userId. The service validates with the server gate from lib/db,
+// the supply's business (suppliesOwnedBy). The service validates with the server gate from lib/db,
 // never with the client form contract. It throws (ZodError, AppError); doors
 // translate. No try/catch.
-
-type RecipeInput = { supplyId: string; quantity: string; unit: string };
-
-type RecipeSupply = {
-  name: string;
-  purchaseUnit: string;
-};
-
-type ResolvedRecipeLine = RecipeInput;
 
 function toYieldQuantity(value: number | null): string | null {
   return value === null ? null : String(value);
@@ -89,27 +106,6 @@ export function toFormQuantity(value: string): string {
   return trimmed === "" ? "0" : trimmed;
 }
 
-function toProductItem(
-  product: Product,
-  ingredients: ProductIngredient[],
-  suppliesById: Map<string, RecipeSupply>,
-): ProductItem {
-  return {
-    id: product.id,
-    name: product.name,
-    monthlyCapacity: product.monthlyCapacity,
-    yieldQuantity: toYieldQuantity(product.yieldQuantity),
-    variableCosts: null,
-    variableCostsUnavailableCode: null,
-    recipe: ingredients.map((ingredient) => ({
-      supplyId: ingredient.supplyId,
-      supplyName: suppliesById.get(ingredient.supplyId)?.name ?? "",
-      quantity: toFormQuantity(ingredient.quantity),
-      unit: ingredient.unit ?? "",
-    })),
-  };
-}
-
 // The catalog is loaded inside each request and passed to the pure cost engine.
 // Nothing derived is stored: every reader computes the same number from the
 // same source records, so a price change cannot leave a stale value behind.
@@ -126,7 +122,7 @@ async function loadCatalog(
       purchaseUnit: supplies.purchaseUnit,
     })
     .from(supplies)
-    .where(eq(supplies.userId, userId));
+    .where(suppliesOwnedBy(userId));
 }
 
 async function mapRecipeRows(
@@ -151,72 +147,6 @@ async function mapRecipeRows(
   }));
 }
 
-// Validates the recipe against the caller's catalog in one query. Foreign,
-// missing and packaging ids all fail before the product is written.
-async function resolveRecipeSupplies(
-  userId: VerifiedUserId,
-  recipe: readonly RecipeInput[],
-  db: Db | Tx,
-): Promise<Map<string, RecipeSupply>> {
-  const ids = [...new Set(recipe.map((item) => item.supplyId))];
-
-  const rows = await db
-    .select({
-      id: supplies.id,
-      name: supplies.name,
-      kind: supplies.kind,
-      purchaseUnit: supplies.purchaseUnit,
-    })
-    .from(supplies)
-    .where(and(eq(supplies.userId, userId), inArray(supplies.id, ids)));
-
-  if (rows.length !== ids.length) {
-    throw new AppError("SUPPLY_NOT_FOUND");
-  }
-
-  if (rows.some((row) => row.kind !== "supply")) {
-    throw new AppError("SUPPLY_NOT_INGREDIENT");
-  }
-
-  return new Map(
-    rows.map((row) => [
-      row.id,
-      {
-        name: row.name,
-        purchaseUnit: row.purchaseUnit,
-      },
-    ]),
-  );
-}
-
-function invalidRecipeUnit(): never {
-  throw new AppError("VALIDATION", {
-    formErrors: [],
-    fieldErrors: { recipe: [RECIPE_UNIT_FAMILY_MESSAGE] },
-  });
-}
-
-// Keeps catalog units canonical and rejects mixing families (kg → L), units
-// outside the catalog and supplies whose own unit is outside the catalog.
-function resolveRecipeUnits(
-  recipe: readonly RecipeInput[],
-  suppliesById: Map<string, RecipeSupply>,
-): ResolvedRecipeLine[] {
-  return recipe.map((item) => {
-    const supply = suppliesById.get(item.supplyId);
-
-    if (!supply) {
-      throw new AppError("SUPPLY_NOT_FOUND");
-    }
-
-    if (!isRecipeUnitAllowed(getSupplyUnitFamily(supply.purchaseUnit), item.unit)) {
-      invalidRecipeUnit();
-    }
-
-    return { ...item, unit: getSupplyUnit(item.unit)!.value };
-  });
-}
-
 export async function listProductsService(
   userId: VerifiedUserId,
   db: Db = getDrizzleClient(),
@@ -225,7 +155,7 @@ export async function listProductsService(
     .select({ product: products })
     .from(products)
     .innerJoin(businesses, eq(products.businessId, businesses.id))
-    .where(and(eq(businesses.ownerUserId, userId), eq(products.isActive, true)))
+    .where(eq(businesses.ownerUserId, userId))
     .orderBy(products.createdAt, products.id);
 
   if (productRows.length === 0) {
@@ -275,7 +205,7 @@ export async function listProductsService(
 export async function getProductService(
   userId: VerifiedUserId,
   productId: string,
-  db: Db = getDrizzleClient(),
+  db: Db | Tx = getDrizzleClient(),
 ): Promise<ProductItem | null> {
   const [row] = await db
     .select({ product: products })
@@ -285,7 +215,6 @@ export async function getProductService(
       and(
         eq(products.id, productId),
         eq(businesses.ownerUserId, userId),
-        eq(products.isActive, true),
       ),
     )
     .limit(1);
@@ -315,8 +244,6 @@ export async function createProductService(
   const data = saveProductInputSchema.parse(input);
 
   return db.transaction(async (tx) => {
-    const suppliesById = await resolveRecipeSupplies(userId, data.recipe, tx);
-    const recipe = resolveRecipeUnits(data.recipe, suppliesById);
     const business = await getOrCreateDefaultBusiness(tx, userId);
 
     const [product] = await tx
@@ -335,21 +262,29 @@ export async function createProductService(
       });
     }
 
-    const ingredients = await tx
-      .insert(productIngredients)
-      .values(
-        recipe.map((item) => ({
-          productId: product.id,
-          supplyId: item.supplyId,
-          quantity: item.quantity,
-          unit: item.unit,
-        })),
-      )
-      .returning();
+    // A full save still works, but the product service only orchestrates: the
+    // ingredient service validates and writes every line inside this transaction.
+    if (data.recipe) {
+      await insertIngredientsTx(tx, userId, product.id, data.recipe);
+    }
 
-    const item = toProductItem(product, ingredients, suppliesById);
-    const catalog = await loadCatalog(tx, userId);
-    return { ...item, ...deriveProductVariableCosts(item, catalog) };
+    await recordChanges(tx, userId, {
+      businessId: business.id,
+      entityType: "Product",
+      entityId: product.id,
+      before: null,
+      after: {
+        name: product.name,
+        monthlyCapacity: product.monthlyCapacity,
+        yieldQuantity: product.yieldQuantity,
+        recipe: await readRecipeLines(tx, product.id),
+      },
+      collections: recipeChangeCollection(product.id),
+    });
+
+    const item = await getProductService(userId, product.id, tx);
+    if (!item) throw new AppError("INTERNAL", undefined, { cause: "product lost after insert" });
+    return item;
   });
 }
 
@@ -364,20 +299,19 @@ export async function updateProductService(
   return db.transaction(async (tx) => {
     // Preserve the public not-found contract before inspecting recipe rows of
     // a product that might belong to another owner.
-    const [preliminaryOwner] = await tx
-      .select({ id: products.id })
+    const [existingProduct] = await tx
+      .select({ product: products })
       .from(products)
       .innerJoin(businesses, eq(products.businessId, businesses.id))
       .where(
         and(
           eq(products.id, productId),
           eq(businesses.ownerUserId, userId),
-          eq(products.isActive, true),
         ),
       )
       .limit(1);
 
-    if (!preliminaryOwner) {
+    if (!existingProduct) {
       return null;
     }
 
@@ -389,7 +323,6 @@ export async function updateProductService(
         and(
           eq(products.id, productId),
           eq(businesses.ownerUserId, userId),
-          eq(products.isActive, true),
         ),
       )
       .for("update")
@@ -399,8 +332,10 @@ export async function updateProductService(
       return null;
     }
 
-    const suppliesById = await resolveRecipeSupplies(userId, data.recipe, tx);
-    const recipe = resolveRecipeUnits(data.recipe, suppliesById);
+    // Snapshot the recipe before rewriting it so the change log can diff by
+    // business key; surrogate ids are reassigned on every save.
+    const existingRecipe = await readRecipeLines(tx, productId);
+
 
     const [product] = await tx
       .update(products)
@@ -419,62 +354,38 @@ export async function updateProductService(
       });
     }
 
-    await tx
-      .delete(productIngredients)
-      .where(eq(productIngredients.productId, productId));
+    // An absent recipe means a product-only edit: keep the existing lines.
+    if (data.recipe !== undefined) {
+      await replaceIngredientsTx(tx, userId, productId, data.recipe);
+    }
 
-    const ingredients = await tx
-      .insert(productIngredients)
-      .values(
-        recipe.map((item) => ({
-          productId: product.id,
-          supplyId: item.supplyId,
-          quantity: item.quantity,
-          unit: item.unit,
-        })),
-      )
-      .returning();
+    const previousProduct = existingProduct.product;
+    await recordChanges(tx, userId, {
+      businessId: previousProduct.businessId,
+      entityType: "Product",
+      entityId: productId,
+      before: {
+        name: previousProduct.name,
+        monthlyCapacity: previousProduct.monthlyCapacity,
+        yieldQuantity: previousProduct.yieldQuantity,
+        recipe: existingRecipe,
+      },
+      after: {
+        name: product.name,
+        monthlyCapacity: product.monthlyCapacity,
+        yieldQuantity: product.yieldQuantity,
+        recipe: await readRecipeLines(tx, productId),
+      },
+      collections: recipeChangeCollection(productId),
+    });
 
-    const item = toProductItem(product, ingredients, suppliesById);
-    const catalog = await loadCatalog(tx, userId);
-    return { ...item, ...deriveProductVariableCosts(item, catalog) };
+    return getProductService(userId, productId, tx);
   });
 }
 
-// Used by the supply-in-use dialog: drop one ingredient from a recipe without
-// making the user rewrite the whole product. It reuses the normal update path
-// so unit resolution and cost computation stay in one place.
-/** @throws AppError PRODUCT_NOT_FOUND | PRODUCT_RECIPE_NEEDS_INGREDIENT */
-export async function removeSupplyFromProductService(
-  userId: VerifiedUserId,
-  productId: string,
-  supplyId: string,
-  db: Db = getDrizzleClient(),
-): Promise<ProductItem | null> {
-  const product = await getProductService(userId, productId, db);
-  if (!product) return null;
-
-  const recipe = product.recipe.filter((item) => item.supplyId !== supplyId);
-  if (recipe.length === product.recipe.length) return null;
-  if (recipe.length === 0) throw new AppError("PRODUCT_RECIPE_NEEDS_INGREDIENT");
-
-  // Legacy rows may still have a null yield; the documented default is 1.
-  return updateProductService(
-    userId,
-    productId,
-    {
-      name: product.name,
-      monthlyCapacity: product.monthlyCapacity,
-      yieldQuantity: product.yieldQuantity ?? "1",
-      recipe,
-    },
-    db,
-  );
-}
-
-// Soft delete: the product row stays with is_active = false (D32). Its recipe,
-// presentations and packaging are removed in the same transaction (D35), so a
-// supply used only by this product can be deleted afterwards.
+// Hard delete (D50): the product row goes, and its recipe, presentations and
+// packaging cascade with it, so a supply used only by this product can be
+// deleted afterwards. The change log keeps the history for saved versions.
 export async function deleteProductService(
   userId: VerifiedUserId,
   productId: string,
@@ -482,14 +393,13 @@ export async function deleteProductService(
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const [owned] = await tx
-      .select({ id: products.id })
+      .select({ product: products })
       .from(products)
       .innerJoin(businesses, eq(products.businessId, businesses.id))
       .where(
         and(
           eq(products.id, productId),
           eq(businesses.ownerUserId, userId),
-          eq(products.isActive, true),
         ),
       )
       .limit(1);
@@ -498,29 +408,74 @@ export async function deleteProductService(
       return false;
     }
 
-    const presentationRows = await tx
-      .select({ id: presentations.id })
-      .from(presentations)
-      .where(eq(presentations.productId, productId));
-
-    if (presentationRows.length > 0) {
-      await tx.delete(presentationPackaging).where(
-        inArray(
-          presentationPackaging.presentationId,
-          presentationRows.map((row) => row.id),
-        ),
-      );
-    }
-
-    await tx.delete(presentations).where(eq(presentations.productId, productId));
-    await tx
-      .delete(productIngredients)
+    const beforeRecipe = await tx
+      .select({
+        supplyId: productIngredients.supplyId,
+        quantity: productIngredients.quantity,
+        unit: productIngredients.unit,
+      })
+      .from(productIngredients)
       .where(eq(productIngredients.productId, productId));
 
-    await tx
-      .update(products)
-      .set({ isActive: false, updatedAt: new Date() })
-      .where(eq(products.id, productId));
+    const presentationRows = await tx
+      .select()
+      .from(presentations)
+      .where(eq(presentations.productId, productId));
+    const packagingRows =
+      presentationRows.length > 0
+        ? await tx
+            .select()
+            .from(presentationPackaging)
+            .where(
+              inArray(
+                presentationPackaging.presentationId,
+                presentationRows.map((row) => row.id),
+              ),
+            )
+        : [];
+
+    // The recipe, the presentations and their packaging cascade with the row.
+    await tx.delete(products).where(eq(products.id, productId));
+
+    const previousProduct = owned.product;
+    await recordChanges(tx, userId, {
+      businessId: previousProduct.businessId,
+      entityType: "Product",
+      entityId: productId,
+      before: {
+        name: previousProduct.name,
+        monthlyCapacity: previousProduct.monthlyCapacity,
+        yieldQuantity: previousProduct.yieldQuantity,
+        recipe: beforeRecipe,
+      },
+      after: null,
+      collections: recipeChangeCollection(productId),
+    });
+
+    // The presentations go with the product; log each removal so a version
+    // reconstructed after this point does not keep them as orphans.
+    for (const presentation of presentationRows) {
+      await recordChanges(tx, userId, {
+        businessId: previousProduct.businessId,
+        entityType: "Presentation",
+        entityId: presentation.id,
+        before: {
+          productId,
+          name: presentation.name,
+          unitsPerPresentation: presentation.unitsPerPresentation,
+          monthlyCapacity: presentation.monthlyCapacity,
+          packaging: packagingRows
+            .filter((line) => line.presentationId === presentation.id)
+            .map((line) => ({
+              supplyId: line.supplyId,
+              quantity: line.quantity,
+              unit: line.unit,
+            })),
+        },
+        after: null,
+        collections: packagingChangeCollection(presentation.id),
+      });
+    }
 
     return true;
   });

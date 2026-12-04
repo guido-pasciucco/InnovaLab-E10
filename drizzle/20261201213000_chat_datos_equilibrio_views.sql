@@ -8,7 +8,6 @@ SELECT
   p.sku_or_slug,
   p.monthly_capacity,
   p.yield_quantity,
-  p.is_active,
   p.created_at,
   p.updated_at,
   p.markup_percent
@@ -224,14 +223,22 @@ SELECT
 FROM (
   SELECT
     d.owner_user_id,
-    (item->>'supplyId')::uuid AS supply_id,
+    CASE
+      WHEN item->>'supplyId' ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+      THEN (item->>'supplyId')::uuid
+    END AS supply_id,
     item->>'quantity' AS quantity,
     NULLIF(item->>'specs', '') AS specs,
     item->>'startingPrice' AS starting_price
   FROM public.tender_drafts d
-  CROSS JOIN LATERAL jsonb_array_elements(COALESCE(d.content->'items', '[]'::jsonb)) AS item
+  CROSS JOIN LATERAL jsonb_array_elements(
+    CASE
+      WHEN jsonb_typeof(d.content->'items') = 'array' THEN d.content->'items'
+      ELSE '[]'::jsonb
+    END
+  ) AS item
   WHERE d.owner_user_id = analyst.current_user_id()
-    AND (item->>'supplyId') ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+    AND item->>'supplyId' ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 ) AS item
 LEFT JOIN public.supplies s
   ON s.id = item.supply_id

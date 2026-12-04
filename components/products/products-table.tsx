@@ -103,6 +103,13 @@ export function ProductsTable({
                     Ver receta
                   </Button>
                   <Link
+                    href={`/products/${product.id}/ingredients`}
+                    aria-label={`Ingredientes de ${product.name}`}
+                    className={buttonClassName({ variant: "outline", size: "sm" })}
+                  >
+                    Ingredientes
+                  </Link>
+                  <Link
                     href={`/products/${product.id}/presentations`}
                     aria-label={`Presentaciones de ${product.name}`}
                     className={buttonClassName({ variant: "outline", size: "sm" })}

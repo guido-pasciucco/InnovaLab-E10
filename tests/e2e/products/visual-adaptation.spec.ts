@@ -1,9 +1,9 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
+import { openIngredients } from "../helpers/product";
 
-// #288 QA: the visual adaptation must keep one column on mobile, aligned
-// inputs on desktop, and must never present an unsaved edit as a recalculated
-// cost. The engine still runs only on the server, on save.
+// The product form owns name/capacity/yield; the ingredient screen owns the
+// recipe and the live cost preview. The engine is the same pure function.
 async function createSupply(page: Page, name: string, price: string) {
   await page.goto("/supplies");
   await page.getByRole("button", { name: "+ Nuevo" }).click();
@@ -16,10 +16,16 @@ async function createSupply(page: Page, name: string, price: string) {
   await expect(page.getByRole("cell", { name, exact: true })).toBeVisible();
 }
 
-async function fillRow(dialog: Locator, index: number, supply: string, quantity: string) {
-  await dialog.getByLabel("Insumo").nth(index).selectOption({ label: supply });
-  await dialog.getByLabel("Cantidad").nth(index).fill(quantity);
-  await dialog.getByLabel("Unidad", { exact: true }).nth(index).selectOption("g");
+async function addIngredient(page: Page, supply: string, quantity: string) {
+  await page.getByRole("button", { name: "+ Nuevo" }).click();
+  const form = page.getByRole("dialog", { name: "Nuevo ingrediente" });
+  await form.getByLabel("Insumo").selectOption({ label: supply });
+  await form.getByLabel("Cantidad").fill(quantity);
+  await form.getByLabel("Unidad", { exact: true }).selectOption("g");
+  await form.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Ingrediente guardado." }),
+  ).toBeVisible();
 }
 
 async function savedUnitCost(page: Page): Promise<string> {
@@ -27,7 +33,7 @@ async function savedUnitCost(page: Page): Promise<string> {
   return ((await result.locator("p.text-2xl").textContent()) ?? "").trim();
 }
 
-test("el formulario es responsive, alinea los campos y anticipa el costo recalculado", async ({
+test("el formulario es responsive y el costo se anticipa al editar ingredientes", async ({
   authedPage,
 }) => {
   await authedPage.setViewportSize({ width: 1440, height: 1400 });
@@ -37,7 +43,7 @@ test("el formulario es responsive, alinea los campos y anticipa el costo recalcu
 
   await authedPage.goto("/products");
   await authedPage.getByRole("button", { name: "+ Nuevo" }).click();
-  let dialog = authedPage.getByRole("dialog", { name: "Nuevo producto" });
+  const dialog = authedPage.getByRole("dialog", { name: "Nuevo producto" });
 
   // Desktop: the longer capacity label must not push its input down.
   const nameBox = (await dialog.getByLabel("Nombre del producto").boundingBox())!;
@@ -51,14 +57,8 @@ test("el formulario es responsive, alinea los campos y anticipa el costo recalcu
   // Incomplete form: errors are shown and nothing is saved.
   await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(dialog.getByText("Escribí el nombre de tu producto.")).toBeVisible();
-  await expect(dialog).toBeVisible();
 
   await dialog.getByLabel("Nombre del producto").fill("Alfajores");
-  await fillRow(dialog, 0, "Harina 000", "250");
-  await dialog.getByRole("button", { name: "+ Agregar insumo" }).click();
-  await fillRow(dialog, 1, "Aceite", "120");
-  await dialog.getByRole("button", { name: "+ Agregar insumo" }).click();
-  await fillRow(dialog, 2, "Dulce de leche", "300");
   await dialog.getByLabel(/obtenés con esta receta/i).fill("12");
   await dialog
     .getByLabel("¿Cuántas unidades pensás fabricar este mes?")
@@ -90,6 +90,12 @@ test("el formulario es responsive, alinea los campos y anticipa el costo recalcu
       .filter({ hasText: "Producto guardado en tu catálogo." }),
   ).toBeVisible();
 
+  await openIngredients(authedPage, "Alfajores");
+  await addIngredient(authedPage, "Harina 000", "250");
+  await addIngredient(authedPage, "Aceite", "120");
+  await addIngredient(authedPage, "Dulce de leche", "300");
+
+  await authedPage.goto("/products");
   await authedPage
     .getByRole("button", { name: "Ver receta de Alfajores" })
     .click();
@@ -100,34 +106,26 @@ test("el formulario es responsive, alinea los campos y anticipa el costo recalcu
   await expect(detail).toHaveCount(0);
 
   // Editing an ingredient previews the new amount without saving it.
-  await authedPage.getByRole("button", { name: "Editar Alfajores" }).click();
-  dialog = authedPage.getByRole("dialog", { name: "Editar producto" });
-  await dialog.getByLabel("Cantidad").first().fill("500");
-  const result = authedPage.getByRole("region", {
-    name: "Costo variable calculado",
-  });
-  await expect(result).toContainText("Vista previa");
-  await expect(result).toContainText("Sin guardar");
-  await expect(result).toContainText(`Guardado: ${savedAmount}`);
-  expect(await savedUnitCost(authedPage)).not.toBe(savedAmount);
+  await openIngredients(authedPage, "Alfajores");
+  await authedPage.getByRole("button", { name: "Editar" }).first().click();
+  const edit = authedPage.getByRole("dialog", { name: /Editar Harina 000/ });
+  const preview = edit.getByRole("status");
+  const before = await preview.textContent();
+  await edit.getByLabel("Cantidad").fill("500");
+  await expect(preview).not.toHaveText(before ?? "");
 
-  // Only after saving does the detail show the recalculated amount.
-  await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
+  await edit.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(
-    authedPage
-      .getByRole("status")
-      .filter({ hasText: "Producto actualizado." }),
+    authedPage.getByRole("status").filter({ hasText: "Ingrediente actualizado." }),
   ).toBeVisible();
+  await authedPage.goto("/products");
   await authedPage
     .getByRole("button", { name: "Ver receta de Alfajores" })
     .click();
   expect(await savedUnitCost(authedPage)).not.toBe(savedAmount);
 });
 
-// QA-297-01: yieldQuantity goes through setValue(), which does not mark the
-// form dirty unless shouldDirty is requested. Changing only the yield must
-// still label the previous calculation as saved.
-test("muestra la vista previa al cambiar solo el rendimiento", async ({
+test("el rendimiento se edita en el producto y el costo se recalcula en ingredientes", async ({
   authedPage,
 }) => {
   await authedPage.setViewportSize({ width: 1440, height: 1100 });
@@ -137,7 +135,6 @@ test("muestra la vista previa al cambiar solo el rendimiento", async ({
   await authedPage.getByRole("button", { name: "+ Nuevo" }).click();
   const create = authedPage.getByRole("dialog", { name: "Nuevo producto" });
   await create.getByLabel("Nombre del producto").fill("Pan de prueba");
-  await fillRow(create, 0, "Harina de prueba", "250");
   await create.getByLabel(/obtenés con esta receta/i).fill("10");
   await create.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(
@@ -146,13 +143,19 @@ test("muestra la vista previa al cambiar solo el rendimiento", async ({
       .filter({ hasText: "Producto guardado en tu catálogo." }),
   ).toBeVisible();
 
+  await openIngredients(authedPage, "Pan de prueba");
+  await addIngredient(authedPage, "Harina de prueba", "250");
+  const before = await savedUnitCost(authedPage);
+
+  await authedPage.goto("/products");
   await authedPage.getByRole("button", { name: "Editar Pan de prueba" }).click();
   const edit = authedPage.getByRole("dialog", { name: "Editar producto" });
   await edit.getByLabel(/obtenés con esta receta/i).fill("20");
+  await edit.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(
+    authedPage.getByRole("status").filter({ hasText: "Producto actualizado." }),
+  ).toBeVisible();
 
-  const result = authedPage.getByRole("region", {
-    name: "Costo variable calculado",
-  });
-  await expect(result).toContainText("Vista previa");
-  await expect(result).toContainText("Sin guardar");
+  await openIngredients(authedPage, "Pan de prueba");
+  expect(await savedUnitCost(authedPage)).not.toBe(before);
 });

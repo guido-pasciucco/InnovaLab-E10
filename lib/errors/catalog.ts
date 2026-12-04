@@ -196,6 +196,17 @@ export const ERROR_CATALOG = {
     logLevel: "silent",
   },
 
+  VERSION_BUSY: {
+    status: 409,
+    message: "Hay un guardado en curso. Intentá generar la versión de nuevo.",
+    logLevel: "silent",
+  },
+  VERSION_NO_BUSINESS: {
+    status: 409,
+    message: "Todavía no hay datos del negocio para guardar.",
+    logLevel: "silent",
+  },
+
   COST_CATALOG_LINE_NOT_FOUND: {
     // Same code when the id is missing, not a uuid or belongs to another
     // owner's business, so a caller cannot tell those cases apart.
