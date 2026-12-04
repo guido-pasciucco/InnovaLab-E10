@@ -1,6 +1,13 @@
 -- Recargo y capacidad que el agente no veía, más las licitaciones del
 -- emprendedor. El precio sugerido y el equilibrio siguen fuera de SQL:
 -- los calcula get_break_even sobre el catálogo vigente.
+--
+-- Rollback: CREATE OR REPLACE no quita columnas ni restaura la forma anterior.
+-- Para revertir, DROP VIEW de cada vista de este archivo y volver a crear la
+-- definición previa. Las que esta migración crea (business, tenders,
+-- tender_items, tender_invitations, tender_offers, tender_awards,
+-- purchase_orders, purchase_order_lines, tender_drafts, tender_draft_items)
+-- alcanzan con DROP VIEW.
 CREATE OR REPLACE VIEW analyst.products WITH (security_barrier = true) AS
 SELECT
   p.id,

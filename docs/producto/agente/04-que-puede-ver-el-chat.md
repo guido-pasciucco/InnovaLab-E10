@@ -4,14 +4,9 @@ Este chat responde sobre los datos de quien pregunta y sobre cómo funciona Numo
 
 ## Datos guardados que puede consultar
 
-- El negocio: nombre y recargo por defecto. Un recargo vacío en un producto o una presentación significa que usa ese recargo.
-- Productos, capacidad, rendimiento y recargo propio.
-- Insumos y envases, con precio y cantidad de compra.
-- Recetas: insumo, cantidad y unidad.
-- Presentaciones: unidades, capacidad mensual, recargo propio y envases.
-- Gastos por mes, en formato AAAA-MM. Se pueden comparar meses.
-- Licitaciones publicadas, insumos pedidos, invitados, ofertas, adjudicaciones y órdenes de compra. La oferta o la adjudicación vigente es la más reciente.
-- El borrador de una licitación todavía no publicada, con sus insumos y condiciones. No es lo mismo que una licitación abierta.
+Ve el catálogo de hoy, los gastos por mes, las licitaciones de quien pregunta y el borrador sin publicar. La lista de vistas, para quien mantiene el esquema, está en [Chat con datos](../../flujos/chat-con-datos.md).
+
+La oferta vigente de un proveedor para un insumo es la de fecha más reciente. La adjudicación vigente de un insumo es la de fecha más reciente. Un recargo vacío en un producto o una presentación significa que usa el recargo del negocio. El borrador no es una licitación abierta.
 
 De los proveedores solo ve el nombre comercial, y solo cuando están invitados, ofertaron o fueron adjudicados. No ve el directorio completo ni datos de contacto.
 

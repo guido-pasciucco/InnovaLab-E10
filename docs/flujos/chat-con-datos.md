@@ -64,8 +64,8 @@ Las vistas llevan `security_barrier`, para que una función escrita por el model
 | `analyst.tenders` | Licitaciones publicadas: rondas, baja y fechas |
 | `analyst.tender_items` | Insumos pedidos, con el precio de referencia del emprendedor |
 | `analyst.tender_invitations` | Invitados, solo con el nombre comercial |
-| `analyst.tender_offers` | Ofertas. La vigente es la de fecha más reciente |
-| `analyst.tender_awards` | Adjudicaciones. La vigente es la de fecha más reciente |
+| `analyst.tender_offers` | Ofertas. La vigente de un proveedor para un insumo es la de fecha más reciente |
+| `analyst.tender_awards` | Adjudicaciones. La vigente de un insumo es la de fecha más reciente |
 | `analyst.purchase_orders` | Órdenes de compra emitidas |
 | `analyst.purchase_order_lines` | Renglones de esas órdenes |
 | `analyst.tender_drafts` | Condiciones del borrador sin publicar |
