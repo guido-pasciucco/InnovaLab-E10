@@ -32,6 +32,7 @@ export const supplies = pgTable("supplies", {
   // drops it. The FK (ON DELETE CASCADE) lives in the custom migration
   // 20261204170426_supplies_business_id.sql: lib/db/business/table.ts already
   // imports this file, so referencing `businesses` here would close a cycle.
+  // `drizzle-kit push` does not know that FK and would drop it: use migrations.
   businessId: uuid("business_id").notNull(),
   kind: text("kind").$type<SupplyKind>().notNull().default("supply"),
   name: text("name").notNull(),
