@@ -1,6 +1,7 @@
 -- D50: deleting a product is a hard delete. Products already marked inactive
--- were deleted by their owner; their recipe and presentations were removed
--- then (D35), and the change log keeps their history for saved versions.
+-- were deleted by their owner. Any recipe or presentation still attached
+-- (rows deactivated before D35) cascades with them; the change log keeps their
+-- history for saved versions.
 DELETE FROM "products" WHERE "is_active" = false;--> statement-breakpoint
 -- analyst.products exposes is_active, so it must go before the column.
 DROP VIEW IF EXISTS analyst.products;--> statement-breakpoint
