@@ -2,7 +2,7 @@ import "server-only";
 import type { VerifiedUserId } from "./auth";
 
 import Decimal from "decimal.js";
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 
 import {
   presentationPackaging,
@@ -14,6 +14,7 @@ import { supplies } from "@/lib/db/supplies/table";
 import type { ProductItem } from "@/lib/schemas/products/products";
 
 import { deriveProductVariableCosts, listProductsService, toFormQuantity } from "./products";
+import { suppliesOwnedBy } from "./supply-ownership";
 
 // One row per thing the business sells (#321, D45). A product with
 // presentations becomes one row per presentation ("Alfajor · Caja x6"); a
@@ -117,7 +118,7 @@ export async function listSaleRowsService(
       .select({ id: products.id, markupPercent: products.markupPercent })
       .from(products)
       .where(inArray(products.id, productIds)),
-    db.select().from(supplies).where(eq(supplies.userId, userId)),
+    db.select().from(supplies).where(suppliesOwnedBy(userId)),
   ]);
 
   const presentationIds = presentationRows.map((row) => row.id);

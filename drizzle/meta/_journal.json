@@ -323,6 +323,20 @@
       "when": 1796403473612,
       "tag": "20261204165753_drop_products_is_active",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796403866891,
+      "tag": "20261204170426_supplies_business_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796403873067,
+      "tag": "20261204170433_analyst_supplies_by_business",
+      "breakpoints": true
     }
   ]
 }

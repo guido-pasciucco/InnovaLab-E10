@@ -91,6 +91,10 @@ export const suppliesRelations = relations(supplies, ({ many, one }) => ({
     fields: [supplies.userId],
     references: [profiles.id],
   }),
+  business: one(businesses, {
+    fields: [supplies.businessId],
+    references: [businesses.id],
+  }),
   ingredients: many(productIngredients),
   packagingLines: many(presentationPackaging),
 }));

@@ -12,6 +12,7 @@ import {
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 import { supplies } from "@/lib/db/supplies/table";
 
+import { defaultBusinessId } from "../../tests/support/factories/business";
 import { createUser, deleteUser, type CreatedUser } from "../../tests/support/factories/user";
 import { loadTestEnv } from "../../tests/support/test-env";
 import {
@@ -375,6 +376,7 @@ describe("products service", () => {
         .insert(supplies)
         .values({
           userId: user.id,
+          businessId: await defaultBusinessId(db, user.id),
           kind: "supply",
           name: "Harina a granel",
           purchasePrice: "1000.00",
@@ -697,6 +699,7 @@ describe("products service", () => {
       .insert(supplies)
       .values({
         userId: user.id,
+        businessId: await defaultBusinessId(db, user.id),
         kind: "supply",
         name: "Harina a granel",
         purchasePrice: "1000.00",

@@ -27,6 +27,7 @@ import {
   readRecipeLines,
   replaceIngredientsTx,
 } from "./product-ingredients";
+import { suppliesOwnedBy } from "./supply-ownership";
 
 // Recipe rows are rewritten on every save, so their surrogate ids are not
 // stable. The change log keys each line by the business key instead.
@@ -57,7 +58,7 @@ export function packagingChangeCollection(
 
 // Product + recipe persistence for the catalog (#255). Owner scoping:
 // products are reached through businesses.ownerUserId and recipe lines through
-// supplies.userId. The service validates with the server gate from lib/db,
+// the supply's business (suppliesOwnedBy). The service validates with the server gate from lib/db,
 // never with the client form contract. It throws (ZodError, AppError); doors
 // translate. No try/catch.
 
@@ -121,7 +122,7 @@ async function loadCatalog(
       purchaseUnit: supplies.purchaseUnit,
     })
     .from(supplies)
-    .where(eq(supplies.userId, userId));
+    .where(suppliesOwnedBy(userId));
 }
 
 async function mapRecipeRows(

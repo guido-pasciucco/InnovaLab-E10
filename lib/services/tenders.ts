@@ -39,6 +39,7 @@ import { offerAboveLastMessage, offerAboveStartingMessage } from "@/lib/schemas/
 import type { VerifiedUserId } from "@/lib/services/auth";
 import { listLinkedSuppliersService, type LinkedSupplier } from "@/lib/services/suppliers";
 import { discardTenderDraftService, loadTenderDraft, type TenderDraft } from "@/lib/services/tender-drafts";
+import { suppliesOwnedBy } from "./supply-ownership";
 
 // Supply tenders, emprendedor and supplier sides (docs/flujos/09-licitaciones.md).
 // Owner scoping: emprendedor reads and writes filter by owner_user_id; the
@@ -94,7 +95,7 @@ export async function getTenderFormDataService(
     db
       .select()
       .from(supplies)
-      .where(eq(supplies.userId, userId))
+      .where(suppliesOwnedBy(userId))
       .orderBy(asc(supplies.name), asc(supplies.id)),
     listLinkedSuppliersService(userId, db),
     findActiveTender(userId, db, now),
@@ -137,7 +138,7 @@ export async function publishTenderService(
     const catalog = await tx
       .select()
       .from(supplies)
-      .where(and(eq(supplies.userId, userId), inArray(supplies.id, supplyIds)));
+      .where(and(suppliesOwnedBy(userId), inArray(supplies.id, supplyIds)));
     if (catalog.length !== supplyIds.length) throw new AppError("TENDER_SUPPLY_NOT_FOUND");
     const supplyById = new Map(catalog.map((supply) => [supply.id, supply]));
 
