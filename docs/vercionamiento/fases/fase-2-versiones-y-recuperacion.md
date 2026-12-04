@@ -1,6 +1,6 @@
 # Fase 2 — Versiones guardadas: botón, estado y recuperación
 
-**Estado:** borrador de diseño con dirección estructural definida el 29/11/2026. Falta cerrar el mecanismo de consistencia (D-P2-4) antes de escribir código o migraciones.
+**Estado:** implementada. Las cinco decisiones están cerradas (30/11/2026) y el código está en `main`: `lib/services/change-log.ts`, `lib/services/reconstruct-business-state.ts`, `lib/services/versions.ts`, `lib/services/version-results.ts` y `app/(business)/versiones/`.
 **Propósito:** definir cómo se guarda una versión del negocio con una acción explícita y cómo se consulta después desde la vista del usuario.
 **Alcance:** solo lo relacionado al cálculo de costos —insumos, productos y su receta, presentaciones y packaging, gastos del período y márgenes. Licitaciones y proveedores quedan fuera: son un sistema aparte que se alimenta de los insumos, no se versiona acá.
 
@@ -39,11 +39,11 @@ Se descarta el snapshot completo como mecanismo principal. El snapshot duplica e
 
 | Pieza | Qué resuelve | Estado |
 | --- | --- | --- |
-| `businessId` y secuencia monotónica en `changes` | Saber qué cambios pertenecen al negocio y en qué orden; hoy solo hay timestamps. | Falta |
-| Cobertura de presentaciones, packaging y markups | Que la versión reconstruida no omita datos del cálculo. | Falta |
-| Baseline y motor de replay | Partir del primer dato real y aplicar cambios hasta el marcador de la versión. | Falta |
-| Tabla `versions` con marcador | Identificar hasta qué punto del historial representa cada versión. | Falta |
-| Botón, listado y detalle | Generar y consultar versiones desde la vista del usuario. | Falta |
+| `businessId` y secuencia monotónica en `changes` | Saber qué cambios pertenecen al negocio y en qué orden; hoy solo hay timestamps. | Hecho: `lib/db/changes/table.ts`, con índice `(business_id, sequence)` para el replay |
+| Cobertura de presentaciones, packaging y markups | Que la versión reconstruida no omita datos del cálculo. | Hecho: `lib/services/presentations.ts`, `lib/services/pricing.ts` y el borrado de producto en `lib/services/products.ts` |
+| Baseline y motor de replay | Partir del primer dato real y aplicar cambios hasta el marcador de la versión. | Hecho: `lib/services/reconstruct-business-state.ts` |
+| Tabla `versions` con marcador | Identificar hasta qué punto del historial representa cada versión. | Hecho: `lib/db/versions/table.ts` |
+| Botón, listado y detalle | Generar y consultar versiones desde la vista del usuario. | Hecho: `app/(business)/versiones/` y `components/versions/` |
 | Snapshots como checkpoints | Guardar un estado completo de vez en cuando para reconstruir desde ahí en adelante, en vez de desde el primer cambio. | Diferido: solo si la medición de costo de lectura lo justifica |
 
 ### 3.1 Qué significan los dos riesgos de la reconstrucción
@@ -76,13 +76,19 @@ Se descarta el snapshot completo como mecanismo principal. El snapshot duplica e
 ## 7. Criterios de aceptación
 
 - [x] Decisiones D-P2-1 a D-P2-5 cerradas y registradas con fecha.
-- [ ] `changes` tiene `businessId` y un orden monotónico por negocio.
-- [ ] Todo escrito de cálculo —insumos, productos, receta, presentaciones, packaging, gastos y markups— registra cambios.
-- [ ] Existe un motor de replay con intérprete por `schemaVersion` y un baseline definido.
-- [ ] Generar versión es una acción explícita y queda ligada a un marcador consistente.
-- [ ] No se puede generar una versión mientras haya una escritura en curso para ese negocio, verificado en servidor.
-- [ ] La vista muestra valores reconstruidos y resultados calculados al leer.
-- [ ] Tests de integración del replay y del servicio con base real, y E2E del botón y del listado.
+- [x] `changes` tiene `businessId` y un orden monotónico por negocio.
+- [x] Todo escrito de cálculo —insumos, productos, receta, presentaciones, packaging, gastos y markups— registra cambios.
+- [x] Existe un motor de replay con intérprete por `schemaVersion` y un baseline definido.
+- [x] Generar versión es una acción explícita y queda ligada a un marcador consistente.
+- [x] No se puede generar una versión mientras haya una escritura en curso para ese negocio, verificado en servidor.
+- [x] La vista muestra valores reconstruidos y resultados calculados al leer.
+- [x] Tests de integración del replay y del servicio con base real, y E2E del botón y del listado.
+
+### 7.1 Límites conocidos
+
+- **El lock rechaza solo durante el registro.** `recordChanges` toma el lock cuando registra, que suele ser la última escritura del guardado. Una versión pedida antes de ese punto no se rechaza: marca el estado anterior al guardado. Es consistente, porque la versión se reconstruye desde el log y no desde las tablas.
+- **Lo cargado antes del historial no aparece.** El baseline es vacío (R5). Las pantallas de versiones lo avisan.
+- **Un `schemaVersion` desconocido hace fallar la lectura.** `interpret` lanza un error en vez de reconstruir con valores equivocados. Antes de escribir filas con `schemaVersion: 2` hay que agregar su intérprete.
 
 ## 8. Log
 
@@ -109,6 +115,8 @@ Se descarta el snapshot completo como mecanismo principal. El snapshot duplica e
 **L11** (30/11/2026) — Corrección por verificación: se había escrito que el markup por defecto del negocio no tenía pantalla de edición. Es incorrecto: se edita desde la pantalla Precios (`components/pricing/pricing-screen.tsx:285`) a través de `saveDefaultMarkupPercentService`. Esto refuerza D-P2-5: el recargo sí cambia con el uso normal y hoy no se registra.
 
 **L12** (30/11/2026) — «osea si es el dato que ingresa el usuario, si, los que se calculan no, por se se peuden recalcular». Se cerró D-P2-5: entra al historial todo dato ingresado, incluidos los tres markups; no entran precio, ganancia ni margen, que se derivan en cada lectura. Con esto quedan cerradas las cinco decisiones de diseño de la fase 2.
+
+**L13** (04/12/2026) — Code review del flujo sobre `main`. Se corrigió que borrar un producto no registraba el borrado de sus presentaciones y packaging (la versión los mostraba como huérfanos), se agregó el índice `(business_id, sequence)` en `changes`, se aclaró en pantalla que las versiones solo incluyen lo registrado y se documentaron los límites del §7.1.
 
 ## 9. Referencias
 
