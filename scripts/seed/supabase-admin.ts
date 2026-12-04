@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { VerifiedUserId } from "@/lib/services/auth";
+import { deleteProfileService } from "@/lib/services/profile";
 
 const REQUIRED_KEYS = ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SECRET_KEY", "DATABASE_URL"] as const;
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
@@ -46,10 +47,11 @@ async function findUserIdByEmail(admin: SupabaseClient, email: string): Promise<
 
 // Deletes the profile row too: `public.profiles` has no FK to `auth.users`.
 // The profile cascades to the business, its products, the supplies, the
-// supplier row and every link and invite that touches the account.
+// supplier row and every link and invite that touches the account. The
+// profile goes through the direct connection: on the hosted project
+// `service_role` has no DELETE on `profiles` through the Data API.
 async function deleteUser(admin: SupabaseClient, id: string): Promise<void> {
-  const { error: profileError } = await admin.from("profiles").delete().eq("id", id);
-  if (profileError) throw new Error(`[seed] deleting profile ${id} failed: ${profileError.message}`);
+  await deleteProfileService(id as VerifiedUserId);
   const { error } = await admin.auth.admin.deleteUser(id);
   if (error && error.status !== 404) throw new Error(`[seed] deleteUser ${id} failed: ${error.message}`);
 }
