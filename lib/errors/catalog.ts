@@ -62,6 +62,13 @@ export const ERROR_CATALOG = {
     message: "This link is invalid or has expired. Please request a new one",
     logLevel: "warn",
   },
+  AUTH_OAUTH_FAILED: {
+    // Social sign in (Google) could not start, was cancelled, or its code
+    // could not be exchanged for a session.
+    status: 400,
+    message: "Could not sign in with Google",
+    logLevel: "warn",
+  },
   AUTH_SESSION_MISSING: {
     status: 401,
     message: "Your session has expired. Please request a new link",

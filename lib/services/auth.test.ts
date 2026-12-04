@@ -4,12 +4,14 @@ import { AppError } from "@/lib/errors/app-error";
 import { fakerES as faker } from "@faker-js/faker";
 import {
   confirmAuthLinkService,
+  exchangeOAuthCodeService,
   getEmailVerificationStatusService,
   getSessionUserService,
   loginService,
   logoutService,
   requestPasswordResetService,
   resendSignupConfirmationService,
+  signInWithGoogleService,
   signupService,
   updatePasswordService,
 } from "./auth";
@@ -437,6 +439,95 @@ describe("confirmAuthLinkService", () => {
   it("throws AUTH_UNAVAILABLE when Supabase is down", async () => {
     const error = { message: "Bad gateway", status: 502 };
     await expect(confirmAuthLinkService(linkClient({ error }), { code: "c" })).rejects.toMatchObject({
+      code: "AUTH_UNAVAILABLE",
+    });
+  });
+});
+
+describe("signInWithGoogleService", () => {
+  const REDIRECT_TO = "http://127.0.0.1:3000/auth/callback?next=%2Finicio";
+  const GOOGLE_URL = "https://example.supabase.co/auth/v1/authorize?provider=google";
+
+  function oauthClient(result: unknown) {
+    return authClient({ signInWithOAuth: async () => result });
+  }
+
+  it("returns the provider URL when Supabase starts the flow", async () => {
+    const client = oauthClient({ data: { provider: "google", url: GOOGLE_URL }, error: null });
+
+    const result = await signInWithGoogleService(client, REDIRECT_TO);
+
+    expect(result).toEqual({ url: GOOGLE_URL });
+  });
+
+  it("asks Supabase for the Google provider with the callback URL", async () => {
+    const client = oauthClient({ data: { provider: "google", url: GOOGLE_URL }, error: null });
+
+    await signInWithGoogleService(client, REDIRECT_TO);
+
+    expect(client.auth.signInWithOAuth).toHaveBeenCalledWith({
+      provider: "google",
+      options: { redirectTo: REDIRECT_TO },
+    });
+  });
+
+  it("throws AUTH_OAUTH_FAILED when Supabase rejects the request", async () => {
+    const error = { message: "Unsupported provider", code: "validation_failed", status: 400 };
+    const client = oauthClient({ data: { provider: "google", url: null }, error });
+
+    await expect(signInWithGoogleService(client, REDIRECT_TO)).rejects.toMatchObject({ code: "AUTH_OAUTH_FAILED" });
+  });
+
+  it("throws AUTH_OAUTH_FAILED when Supabase returns no URL", async () => {
+    const client = oauthClient({ data: { provider: "google", url: null }, error: null });
+
+    await expect(signInWithGoogleService(client, REDIRECT_TO)).rejects.toMatchObject({ code: "AUTH_OAUTH_FAILED" });
+  });
+
+  it("throws AUTH_UNAVAILABLE when Supabase is down", async () => {
+    const error = { message: "Bad gateway", status: 502 };
+    const client = oauthClient({ data: { provider: "google", url: null }, error });
+
+    await expect(signInWithGoogleService(client, REDIRECT_TO)).rejects.toMatchObject({ code: "AUTH_UNAVAILABLE" });
+  });
+});
+
+describe("exchangeOAuthCodeService", () => {
+  function exchangeClient(result: { error: unknown } = { error: null }) {
+    return authClient({ exchangeCodeForSession: async () => result });
+  }
+
+  it("exchanges the provider code for a session", async () => {
+    const client = exchangeClient();
+
+    await expect(exchangeOAuthCodeService(client, "pkce-code")).resolves.toEqual({});
+
+    expect(client.auth.exchangeCodeForSession).toHaveBeenCalledWith("pkce-code");
+  });
+
+  it.each([
+    ["a missing code", null],
+    ["an empty code", ""],
+  ])("throws AUTH_OAUTH_FAILED for %s without calling Supabase", async (_label, code) => {
+    const client = exchangeClient();
+
+    await expect(exchangeOAuthCodeService(client, code)).rejects.toMatchObject({ code: "AUTH_OAUTH_FAILED" });
+
+    expect(client.auth.exchangeCodeForSession).not.toHaveBeenCalled();
+  });
+
+  it("throws AUTH_OAUTH_FAILED when Supabase rejects the code", async () => {
+    const error = { message: "code verifier", code: "bad_code_verifier", status: 400 };
+
+    await expect(exchangeOAuthCodeService(exchangeClient({ error }), "c")).rejects.toMatchObject({
+      code: "AUTH_OAUTH_FAILED",
+    });
+  });
+
+  it("throws AUTH_UNAVAILABLE when Supabase is down", async () => {
+    const error = { message: "Bad gateway", status: 502 };
+
+    await expect(exchangeOAuthCodeService(exchangeClient({ error }), "c")).rejects.toMatchObject({
       code: "AUTH_UNAVAILABLE",
     });
   });

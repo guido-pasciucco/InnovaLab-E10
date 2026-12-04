@@ -273,3 +273,37 @@ export async function confirmAuthLinkService(
 
   return {};
 }
+
+// Starts the Google sign in. Returns the provider URL the browser must go to;
+// the PKCE code verifier is written through the client's cookie adapter, so
+// the caller has to be a door that can set cookies (Server Action or Route
+// Handler). Google sends the user back to Supabase, which then redirects to
+// `redirectTo` with a `code` for exchangeOAuthCodeService.
+export async function signInWithGoogleService(
+  client: SupabaseClient,
+  redirectTo: string,
+): Promise<{ url: string }> {
+  const { data, error } = await client.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo },
+  });
+
+  if (error) throw toAuthAppError(error, "AUTH_OAUTH_FAILED");
+  if (!data?.url) throw new AppError("AUTH_OAUTH_FAILED");
+
+  return { url: data.url };
+}
+
+// Turns the `code` the OAuth callback receives into a session. A missing code
+// means the provider sent the user back without one (e.g. they cancelled).
+export async function exchangeOAuthCodeService(
+  client: SupabaseClient,
+  code: string | null,
+): Promise<Record<string, never>> {
+  if (!code) throw new AppError("AUTH_OAUTH_FAILED");
+
+  const { error } = await client.auth.exchangeCodeForSession(code);
+  if (error) throw toAuthAppError(error, "AUTH_OAUTH_FAILED");
+
+  return {};
+}
