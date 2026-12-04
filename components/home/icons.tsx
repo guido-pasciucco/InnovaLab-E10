@@ -28,27 +28,10 @@ export function ArrowRightIcon(props: IconProps) {
   );
 }
 
-export function ArrowUpRightIcon(props: IconProps) {
-  return (
-    <IconBase {...props}>
-      <path d="M7 17 17 7" />
-      <path d="M7 7h10v10" />
-    </IconBase>
-  );
-}
-
 export function ChevronDownIcon(props: IconProps) {
   return (
     <IconBase {...props}>
       <path d="m6 9 6 6 6-6" />
-    </IconBase>
-  );
-}
-
-export function CheckIcon(props: IconProps) {
-  return (
-    <IconBase {...props}>
-      <path d="m5 12 4 4L19 6" />
     </IconBase>
   );
 }
@@ -127,17 +110,6 @@ export function TrendingUpIcon(props: IconProps) {
     <IconBase {...props}>
       <path d="m3 17 6-6 4 4 8-8" />
       <path d="M15 7h6v6" />
-    </IconBase>
-  );
-}
-
-export function SlidersIcon(props: IconProps) {
-  return (
-    <IconBase {...props}>
-      <path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h10M18 17h2" />
-      <circle cx="16" cy="7" r="2" />
-      <circle cx="10" cy="12" r="2" />
-      <circle cx="16" cy="17" r="2" />
     </IconBase>
   );
 }

@@ -37,7 +37,6 @@
     "@ai-sdk/amazon-bedrock": "5.0.142",
     "@ai-sdk/react": "4.0.177",
     "@hookform/resolvers": "^5.9.1",
-    "@react-pdf/renderer": "^4.9.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.116.0",
     "ai": "7.0.173",
@@ -56,6 +55,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@ai-sdk/provider": "4.0.38",
     "@faker-js/faker": "^10.6.0",
     "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4",

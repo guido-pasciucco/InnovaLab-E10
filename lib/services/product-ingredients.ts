@@ -278,11 +278,3 @@ export async function removeSupplyFromProductService(
   if (!product || !product.recipe.some((item) => item.supplyId === supplyId)) return null;
   return removeProductIngredientService(userId, productId, supplyId, db);
 }
-
-export async function listProductIngredientsService(
-  userId: VerifiedUserId,
-  productId: string,
-  db: Db = getDrizzleClient(),
-): Promise<ProductItem | null> {
-  return getProductService(userId, productId, db);
-}
