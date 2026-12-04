@@ -49,6 +49,8 @@ export const changes = pgTable(
     index("changes_time_idx").on(table.occurredAt.desc()),
     index("changes_set_idx").on(table.changeSetId),
     index("changes_user_idx").on(table.userId, table.occurredAt.desc()),
+    // Replay reads a business's rows up to a version marker in sequence order.
+    index("changes_business_sequence_idx").on(table.businessId, table.sequence),
   ],
 );
 

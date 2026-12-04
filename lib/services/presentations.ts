@@ -30,7 +30,12 @@ import {
 import type { VerifiedUserId } from "@/lib/services/auth";
 import type { Tx } from "./calculations";
 import { recordChanges } from "./change-log";
-import { deriveProductVariableCosts, getProductService, toFormQuantity } from "./products";
+import {
+  deriveProductVariableCosts,
+  getProductService,
+  packagingChangeCollection,
+  toFormQuantity,
+} from "./products";
 
 // Commercial presentations of a product (P12, #298). Owner scoping: a
 // presentation is reached through products → businesses.ownerUserId, and its
@@ -103,17 +108,6 @@ async function businessIdOfProduct(tx: Tx, productId: string) {
     throw new AppError("INTERNAL", undefined, { cause: "presentation owner not found" });
   }
   return row.businessId;
-}
-
-function packagingChangeCollection(presentationId: string) {
-  return {
-    packaging: {
-      entityType: "PresentationPackaging",
-      keyField: "supplyId",
-      fields: ["quantity", "unit"],
-      idPrefix: `${presentationId}:`,
-    },
-  };
 }
 
 async function readPackagingLines(tx: Tx, presentationId: string) {
