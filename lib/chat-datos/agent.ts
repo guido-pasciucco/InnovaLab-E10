@@ -23,12 +23,17 @@ export type ChatDatosQueryLog = {
   error?: string;
 };
 
+// One call to get_break_even: the status it returned, or the ErrorCode of the
+// failure (UNEXPECTED for anything that is not an AppError).
+export type ChatDatosBreakEvenLog = { status: string } | { error: string };
+
 // One line per question: what was asked, what ran, how long it took and what it
 // cost. The SQL lives here and not on the screen unless CHAT_DATOS_SHOW_SQL is on.
 export type ChatDatosLogEntry = {
   question: string;
   queries: ChatDatosQueryLog[];
   searches: number;
+  breakEvens: ChatDatosBreakEvenLog[];
   steps: number;
   finishReason: string;
   inputTokens: number | undefined;
@@ -59,6 +64,7 @@ export function streamChatDatosAnswer(options: ChatDatosAgentOptions): ReadableS
   const { model, instructions, question, history, showSql, abortSignal, log = defaultLog } = options;
   const started = performance.now();
   const queries: ChatDatosQueryLog[] = [];
+  const breakEvens: ChatDatosBreakEvenLog[] = [];
   let searches = 0;
   let logged = false;
 
@@ -66,7 +72,7 @@ export function streamChatDatosAnswer(options: ChatDatosAgentOptions): ReadableS
   const finish = (summary: Pick<ChatDatosLogEntry, "steps" | "finishReason" | "inputTokens" | "outputTokens"> & { error?: string }) => {
     if (logged) return;
     logged = true;
-    log({ question, queries, searches, durationMs: Math.round(performance.now() - started), ...summary });
+    log({ question, queries, searches, breakEvens, durationMs: Math.round(performance.now() - started), ...summary });
   };
 
   // The tools only know the functions they are given: wrapping them records
@@ -86,7 +92,16 @@ export function streamChatDatosAnswer(options: ChatDatosAgentOptions): ReadableS
         throw err;
       }
     },
-    getBreakEven: () => options.deps.getBreakEven(),
+    getBreakEven: async () => {
+      try {
+        const result = await options.deps.getBreakEven();
+        breakEvens.push({ status: result.status });
+        return result;
+      } catch (err) {
+        breakEvens.push({ error: err instanceof AppError ? err.code : "UNEXPECTED" });
+        throw err;
+      }
+    },
   });
 
   const result = streamText({

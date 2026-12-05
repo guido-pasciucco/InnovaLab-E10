@@ -132,6 +132,40 @@ describe("analyst views", () => {
     expect(rows.map((row) => row.name)).toEqual([...VIEWS].sort());
   });
 
+  // Columns that come from a join, compared with what seedAnalystData writes
+  // for user A. A broken join returns NULL or the wrong row and fails here.
+  it.each([
+    ["tender_items", "tender_number, supply_name", { tender_number: 1, supply_name: "Insumo A" }],
+    ["tender_invitations", "tender_number, supplier_name", { tender_number: 1, supplier_name: "Proveedor A" }],
+    [
+      "tender_offers",
+      "tender_number, supply_name, supplier_name",
+      { tender_number: 1, supply_name: "Insumo A", supplier_name: "Proveedor A" },
+    ],
+    [
+      "tender_awards",
+      "tender_number, supply_name, supplier_name",
+      { tender_number: 1, supply_name: "Insumo A", supplier_name: "Proveedor A" },
+    ],
+    [
+      "purchase_orders",
+      "tender_number, supplier_name, delivery_terms, payment_terms",
+      {
+        tender_number: 1,
+        supplier_name: "Proveedor A",
+        delivery_terms: "Retiro en el local",
+        payment_terms: "Contra entrega",
+      },
+    ],
+    ["purchase_order_lines", "order_number, supply_name", { order_number: 1, supply_name: "Insumo A" }],
+    ["tender_drafts", "round_hours, round_count, decrement_percent", { round_hours: "6", round_count: "2", decrement_percent: "10" }],
+    ["tender_draft_items", "supply_name, specs", { supply_name: "Insumo A", specs: null }],
+  ] as const)("returns the joined columns of %s", async (view, columns, expected) => {
+    const rows = await asAnalyst(userA.id, sql.raw(`select ${columns} from analyst.${view}`));
+
+    expect(rows).toEqual([expected]);
+  });
+
   it("returns NULL supply_name when the draft points at another user's supply", async () => {
     const [saved] = await db
       .select({ content: tenderDrafts.content })

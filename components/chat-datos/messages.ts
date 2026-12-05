@@ -7,6 +7,8 @@ import {
   type ChatHistoryMessage,
 } from "@/lib/chat-datos/request";
 
+import { TABLE_COLUMN_FORMATS, type TableColumnFormat } from "./format";
+
 // Pure functions between the stream the server sends and what the chat shows.
 // No React here, so the rules (what counts as history, what a failure says)
 // are tested without a browser.
@@ -30,6 +32,8 @@ export type QueryView = {
   rows: Record<string, unknown>[];
   truncated: boolean;
   chart?: ResolvedChart;
+  // Format of some columns, when the tool declares it (get_break_even).
+  formats?: Partial<Record<string, TableColumnFormat>>;
 };
 
 export type SourceView = { source: string; heading: string };
@@ -153,7 +157,20 @@ function readQuery(output: unknown): QueryView | null {
   if (typeof output.sql === "string") query.sql = output.sql;
   const chart = readChart(output.chart);
   if (chart) query.chart = chart;
+  const formats = readFormats(output.formats);
+  if (formats) query.formats = formats;
   return query;
+}
+
+// Unknown formats are dropped: that column falls back to the plain table format.
+function readFormats(value: unknown): QueryView["formats"] | null {
+  if (!isRecord(value)) return null;
+  const formats = Object.fromEntries(
+    Object.entries(value).filter((entry): entry is [string, TableColumnFormat] =>
+      (TABLE_COLUMN_FORMATS as readonly unknown[]).includes(entry[1]),
+    ),
+  );
+  return Object.keys(formats).length > 0 ? formats : null;
 }
 
 // The server already checked the chart, but this comes over the network: a

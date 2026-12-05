@@ -125,6 +125,7 @@ describe("toAnswerView", () => {
             ok: true,
             columns: ["producto", "precio", "cuota", "ventas"],
             rows: [{ producto: "Alfajor", precio: "663.00", cuota: "7", ventas: "4641.00" }],
+            formats: { precio: "currency", cuota: "units", ventas: "currency", producto: "bold" },
           },
         }),
       ),
@@ -147,6 +148,8 @@ describe("toAnswerView", () => {
         columns: ["producto", "precio", "cuota", "ventas"],
         rows: [{ producto: "Alfajor", precio: "663.00", cuota: "7", ventas: "4641.00" }],
         truncated: false,
+        // "bold" is not a known format, so producto falls back to the plain table format.
+        formats: { precio: "currency", cuota: "units", ventas: "currency" },
       },
     ]);
     expect(missing.queries).toEqual([]);

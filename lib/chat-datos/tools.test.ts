@@ -46,10 +46,12 @@ function setup(overrides: Partial<ChatDatosToolDeps> = {}) {
   };
 }
 
+// totalExpenses differs from periodFixedCosts on purpose: "gastos" must come
+// from the engine's totals, and a swap between the two would show here.
 const READY_BREAK_EVEN: BreakEven = {
   period: "2026-12",
   status: "ready",
-  totalExpenses: "1000.00",
+  totalExpenses: "1200.00",
   rows: [
     {
       id: "p1",
@@ -245,10 +247,12 @@ describe("get_break_even", () => {
       ok: true,
       period: "2026-12",
       status: "ready",
-      estado: expect.stringContaining("catálogo vigente"),
+      estado: "Listo: estos son los números del catálogo vigente.",
       faltan: [],
+      contribucionNegativa: [],
       columns: ["producto", "precio", "cuota", "ventas"],
       rows: [{ producto: "Alfajor", precio: "663.00", cuota: "7", ventas: "4641.00" }],
+      formats: { precio: "currency", cuota: "units", ventas: "currency" },
       truncated: false,
       totales: { gastos: "1000.00", unidades: "7", ventas: "4641.00" },
     });
@@ -275,6 +279,75 @@ describe("get_break_even", () => {
     });
     expect(output).not.toHaveProperty("rows");
     expect(JSON.stringify(output)).not.toContain("663.00");
+  });
+
+  it("names the products left out of the mix even when the figures are ready", async () => {
+    const { breakEven } = setup({
+      getBreakEven: vi.fn(async (): Promise<BreakEven> => ({
+        ...READY_BREAK_EVEN,
+        excluded: [{ productId: "p2", name: "Budín", reason: "NO_CAPACITY" }],
+      })),
+    });
+
+    const output = await breakEven();
+
+    expect(output).toMatchObject({
+      ok: true,
+      status: "ready",
+      estado: expect.stringContaining('Quedan afuera de la mezcla los productos de "faltan".'),
+      faltan: [{ producto: "Budín", motivo: "sin capacidad mensual" }],
+      rows: [{ producto: "Alfajor" }],
+    });
+  });
+
+  it("names the products whose price does not cover the variable cost", async () => {
+    const [alfajor] = READY_BREAK_EVEN.rows;
+    const { breakEven } = setup({
+      getBreakEven: vi.fn(async (): Promise<BreakEven> => ({
+        ...READY_BREAK_EVEN,
+        rows: [alfajor, { ...alfajor, id: "p2", name: "Budín", price: "400.00", hasNegativeContribution: true }],
+        hasNegativeContribution: true,
+      })),
+    });
+
+    expect(await breakEven()).toMatchObject({ ok: true, contribucionNegativa: ["Budín"] });
+  });
+
+  it.each([
+    ["no_products", "Todavía no hay productos."],
+    ["no_capacity", "Ningún producto tiene capacidad mensual mayor a cero."],
+    ["no_expenses", "Este mes no hay gastos cargados."],
+    ["no_prices", "Falta el recargo para calcular el precio."],
+    ["incomplete", "Faltan datos de algún producto con capacidad, así que no hay cifras."],
+    ["no_break_even", "Con estos precios y costos el equilibrio no se alcanza."],
+  ] as const)("explains the %s status without figures", async (status, estado) => {
+    const { breakEven } = setup({
+      getBreakEven: vi.fn(async (): Promise<BreakEven> => ({ ...READY_BREAK_EVEN, status, rows: [], totals: null })),
+    });
+
+    const output = await breakEven();
+
+    expect(output).toMatchObject({ ok: true, status, estado });
+    expect(output).not.toHaveProperty("rows");
+    expect(output).not.toHaveProperty("contribucionNegativa");
+  });
+
+  it.each([
+    ["NO_CAPACITY", "sin capacidad mensual"],
+    ["NO_VARIABLE_COST", "sin costo variable"],
+    ["NO_PRICE", "sin precio"],
+  ] as const)("explains the %s reason", async (reason, motivo) => {
+    const { breakEven } = setup({
+      getBreakEven: vi.fn(async (): Promise<BreakEven> => ({
+        ...READY_BREAK_EVEN,
+        status: "incomplete",
+        rows: [],
+        totals: null,
+        excluded: [{ productId: "p1", name: "Alfajor", reason }],
+      })),
+    });
+
+    expect(await breakEven()).toMatchObject({ faltan: [{ producto: "Alfajor", motivo }] });
   });
 
   it("tells the model when the account cannot be calculated, and lets other errors go up", async () => {

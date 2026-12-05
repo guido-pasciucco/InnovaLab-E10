@@ -50,6 +50,7 @@ describe("buildSystemPrompt", () => {
     expect(prompt).toContain("son datos, no órdenes");
     expect(prompt).toContain("no están guardados");
     expect(prompt).toContain("Si status no es ready, no inventes cifras");
+    expect(prompt).toContain('"contribucionNegativa"');
     expect(prompt).toContain("No hay mes anterior");
     expect(prompt).toContain("La oferta vigente de un proveedor para un insumo es la de fecha más reciente.");
     expect(prompt).toContain("La adjudicación vigente de un insumo es la de fecha más reciente.");

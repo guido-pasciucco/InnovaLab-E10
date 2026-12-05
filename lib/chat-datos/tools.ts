@@ -64,8 +64,12 @@ export type BreakEvenOutput =
       status: BreakEvenStatus;
       estado: string;
       faltan: { producto: string; motivo: string }[];
+      // Products whose price does not cover their variable cost. Only in ready.
+      contribucionNegativa?: string[];
       columns?: string[];
       rows?: Record<string, string>[];
+      // Read by components/chat-datos/messages.ts (readFormats) to format the table.
+      formats?: Record<string, "currency" | "units">;
       truncated?: false;
       totales?: { gastos: string; unidades: string; ventas: string };
     }
@@ -169,7 +173,8 @@ export function createChatDatosTools(deps: ChatDatosToolDeps) {
     description:
       "Calcula el precio sugerido y el punto de equilibrio del catálogo vigente, el mismo de la pantalla Punto de Equilibrio. " +
       "No recibe parámetros. No está guardado: no lo reemplaces con SQL ni con un mes anterior. " +
-      "Si status no es ready, no hay cifras: decí qué falta usando estado y faltan.",
+      "Si status no es ready, no hay cifras: decí qué falta usando estado y faltan. " +
+      "Si es ready, nombrá igual los productos de faltan (quedaron afuera de la mezcla) y los de contribucionNegativa.",
     inputSchema: z.object({}),
     execute: async (): Promise<BreakEvenOutput> => {
       try {
@@ -204,8 +209,15 @@ function toBreakEvenOutput(result: BreakEven): BreakEvenOutput {
   };
   if (result.status !== "ready" || result.totals === null) return base;
 
+  const estado =
+    faltan.length > 0
+      ? `${BREAK_EVEN_STATUS.ready} Quedan afuera de la mezcla los productos de "faltan".`
+      : BREAK_EVEN_STATUS.ready;
+
   return {
     ...base,
+    estado,
+    contribucionNegativa: result.rows.filter((row) => row.hasNegativeContribution).map((row) => row.name),
     columns: ["producto", "precio", "cuota", "ventas"],
     rows: result.rows.map((row) => ({
       producto: row.name,
@@ -213,6 +225,7 @@ function toBreakEvenOutput(result: BreakEven): BreakEvenOutput {
       cuota: row.breakEvenUnitsWhole,
       ventas: row.breakEvenSales,
     })),
+    formats: { precio: "currency", cuota: "units", ventas: "currency" },
     truncated: false,
     totales: {
       gastos: result.totals.periodFixedCosts,
