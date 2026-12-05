@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { ERROR_CATALOG } from "@/lib/errors/catalog";
+
 import { authErrorMessage } from "./auth-error-messages";
 
 describe("authErrorMessage", () => {
@@ -13,6 +15,10 @@ describe("authErrorMessage", () => {
     expect(authErrorMessage("AUTH_SESSION_MISSING")).toBe(
       "Tu sesión venció. Pedí un enlace nuevo para continuar.",
     );
+  });
+
+  it("traduce el límite de envío de correos", () => {
+    expect(authErrorMessage("AUTH_EMAIL_RATE_LIMITED")).toBe(ERROR_CATALOG.AUTH_EMAIL_RATE_LIMITED.message);
   });
 
   it("no inventa texto para un código desconocido", () => {

@@ -108,6 +108,36 @@ describe("signupService", () => {
     await expect(signupService(client, input, REDIRECT_TO)).rejects.toMatchObject({ code: "AUTH_EMAIL_TAKEN" });
   });
 
+  // With Confirm email on, Supabase answers 200 with a fake user whose
+  // identities list is empty instead of rejecting an existing email
+  // (#375, account enumeration protection).
+  it("throws AUTH_EMAIL_TAKEN when the provider answers with an obfuscated user", async () => {
+    const client = authClient({
+      signUp: async () => ({ data: { user: { identities: [] }, session: null }, error: null }),
+    });
+
+    await expect(signupService(client, input, REDIRECT_TO)).rejects.toMatchObject({ code: "AUTH_EMAIL_TAKEN" });
+  });
+
+  // The discriminator is the empty list, never the absence of the field:
+  // a real new signup carries its email identity.
+  it("resolves when the new user carries an email identity", async () => {
+    const client = authClient({
+      signUp: async () => ({
+        data: { user: { identities: [{ id: "i1", provider: "email" }] }, session: null },
+        error: null,
+      }),
+    });
+
+    await expect(signupService(client, input, REDIRECT_TO)).resolves.toEqual({});
+  });
+
+  it("resolves when the provider omits identities altogether", async () => {
+    const client = authClient({ signUp: async () => ({ data: { user: {} }, error: null }) });
+
+    await expect(signupService(client, input, REDIRECT_TO)).resolves.toEqual({});
+  });
+
   it("throws AUTH_SIGNUP_FAILED for any other rejection", async () => {
     const client = authClient({
       signUp: async () => ({ error: { message: "Weak password", code: "weak_password", status: 422 } }),
@@ -115,11 +145,11 @@ describe("signupService", () => {
     await expect(signupService(client, input, REDIRECT_TO)).rejects.toEqual(new AppError("AUTH_SIGNUP_FAILED"));
   });
 
-  it("throws AUTH_RATE_LIMITED when too many confirmation emails were sent", async () => {
+  it("throws AUTH_EMAIL_RATE_LIMITED when Supabase caps the confirmation emails", async () => {
     const client = authClient({
       signUp: async () => ({ error: { message: "Rate limit", code: "over_email_send_rate_limit", status: 429 } }),
     });
-    await expect(signupService(client, input, REDIRECT_TO)).rejects.toMatchObject({ code: "AUTH_RATE_LIMITED" });
+    await expect(signupService(client, input, REDIRECT_TO)).rejects.toMatchObject({ code: "AUTH_EMAIL_RATE_LIMITED" });
   });
 
   it("throws AUTH_UNAVAILABLE when Supabase is down", async () => {
@@ -186,12 +216,12 @@ describe("resendSignupConfirmationService", () => {
     });
   });
 
-  it("throws AUTH_RATE_LIMITED when Supabase limits the sends", async () => {
+  it("throws AUTH_EMAIL_RATE_LIMITED when Supabase limits the sends", async () => {
     const client = authClient({
       resend: async () => ({ error: { message: "Rate limit", code: "over_email_send_rate_limit", status: 429 } }),
     });
     await expect(resendSignupConfirmationService(client, { email: "a@b.com" }, REDIRECT_TO)).rejects.toMatchObject({
-      code: "AUTH_RATE_LIMITED",
+      code: "AUTH_EMAIL_RATE_LIMITED",
     });
   });
 
@@ -331,15 +361,31 @@ describe("requestPasswordResetService", () => {
     await expect(requestPasswordResetService(client, { email: "a@b.com" }, "/x")).resolves.toEqual({});
   });
 
-  it("logs the swallowed Supabase error on the server without the email", async () => {
+  it("throws AUTH_UNAVAILABLE and logs it without the email when Supabase is down", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const supabaseError = { message: "Service unavailable", status: 503 };
     const client = authClient({ resetPasswordForEmail: async () => ({ error: supabaseError }) });
-    await requestPasswordResetService(client, { email: "a@b.com" }, "/x");
+
+    await expect(requestPasswordResetService(client, { email: "a@b.com" }, "/x")).rejects.toMatchObject({
+      code: "AUTH_UNAVAILABLE",
+    });
+
     const calls = [...error.mock.calls, ...warn.mock.calls];
     expect(calls).toContainEqual([expect.stringContaining("AUTH_UNAVAILABLE"), supabaseError]);
     expect(JSON.stringify(calls)).not.toContain("a@b.com");
+  });
+
+  it("throws AUTH_EMAIL_RATE_LIMITED when the email service is rate limited", async () => {
+    const client = authClient({
+      resetPasswordForEmail: async () => ({
+        error: { message: "email rate limit exceeded", code: "over_email_send_rate_limit", status: 429 },
+      }),
+    });
+
+    await expect(requestPasswordResetService(client, { email: "a@b.com" }, "/x")).rejects.toMatchObject({
+      code: "AUTH_EMAIL_RATE_LIMITED",
+    });
   });
 
   it("throws a ZodError for an invalid email", async () => {

@@ -50,6 +50,14 @@ export const ERROR_CATALOG = {
     message: "Too many attempts. Please try again later",
     logLevel: "warn",
   },
+  AUTH_EMAIL_RATE_LIMITED: {
+    // Sending email, not signing in: the per-address cooldown and the
+    // built-in provider's 2/hour cap share this code. Waiting or using
+    // Google is the way out, so the message names both.
+    status: 429,
+    message: "Alcanzamos el límite de correos por hora. Probá con Google o esperá una hora.",
+    logLevel: "warn",
+  },
   AUTH_UNAVAILABLE: {
     // Supabase is down, answered 5xx, or could not be reached.
     status: 503,
