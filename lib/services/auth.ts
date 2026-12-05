@@ -219,11 +219,15 @@ export async function requestPasswordResetService(
 ): Promise<Record<string, never>> {
   const { email } = passwordResetRequestSchema.parse(input);
 
-  // The Supabase error never reaches the user on a 4xx: always answering
-  // success prevents account enumeration. It is logged (without the email) so
-  // outages and rate limits stay visible. Infrastructure failures do bubble
-  // up: they are project-wide, never reveal whether the account exists, and
-  // staying silent would claim an email was sent that never left.
+  // Ordinary 4xx rejections are swallowed: answering success keeps this
+  // endpoint from confirming whether an account exists, and they are logged
+  // (never with the email) so outages stay visible. Infrastructure failures
+  // bubble up because staying silent would claim an email was sent that never
+  // left. AUTH_EMAIL_RATE_LIMITED is the one accepted exception: GoTrue only
+  // reaches its mail limit after the account lookup (recover.go), so that 429
+  // can tell an existing address apart. Accepted because signup already
+  // reports an existing email by design (#375), and the alternative is the
+  // false success this branch exists to avoid.
   const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
 
   if (error) {

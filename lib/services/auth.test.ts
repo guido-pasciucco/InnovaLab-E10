@@ -55,6 +55,7 @@ describe("loginService", () => {
   it.each([
     ["HTTP 429", { message: "Too many", status: 429 }],
     ["over_request_rate_limit", { message: "Too many", code: "over_request_rate_limit", status: 400 }],
+    ["over_sms_send_rate_limit", { message: "Too many", code: "over_sms_send_rate_limit", status: 429 }],
   ])("throws AUTH_RATE_LIMITED on a rate limit (%s)", async (_label, error) => {
     const client = clientWith(async () => ({ error }));
     await expect(loginService(client, valid)).rejects.toMatchObject({ code: "AUTH_RATE_LIMITED" });
