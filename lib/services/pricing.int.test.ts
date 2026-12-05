@@ -8,6 +8,7 @@ import { and, eq } from "drizzle-orm";
 import { createUser, deleteUser, type CreatedUser } from "../../tests/support/factories/user";
 import { loadTestEnv } from "../../tests/support/test-env";
 import { addPeriodCostLineService } from "./business-cost";
+import { getEntityChanges } from "./change-log";
 import { getCostDistributionService } from "./cost-distribution";
 import {
   getPricingService,
@@ -76,6 +77,32 @@ async function makeProduct(user: CreatedUser, name: string, capacity: number) {
     db,
   );
 }
+
+describe("markup history", () => {
+  it("logs the user-entered default and product markups", async () => {
+    const user = await makeUser();
+    const product = await makeProduct(user, "Alfajor", 100);
+
+    await saveDefaultMarkupPercentService(user.id, { defaultMarkupPercent: "30" }, db);
+    const [business] = await db
+      .select({ id: businesses.id })
+      .from(businesses)
+      .where(eq(businesses.ownerUserId, user.id))
+      .limit(1);
+    const businessRows = await getEntityChanges(db, user.id, "Business", business.id);
+    expect(businessRows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: "defaultMarkupPercent", after: "30" }),
+      ]),
+    );
+
+    await saveProductMarkupPercentService(user.id, product.id, { markupPercent: "40" }, db);
+    const productRows = await getEntityChanges(db, user.id, "Product", product.id);
+    expect(productRows).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: "markupPercent", after: "40" })]),
+    );
+  });
+});
 
 // Other integration files run in parallel against the same database, so every
 // lookup is scoped to the test user: an unscoped query can pick another
@@ -234,10 +261,10 @@ describe("markup write services", () => {
     ).rejects.toMatchObject({ code: "PRODUCT_NOT_FOUND" });
   });
 
-  it("does not modify an inactive product", async () => {
+  it("does not modify a deleted product", async () => {
     const { user } = await makePricedUser("120000");
     const [product] = await ownProducts(user.id);
-    await db.update(products).set({ isActive: false }).where(eq(products.id, product.id));
+    await db.delete(products).where(eq(products.id, product.id));
 
     await expect(
       saveProductMarkupPercentService(user.id, product.id, { markupPercent: "30" }, db),

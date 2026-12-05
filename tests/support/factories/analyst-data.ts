@@ -25,7 +25,7 @@ export async function seedAnalystData(db: Db, userId: string, label: string): Pr
     .returning({ id: products.id });
   const [supply] = await db
     .insert(supplies)
-    .values({ userId, name: `Insumo ${label}`, purchasePrice: "100.00" })
+    .values({ userId, businessId: business.id, name: `Insumo ${label}`, purchasePrice: "100.00" })
     .returning({ id: supplies.id });
   const [recipeLine] = await db
     .insert(productIngredients)

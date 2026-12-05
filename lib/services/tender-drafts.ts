@@ -8,6 +8,7 @@ import { tenderDrafts, type TenderDraftContent } from "@/lib/db/tenders/table";
 import { tenderDraftInputSchema } from "@/lib/db/tenders/validation";
 import { AppError } from "@/lib/errors/app-error";
 import type { VerifiedUserId } from "@/lib/services/auth";
+import { suppliesOwnedBy } from "./supply-ownership";
 
 // Tender drafts: the emprendedor loads the supplies to publish and saves
 // them, even before any supplier is registered, and publishes later. One
@@ -29,7 +30,7 @@ export async function saveTenderDraftService(
   const owned = await db
     .select({ id: supplies.id })
     .from(supplies)
-    .where(and(eq(supplies.userId, userId), inArray(supplies.id, supplyIds)));
+    .where(and(suppliesOwnedBy(userId), inArray(supplies.id, supplyIds)));
   if (owned.length !== supplyIds.length) throw new AppError("TENDER_SUPPLY_NOT_FOUND");
 
   await db
@@ -53,7 +54,7 @@ export async function loadTenderDraft(
 }
 
 export async function hasTenderDraftService(userId: VerifiedUserId, db: Db = getDrizzleClient()): Promise<boolean> {
-  const catalog = await db.select({ id: supplies.id }).from(supplies).where(eq(supplies.userId, userId));
+  const catalog = await db.select({ id: supplies.id }).from(supplies).where(suppliesOwnedBy(userId));
   return (await loadTenderDraft(userId, new Set(catalog.map((supply) => supply.id)), db)) !== null;
 }
 

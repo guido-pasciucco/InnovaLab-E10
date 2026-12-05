@@ -22,16 +22,14 @@ describe("toProductFormDefaults", () => {
       name: "",
       monthlyCapacity: "",
       yieldQuantity: "1",
-      recipe: [{ supplyId: "", quantity: "", unit: "" }],
     });
   });
 
-  it("keeps the saved yield, capacity and recipe of an existing product", () => {
+  it("keeps the saved yield and capacity of an existing product", () => {
     expect(toProductFormDefaults(product())).toEqual({
       name: "Alfajor de maicena",
       monthlyCapacity: "120",
       yieldQuantity: "24",
-      recipe: [{ supplyId: "supply-1", quantity: "500", unit: "g" }],
     });
   });
 

@@ -20,6 +20,12 @@ describe("linkErrorMessage", () => {
     );
   });
 
+  it("explains a failed Google sign in", () => {
+    expect(linkErrorMessage("AUTH_OAUTH_FAILED")).toBe(
+      "No pudimos iniciar sesión con Google. Intentá de nuevo.",
+    );
+  });
+
   it.each([
     undefined,
     "",

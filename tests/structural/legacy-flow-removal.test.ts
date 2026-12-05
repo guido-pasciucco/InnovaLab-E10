@@ -77,7 +77,6 @@ describe("legacy calculator removal", () => {
       "lib/schemas/calculator-setup/fields.ts",
       "lib/schemas/costs/fields.ts",
       "lib/db/formats.ts",
-      "tests/e2e/pages/paso-2.page.ts",
     ]) {
       expect(() => statSync(join(ROOT, file))).not.toThrow();
     }
