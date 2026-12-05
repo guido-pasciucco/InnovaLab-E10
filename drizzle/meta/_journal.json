@@ -337,6 +337,13 @@
       "when": 1796403873067,
       "tag": "20261204170433_analyst_supplies_by_business",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796500000000,
+      "tag": "20261201213000_chat_datos_equilibrio_views",
+      "breakpoints": true
     }
   ]
 }
