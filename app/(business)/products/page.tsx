@@ -1,7 +1,7 @@
 import { requireUser } from "@/lib/auth/require-user";
 import { listPresentationNamesByProductService } from "@/lib/services/presentations";
 import { listProductsService } from "@/lib/services/products";
-import { listSuppliesService } from "@/lib/services/supplies";
+import { listAllSuppliesService } from "@/lib/services/supplies";
 import { toRecipeSupplyOptions } from "@/lib/schemas/products/products";
 import { ProductsCatalog } from "@/components/products/products-catalog";
 
@@ -11,7 +11,7 @@ import { ProductsCatalog } from "@/components/products/products-catalog";
 export default async function ProductsPage() {
   const user = await requireUser();
   const [supplies, products, presentationNames] = await Promise.all([
-    listSuppliesService(user.id),
+    listAllSuppliesService(user.id),
     listProductsService(user.id),
     listPresentationNamesByProductService(user.id),
   ]);

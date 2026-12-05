@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/require-user";
 import { toPackagingOptions } from "@/lib/schemas/presentations/presentations";
 import { getProductPresentationsService } from "@/lib/services/presentations";
-import { listSuppliesService } from "@/lib/services/supplies";
+import { listAllSuppliesService } from "@/lib/services/supplies";
 import { PresentationsManager } from "@/components/presentations/presentations-manager";
 
 // P12 "Presentaciones y costo variable" (#298): one product's presentations and
@@ -18,7 +18,7 @@ export default async function ProductPresentationsPage({
   const user = await requireUser();
   const [view, supplies] = await Promise.all([
     getProductPresentationsService(user.id, id),
-    listSuppliesService(user.id),
+    listAllSuppliesService(user.id),
   ]);
 
   if (!view) notFound();

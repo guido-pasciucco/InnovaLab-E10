@@ -18,6 +18,12 @@ import {
 } from "@/lib/db/supplies/validation";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 import { AppError } from "@/lib/errors/app-error";
+import {
+  paginationSchema,
+  toPaginated,
+  type Paginated,
+  type PaginationParams,
+} from "@/lib/pagination";
 import { getSupplyUnit, getSupplyUnitFamily } from "@/lib/schemas/supplies/units";
 import type { VerifiedUserId } from "@/lib/services/auth";
 import { isSupplyUsedByPresentation } from "./presentations";
@@ -41,14 +47,37 @@ function canonicalPurchaseUnit(purchaseUnit: string): string {
 
 export async function listSuppliesService(
   userId: VerifiedUserId,
+  pagination: PaginationParams,
   db: Db = getDrizzleClient(),
-): Promise<SupplyRow[]> {
+): Promise<Paginated<SupplyRow>> {
+  // Re-validate at the service boundary: the page normalizes the URL, but a
+  // service can also be called directly and pageSize must stay bounded.
+  const { page, pageSize } = paginationSchema.parse(pagination);
   const rows = await db
     .select()
     .from(supplies)
     .where(eq(supplies.userId, userId))
+    .orderBy(supplies.createdAt, supplies.id)
+    .limit(pageSize + 1)
+    .offset((page - 1) * pageSize);
+  // Owner filter and deterministic order are unchanged: no row from another
+  // user can enter a page, and pages do not overlap on equal timestamps.
+  return toPaginated(rows, { page, pageSize });
+}
+
+// For non-list-view consumers (recipe/packaging selectors, home summary) that
+// need the whole catalog. Owner-scoped and ordered like the paginated reader,
+// but explicitly NOT a list view: do not use it to render a catalog. Those
+// pages move to their own pagination in the rollout tickets.
+export async function listAllSuppliesService(
+  userId: VerifiedUserId,
+  db: Db = getDrizzleClient(),
+): Promise<SupplyRow[]> {
+  return db
+    .select()
+    .from(supplies)
+    .where(eq(supplies.userId, userId))
     .orderBy(supplies.createdAt, supplies.id);
-  return rows;
 }
 
 export async function createSupplyService(

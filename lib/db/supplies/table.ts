@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { check, index, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { profiles } from "../profile/table";
 import type { SupplyKind } from "@/lib/schemas/supplies/fields";
@@ -45,6 +45,9 @@ export const supplies = pgTable("supplies", {
   // Second net for the field rules: the engine divides by this value.
   check("supplies_purchase_quantity_positive", sql`${table.purchaseQuantity} > 0`),
   check("supplies_kind_valid", sql`${table.kind} in ('supply', 'packaging')`),
+  // Paginated reads filter by owner and order by (created_at, id). The
+  // composite index covers both so offset/limit does not sort the whole table.
+  index("supplies_owner_created_idx").on(table.userId, table.createdAt, table.id),
 ]);
 
 // Single source of truth: row types are inferred from the table definitions,
