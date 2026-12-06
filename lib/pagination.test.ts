@@ -4,8 +4,10 @@ import {
   DEFAULT_PAGE,
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
+  filterHref,
   paginationHref,
   parsePaginationParams,
+  searchParamValue,
   toPaginated,
 } from "./pagination";
 
@@ -96,5 +98,31 @@ describe("paginationHref", () => {
     expect(
       paginationHref("/supplies", { q: "", kind: ["supply", "packaging"], page: "1" }, 2),
     ).toBe("/supplies?page=2&pageSize=20");
+  });
+});
+
+describe("searchParamValue", () => {
+  it("returns the single value of a repeated key and ignores ambiguous ones", () => {
+    expect(searchParamValue(["kraft"])).toBe("kraft");
+    expect(searchParamValue(["a", "b"])).toBeUndefined();
+    expect(searchParamValue(undefined)).toBeUndefined();
+  });
+});
+
+describe("filterHref", () => {
+  it("sets a filter, resets the page and keeps pageSize and unrelated filters", () => {
+    expect(
+      filterHref(
+        "/supplies",
+        { page: "3", pageSize: "10", kind: "packaging", origen: "qa" },
+        { q: "azucar" },
+      ),
+    ).toBe("/supplies?kind=packaging&origen=qa&q=azucar&page=1&pageSize=10");
+  });
+
+  it("removes a filter when its value is undefined", () => {
+    expect(filterHref("/supplies", { page: "2", q: "sal" }, { q: undefined })).toBe(
+      "/supplies?page=1&pageSize=20",
+    );
   });
 });

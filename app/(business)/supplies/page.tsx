@@ -1,22 +1,36 @@
 import { requireUser } from "@/lib/auth/require-user";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SuppliesCatalog } from "@/components/supplies/supplies-catalog";
-import { parsePaginationParams } from "@/lib/pagination";
+import { parsePaginationParams, searchParamValue, type SearchParamsRecord } from "@/lib/pagination";
 import type { SupplyItem } from "@/lib/schemas/supplies/supplies";
-import { listSuppliesService } from "@/lib/services/supplies";
+import {
+  countSuppliesByKindService,
+  listSuppliesService,
+  supplyListKindSchema,
+} from "@/lib/services/supplies";
 
 // Protected page: session validated server-side, data filtered by user id.
 // Reference implementation of the list-view pagination pattern: the URL owns
-// `page`/`pageSize` and only the current page reaches the client catalog.
+// `page`, `pageSize`, `kind` and `q`; only the current, filtered page reaches
+// the client catalog.
 type SuppliesPageProps = {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<SearchParamsRecord>;
 };
 
 export default async function SuppliesPage({ searchParams }: SuppliesPageProps) {
   const user = await requireUser();
   const params = await searchParams;
   const pagination = parsePaginationParams(params);
-  const result = await listSuppliesService(user.id, pagination);
+  const kind = supplyListKindSchema.catch("supply").parse(searchParamValue(params.kind));
+  const q = searchParamValue(params.q) ?? "";
+
+  const [result, counts] = await Promise.all([
+    listSuppliesService(
+      user.id,
+      { page: pagination.page, pageSize: pagination.pageSize, kind, q },
+    ),
+    countSuppliesByKindService(user.id),
+  ]);
 
   // Only the fields the client needs cross the RSC boundary: no owner id or
   // timestamps, and no rows outside the requested page.
@@ -40,7 +54,14 @@ export default async function SuppliesPage({ searchParams }: SuppliesPageProps) 
           </p>
         </header>
 
-        <SuppliesCatalog supplies={supplies} />
+        <SuppliesCatalog
+          supplies={supplies}
+          counts={counts}
+          kind={kind}
+          q={q}
+          searchParams={params}
+          basePath="/supplies"
+        />
 
         <PaginationControls
           basePath="/supplies"

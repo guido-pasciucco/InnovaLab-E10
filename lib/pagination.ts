@@ -40,7 +40,7 @@ export type Paginated<T> = {
 
 // A repeated key (`?page=1&page=2`) is ambiguous: drop it and fall back to the
 // default. A single value is used as-is, even when it looks like an array.
-function firstString(value: string | string[] | undefined): string | undefined {
+export function searchParamValue(value: string | string[] | undefined): string | undefined {
   if (Array.isArray(value)) return value.length === 1 ? value[0] : undefined;
   return value;
 }
@@ -55,8 +55,8 @@ export const paginationSearchParamsSchema = z.object({
 
 export function parsePaginationParams(searchParams: SearchParamsRecord): Pagination {
   const { page, pageSize } = paginationSearchParamsSchema.parse({
-    page: firstString(searchParams.page),
-    pageSize: firstString(searchParams.pageSize),
+    page: searchParamValue(searchParams.page),
+    pageSize: searchParamValue(searchParams.pageSize),
   });
 
   return { page, pageSize, offset: (page - 1) * pageSize };
@@ -75,23 +75,41 @@ export function toPaginated<T>(rows: T[], params: PaginationParams): Paginated<T
 
 // Builds a same-page prev/next href that keeps every other query param. `page`
 // and `pageSize` are rewritten to canonical values; other filters survive,
-// arrays are reduced to a single value and empty values are dropped.
+// arrays are reduced to a single value and empty values are dropped. `filters`
+// overrides individual filters (undefined or "" removes them), so the same
+// helper builds the links for search, tabs and prev/next.
 export function paginationHref(
   basePath: string,
   searchParams: SearchParamsRecord,
   page: number,
+  filters?: Record<string, string | undefined>,
 ): string {
   const normalized = parsePaginationParams(searchParams);
   const query = new URLSearchParams();
 
   for (const [key, value] of Object.entries(searchParams)) {
     if (key === "page" || key === "pageSize") continue;
-    const scalar = firstString(value);
+    const scalar = searchParamValue(value);
     if (scalar !== undefined && scalar !== "") query.set(key, scalar);
+  }
+
+  for (const [key, value] of Object.entries(filters ?? {})) {
+    if (value === undefined || value === "") query.delete(key);
+    else query.set(key, value);
   }
 
   query.set("page", String(Math.max(1, Math.trunc(page))));
   query.set("pageSize", String(normalized.pageSize));
 
   return `${basePath}?${query.toString()}`;
+}
+
+// Changing a filter starts again at page 1: the old offset may be out of range
+// for the new result set. `pageSize` and unrelated params are kept.
+export function filterHref(
+  basePath: string,
+  searchParams: SearchParamsRecord,
+  filters: Record<string, string | undefined>,
+): string {
+  return paginationHref(basePath, searchParams, 1, filters);
 }

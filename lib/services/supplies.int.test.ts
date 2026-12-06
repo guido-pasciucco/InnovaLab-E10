@@ -16,6 +16,7 @@ import {
 } from "./products";
 import { removeSupplyFromProductService } from "./product-ingredients";
 import {
+  countSuppliesByKindService,
   createSupplyService,
   deleteSupplyService,
   listAllSuppliesService,
@@ -246,6 +247,64 @@ describe("supplies service", () => {
       .orderBy(supplies.createdAt, supplies.id);
 
     expect(pagedIds).toEqual(ordered.map((row) => row.id));
+  });
+
+  it("filters by kind before paginating and counts the whole catalog", async () => {
+    const user = await makeUser();
+    await createSupplyService(user.id, validInput, db);
+    await createSupplyService(user.id, { ...validInput, name: "Harina integral" }, db);
+    await createSupplyService(
+      user.id,
+      { ...validInput, kind: "packaging", name: "Bolsa kraft", purchaseUnit: "docena" },
+      db,
+    );
+
+    const page = await listSuppliesService(
+      user.id,
+      { page: 1, pageSize: 1, kind: "packaging" },
+      db,
+    );
+    const counts = await countSuppliesByKindService(user.id, db);
+
+    expect(page.items.map((row) => row.name)).toEqual(["Bolsa kraft"]);
+    expect(page.hasMore).toBe(false);
+    expect(counts).toEqual({ supply: 2, packaging: 1 });
+  });
+
+  it("searches the whole catalog before taking the page", async () => {
+    const user = await makeUser();
+    await createSupplyService(user.id, validInput, db);
+    await createSupplyService(user.id, { ...validInput, name: "Azúcar" }, db);
+    await createSupplyService(user.id, { ...validInput, name: "Sal" }, db);
+
+    const result = await listSuppliesService(
+      user.id,
+      { page: 1, pageSize: 1, kind: "supply", q: "azucar" },
+      db,
+    );
+
+    expect(result.items.map((row) => row.name)).toEqual(["Azúcar"]);
+    expect(result.hasMore).toBe(false);
+  });
+
+  it("keeps counts scoped to the owner", async () => {
+    const userA = await makeUser();
+    const userB = await makeUser();
+    await createSupplyService(userA.id, validInput, db);
+    await createSupplyService(
+      userB.id,
+      { ...validInput, kind: "packaging", name: "Bolsa kraft", purchaseUnit: "docena" },
+      db,
+    );
+
+    await expect(countSuppliesByKindService(userA.id, db)).resolves.toEqual({
+      supply: 1,
+      packaging: 0,
+    });
+    await expect(countSuppliesByKindService(userB.id, db)).resolves.toEqual({
+      supply: 0,
+      packaging: 1,
+    });
   });
 
   it("rejects a page size above the bound at the service boundary", async () => {
