@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/require-user";
 import { toRecipeSupplyOptions } from "@/lib/schemas/products/products";
 import { getProductService } from "@/lib/services/products";
-import { listSuppliesService } from "@/lib/services/supplies";
+import { listAllSuppliesService } from "@/lib/services/supplies";
 import { IngredientsManager } from "@/components/products/ingredients-manager";
 
 export default async function ProductIngredientsPage({
@@ -16,7 +16,7 @@ export default async function ProductIngredientsPage({
   const user = await requireUser();
   const [product, supplies] = await Promise.all([
     getProductService(user.id, id),
-    listSuppliesService(user.id),
+    listAllSuppliesService(user.id),
   ]);
 
   if (!product) notFound();

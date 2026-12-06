@@ -10,7 +10,7 @@ import { listPeriodCostsService } from "@/lib/services/business-cost";
 import { getPricingService } from "@/lib/services/pricing";
 import { listProductsService } from "@/lib/services/products";
 import { isSupplierOnlyService } from "@/lib/services/suppliers";
-import { listSuppliesService } from "@/lib/services/supplies";
+import { listAllSuppliesService } from "@/lib/services/supplies";
 
 import { getShellIdentity } from "../shell-identity";
 
@@ -22,7 +22,7 @@ export default async function InicioPage() {
 
   const [identity, supplies, products, periodCosts, pricing, breakEven] = await Promise.all([
     getShellIdentity(user.id),
-    listSuppliesService(user.id),
+    listAllSuppliesService(user.id),
     listProductsService(user.id),
     listPeriodCostsService(user.id),
     getPricingService(user.id),

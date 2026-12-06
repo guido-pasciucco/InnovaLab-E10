@@ -28,6 +28,7 @@ La columna **Dueño** indica qué rol del equipo es responsable del módulo (ver
 | `db.ts` | Placeholder `server-only` | Temporal | Backend |
 | `db/` | Persistencia en servidor (Drizzle): tablas, migraciones y cliente `getDrizzleClient()`; la consumen los servicios de `services/` (ADR 02) | Activa | Backend |
 | `services/` | Lógica de negocio del servidor compartida por Server Actions y Route Handlers (transport-agnostic: recibe valores, devuelve datos planos) | Nueva (acuerdo vigente) | Backend |
+| `pagination.ts` | Convención de paginación de listados: parser de `searchParams`, contrato Zod, tipo `Paginated` y hrefs de prev/next. Puro, sin Next ni Drizzle | Activa | Backend |
 | `knowledge/` | Fragmentado puro de la documentación para la búsqueda del agente (#279). No toca la base ni la red | Activa | Backend |
 | `analyst/` | Validador del SQL que escribe el agente (#279) y lista de vistas permitidas del esquema `analyst`. Función pura sobre el parser real de PostgreSQL: no toca la base | Activa | Backend |
 | `supabase/` | Clientes Supabase por runtime (`proxy`, `rsc`) — solo servidor | Activa | Backend |
@@ -76,6 +77,18 @@ Tres aclaraciones que evitan las confusiones más comunes:
 6. **El servidor completa lo suyo.** `id`, dueño y timestamps los pone el servidor, nunca el cliente.
 7. **Servicios agnósticos al transporte.** `services/` no recibe `Request` ni devuelve `Response`/status codes: recibe valores y devuelve datos planos. Ante un fallo lanzan `AppError`, sin `try/catch`; cada puerta traduce con `handleRouteErrors` (status HTTP) o `handleActionErrors` (estado del form). Ver `errors/AGENTS.md`.
 8. **El dueño llega verificado.** Todo servicio con owner-scoping recibe `userId: VerifiedUserId` (`services/auth.ts`), nunca `string`. La puerta valida la sesión una vez y pasa `user.id` de `requireUser()`; el servicio no vuelve a validarla y compone con otros servicios pasando el mismo id. Sólo castean a `VerifiedUserId` `getSessionUserService`, el seed y la factory de tests. Ver ADR 03.
+
+## Paginación de listados
+
+Convención vigente (ADR D51). Aplica a toda vista que muestre una lista; la implementación de referencia es `/insumos` (`listSuppliesService`), el resto se migra en tickets separados.
+
+- **URL como fuente de verdad.** `?page=1&pageSize=20`, más los filtros de cada lista (`?kind=packaging&q=kraft`). `searchParams` es una `Promise` en Server Components (Next 16): la página la espera, normaliza y llama al servicio. No hay estado de paginación ni de filtros en el cliente; los links hacen que la página sea compartible y sobreviva a back/forward.
+- **Un solo helper.** `lib/pagination.ts` define `parsePaginationParams`, `paginationSchema`, `toPaginated`, `paginationHref` (prev/next, conserva filtros) y `filterHref` (cambia un filtro y vuelve a la página 1). `page` empieza en 1, `pageSize` va de 1 a 100 (default 20). Los valores ausentes, inválidos, negativos, fraccionarios, repetidos de forma ambigua o fuera de rango se normalizan al default: una URL rara nunca rompe la consulta y `pageSize` jamás queda sin límite.
+- **Servicios.** Reciben `PaginationParams` (más los filtros de la lista) además del `userId` verificado, validan con `paginationSchema`, aplican **todos los filtros antes del `limit`**, consultan con `.orderBy(createdAt, id).limit(pageSize + 1).offset(offset)` y devuelven `Paginated<T>`. El `+1` revela si hay más página sin un `count(*)`; el orden por columna única o compuesta es obligatorio para que las páginas no se solapen. Se conservan el filtro por dueño y el cliente Drizzle inyectado.
+- **Frontend.** La página pasa al catálogo cliente solo los ítems de la página ya filtrada; la búsqueda y las pestañas son `<Link>`/`router.replace` que escriben en la URL, nunca un filtro sobre la página visible. Los contadores de pestañas salen de un servicio de conteo sobre el catálogo completo del dueño (no de la página). Crear, editar o borrar revalida la ruta y respeta los filtros vigentes.
+- **Fuera de una lista.** Los selectores de receta/packaging y el resumen de Inicio necesitan el catálogo completo: usan un servicio con nombre explícito (`listAllSuppliesService`), con el mismo filtro por dueño y orden. No se usa para renderizar catálogos; cuando una de esas pantallas se convierta en lista, se migra a paginación en su ticket.
+- **Persistencia.** Toda tabla paginada lleva un índice compuesto por las columnas de propiedad y orden — `(business_id, created_at, id)` en insumos, porque el dueño se resuelve por negocio — generado con `bun run db:generate` (nunca editar `drizzle/` a mano).
+- **Excepción.** `keyset`/`cursor` para listas de alto volumen, infinitas/"cargar más" o con inserciones y borrados frecuentes, donde `offset` puede saltar o duplicar filas. El cursor es compuesto `(createdAt, id)` porque los ids son UUIDv4; se pide `limit(pageSize + 1)` y se filtra con `or(gt(createdAt, cursor.createdAt), and(eq(createdAt, cursor.createdAt), gt(id, cursor.id)))`.
 
 ## Checklist para verificar un cambio en `lib/`
 
