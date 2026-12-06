@@ -5,13 +5,30 @@ import type { Page } from "@playwright/test";
 // is created through the UI because this flow owns the catalog form; the
 // assertions only drive the list and its URL.
 
-async function createSupply(page: Page, name: string): Promise<void> {
+async function createSupply(
+  page: Page,
+  name: string,
+  purchaseUnit = "kg",
+): Promise<void> {
   await page.getByRole("button", { name: "+ Nuevo" }).click();
   await page.getByLabel("Nombre del insumo").fill(name);
   await page.getByRole("textbox", { name: "Precio de compra" }).fill("100");
-  await page.getByRole("combobox", { name: "Unidad de medida" }).selectOption("kg");
+  await page
+    .getByRole("combobox", { name: "Unidad de medida" })
+    .selectOption(purchaseUnit);
   await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+async function deleteSupply(
+  page: Page,
+  name: string,
+  noun = "insumo",
+): Promise<void> {
+  await page.getByRole("button", { name: `Borrar ${name}` }).click();
+  const dialog = page.getByRole("dialog", { name: `¿Borrar «${name}»?` });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: `Borrar ${noun}` }).click();
 }
 
 async function createPackaging(page: Page, name: string): Promise<void> {
@@ -117,8 +134,7 @@ test("crear y borrar funciona con el catálogo paginado", async ({ authedPage })
   await expect(authedPage).toHaveURL("/supplies?page=3&pageSize=1");
   await expect(authedPage.getByRole("cell", { name: "Sal fina", exact: true })).toBeVisible();
 
-  authedPage.once("dialog", (dialog) => dialog.accept());
-  await authedPage.getByRole("button", { name: "Borrar Sal fina" }).click();
+  await deleteSupply(authedPage, "Sal fina");
   await expect(authedPage.getByRole("tab", { name: "Insumos (2)" })).toBeVisible();
   await expect(authedPage.getByRole("cell", { name: "Sal fina", exact: true })).toHaveCount(0);
 });
@@ -137,4 +153,114 @@ test("los parámetros inválidos caen al default sin romper el listado", async (
   ).toBeVisible();
   await expect(authedPage.getByRole("cell", { name: "Azúcar", exact: true })).toBeVisible();
   await expect(authedPage.getByRole("navigation", { name: "Paginación" })).toHaveCount(0);
+});
+
+test("el buscador conserva el texto escrito carácter por carácter", async ({
+  authedPage,
+}) => {
+  await authedPage.goto("/supplies");
+  await createSupply(authedPage, "Harina especial");
+  await createSupply(authedPage, "Azucar");
+
+  // Escritura secuencial: cada pulsación dispara una navegación potencial.
+  const search = authedPage.getByLabel("Buscar", { exact: true });
+  await search.focus();
+  await authedPage.keyboard.type("Harina", { delay: 40 });
+
+  await expect(search).toHaveValue("Harina");
+  await expect(authedPage).toHaveURL("/supplies?q=Harina&page=1&pageSize=20");
+  await expect(
+    authedPage.getByRole("cell", { name: "Harina especial", exact: true }),
+  ).toBeVisible();
+  await expect(authedPage.getByRole("cell", { name: "Azucar", exact: true })).toHaveCount(0);
+});
+
+for (const { name, purchaseUnit, query } of [
+  { name: "Aceite QA", purchaseUnit: "L", query: "ml" },
+  { name: "Cinta QA", purchaseUnit: "cm", query: "mm" },
+  { name: "Huevos QA", purchaseUnit: "docena", query: "unidad" },
+]) {
+  test(`la búsqueda por unidad mínima derivada encuentra ${purchaseUnit} → ${query}`, async ({
+    authedPage,
+  }) => {
+    await authedPage.goto("/supplies");
+    await createSupply(authedPage, name, purchaseUnit);
+    await createSupply(authedPage, "Azucar");
+
+    await authedPage.getByLabel("Buscar", { exact: true }).fill(query);
+
+    await expect(authedPage).toHaveURL(new RegExp(`q=${query}`));
+    await expect(
+      authedPage.getByRole("cell", { name, exact: true }),
+    ).toBeVisible();
+    await expect(authedPage.getByRole("cell", { name: "Azucar", exact: true })).toHaveCount(0);
+  });
+}
+
+test("borrar el último ítem de una página vuelve a una página válida", async ({
+  authedPage,
+}) => {
+  await authedPage.goto("/supplies");
+  await createSupply(authedPage, "Harina 000");
+  await createSupply(authedPage, "Azúcar");
+
+  await authedPage.goto("/supplies?page=2&pageSize=1&origen=qa");
+  await expect(authedPage.getByRole("cell", { name: "Azúcar", exact: true })).toBeVisible();
+
+  await deleteSupply(authedPage, "Azúcar");
+
+  await expect(authedPage).toHaveURL("/supplies?origen=qa&page=1&pageSize=1");
+  await expect(
+    authedPage.getByRole("cell", { name: "Harina 000", exact: true }),
+  ).toBeVisible();
+  await expect(authedPage.getByText("Todavía no cargaste ningún insumo.")).toHaveCount(0);
+  await expect(authedPage.getByRole("tab", { name: "Insumos (1)" })).toBeVisible();
+});
+
+test("cancelar la confirmación no ejecuta el borrado", async ({ authedPage }) => {
+  await authedPage.goto("/supplies");
+  await createSupply(authedPage, "Harina 000");
+
+  await authedPage.getByRole("button", { name: "Borrar Harina 000" }).click();
+  const dialog = authedPage.getByRole("dialog", { name: "¿Borrar «Harina 000»?" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    authedPage.getByRole("cell", { name: "Harina 000", exact: true }),
+  ).toBeVisible();
+  await expect(authedPage.getByRole("tab", { name: "Insumos (1)" })).toBeVisible();
+});
+
+test("las pestañas navegan con flechas, Home y End", async ({ authedPage }) => {
+  await authedPage.goto("/supplies");
+  const supplyTab = authedPage.getByRole("tab", { name: /Insumos/ });
+  const packagingTab = authedPage.getByRole("tab", { name: /Packaging/ });
+  const panel = authedPage.getByRole("tabpanel");
+
+  await expect(supplyTab).toHaveAttribute("aria-selected", "true");
+  await expect(supplyTab).toHaveAttribute("aria-controls", "supplies-panel");
+  await expect(supplyTab).toHaveAttribute("tabindex", "0");
+  await expect(packagingTab).toHaveAttribute("tabindex", "-1");
+  await expect(panel).toHaveAttribute("aria-labelledby", "supplies-tab-supply");
+
+  await supplyTab.focus();
+  await authedPage.keyboard.press("ArrowRight");
+  await expect(authedPage).toHaveURL(/kind=packaging/);
+  await expect(packagingTab).toBeFocused();
+  await expect(packagingTab).toHaveAttribute("aria-selected", "true");
+  await expect(panel).toHaveAttribute("aria-labelledby", "supplies-tab-packaging");
+
+  await authedPage.keyboard.press("Home");
+  await expect(authedPage).toHaveURL("/supplies?page=1&pageSize=20");
+  await expect(supplyTab).toBeFocused();
+
+  await authedPage.keyboard.press("End");
+  await expect(authedPage).toHaveURL(/kind=packaging/);
+  await expect(packagingTab).toBeFocused();
+
+  await authedPage.keyboard.press("ArrowLeft");
+  await expect(authedPage).toHaveURL("/supplies?page=1&pageSize=20");
+  await expect(supplyTab).toBeFocused();
 });

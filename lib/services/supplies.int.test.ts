@@ -17,6 +17,7 @@ import {
 import { removeSupplyFromProductService } from "./product-ingredients";
 import {
   countSuppliesByKindService,
+  countSuppliesService,
   createSupplyService,
   deleteSupplyService,
   listAllSuppliesService,
@@ -79,17 +80,20 @@ async function makeUser(): Promise<CreatedUser> {
 
 // Rows created before the catalog rollout may hold a free-text unit. New
 // supplies cannot be created with one anymore, so tests insert it directly.
-async function insertLegacySupply(userId: string) {
+async function insertLegacySupply(
+  userId: string,
+  overrides: { name?: string; purchaseUnit?: string } = {},
+) {
   const [row] = await db
     .insert(supplies)
     .values({
       userId,
       businessId: await defaultBusinessId(db, userId),
       kind: "supply",
-      name: "Harina vieja",
+      name: overrides.name ?? "Harina vieja",
       purchasePrice: "1000.00",
       purchaseQuantity: "1",
-      purchaseUnit: "bolsa",
+      purchaseUnit: overrides.purchaseUnit ?? "bolsa",
     })
     .returning();
 
@@ -285,6 +289,56 @@ describe("supplies service", () => {
 
     expect(result.items.map((row) => row.name)).toEqual(["Azúcar"]);
     expect(result.hasMore).toBe(false);
+  });
+
+  it.each([
+    { query: "ml", purchaseUnit: "L", name: "Aceite QA" },
+    { query: "mm", purchaseUnit: "cm", name: "Cinta QA" },
+    { query: "unidad", purchaseUnit: "docena", name: "Huevos QA" },
+  ])("finds $name by the derived minimum unit when searching $query", async ({ query, purchaseUnit, name }) => {
+    const user = await makeUser();
+    const other = await makeUser();
+    await createSupplyService(user.id, { ...validInput, name, purchaseUnit }, db);
+    await createSupplyService(
+      other.id,
+      { ...validInput, name: `Ajena ${name}`, purchaseUnit },
+      db,
+    );
+
+    const result = await listSuppliesService(user.id, { ...firstPage, q: query }, db);
+
+    expect(result.items.map((row) => row.name)).toEqual([name]);
+    await expect(countSuppliesService(user.id, { q: query }, db)).resolves.toBe(1);
+  });
+
+  it("finds a legacy unit alias by its derived minimum unit", async () => {
+    const user = await makeUser();
+    await insertLegacySupply(user.id, { name: "Aceite viejo", purchaseUnit: "litros" });
+    await createSupplyService(user.id, validInput, db);
+
+    const result = await listSuppliesService(user.id, { ...firstPage, q: "ml" }, db);
+
+    expect(result.items.map((row) => row.name)).toEqual(["Aceite viejo"]);
+  });
+
+  it("returns an empty page past the end after the last row is deleted", async () => {
+    const user = await makeUser();
+    await createSupplyService(user.id, validInput, db);
+    const second = await createSupplyService(
+      user.id,
+      { ...validInput, name: "Azúcar" },
+      db,
+    );
+
+    const page = await listSuppliesService(user.id, { page: 2, pageSize: 1 }, db);
+    expect(page.items.map((row) => row.id)).toEqual([second.id]);
+
+    await deleteSupplyService(user.id, second.id, db);
+
+    await expect(
+      listSuppliesService(user.id, { page: 2, pageSize: 1 }, db),
+    ).resolves.toMatchObject({ items: [], hasMore: false });
+    await expect(countSuppliesService(user.id, {}, db)).resolves.toBe(1);
   });
 
   it("keeps counts scoped to the owner", async () => {

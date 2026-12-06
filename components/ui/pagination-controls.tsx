@@ -45,7 +45,10 @@ export function PaginationControls({
         </span>
       )}
 
-      <span className="text-sm font-semibold text-fg-muted" aria-live="polite">
+      <span
+        className="rounded-xl bg-surface-tint px-3 py-1.5 text-sm font-semibold tabular-nums text-fg-muted"
+        aria-live="polite"
+      >
         Página {page}
       </span>
 
