@@ -10,6 +10,7 @@ import { tenderDrafts, type TenderDraftContent } from "@/lib/db/tenders/table";
 import { tenderDraftInputSchema } from "@/lib/db/tenders/validation";
 import { AppError } from "@/lib/errors/app-error";
 import type { VerifiedUserId } from "@/lib/services/auth";
+import { suppliesOwnedBy } from "./supply-ownership";
 
 // Tender drafts (N-31): the emprendedor can keep several half-filled publish
 // forms and pick which one to continue from the tender list. Each one has a
@@ -57,7 +58,7 @@ export async function saveTenderDraftService(
   const owned = await db
     .select({ id: supplies.id })
     .from(supplies)
-    .where(and(eq(supplies.userId, userId), inArray(supplies.id, supplyIds)));
+    .where(and(suppliesOwnedBy(userId), inArray(supplies.id, supplyIds)));
   if (owned.length !== supplyIds.length) throw new AppError("TENDER_SUPPLY_NOT_FOUND");
 
   return db.transaction(async (tx) => {
@@ -115,7 +116,7 @@ export async function listTenderDraftsService(
       .from(tenderDrafts)
       .where(eq(tenderDrafts.ownerUserId, userId))
       .orderBy(desc(tenderDrafts.number)),
-    db.select({ id: supplies.id }).from(supplies).where(eq(supplies.userId, userId)),
+    db.select({ id: supplies.id }).from(supplies).where(suppliesOwnedBy(userId)),
   ]);
   const catalogIds = new Set(catalog.map((supply) => supply.id));
 

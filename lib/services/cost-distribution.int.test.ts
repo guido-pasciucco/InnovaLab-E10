@@ -194,7 +194,6 @@ describe("getCostDistributionService", () => {
       monthlyCapacity: 10,
       yieldQuantity: 1,
       businessId: business.id,
-      isActive: true,
     });
     await addExpenses(user, "10000");
 
@@ -224,7 +223,6 @@ describe("getCostDistributionService", () => {
       monthlyCapacity: 90,
       yieldQuantity: 1,
       businessId: business.id,
-      isActive: true,
     });
 
     const result = await getCostDistributionService(user.id, {}, db);

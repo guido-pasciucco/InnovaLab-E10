@@ -1,4 +1,5 @@
 import { expect, test } from "../fixtures";
+import { createProductWithIngredient } from "../helpers/product";
 import { PeriodCostsPage } from "../pages/period-costs.page";
 
 // P07: the home page summarizes how far the account is from the dashboard.
@@ -49,16 +50,9 @@ async function arrangePricedProduct(authedPage: import("@playwright/test").Page)
   await authedPage.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(authedPage.getByRole("cell", { name: "Harina 000", exact: true })).toBeVisible();
 
-  await authedPage.goto("/products");
-  await authedPage.getByRole("button", { name: "+ Nuevo" }).click();
-  const dialog = authedPage.getByRole("dialog", { name: "Nuevo producto" });
-  await dialog.getByLabel("Nombre del producto").fill("Pan flauta");
-  await dialog.getByLabel("Insumo").selectOption({ label: "Harina 000" });
-  await dialog.getByLabel("Cantidad").fill("250");
-  await dialog.getByLabel("Unidad", { exact: true }).selectOption("g");
-  await dialog.getByLabel(/obtenés con esta receta/i).fill("12");
-  await dialog.getByLabel("¿Cuántas unidades pensás fabricar este mes?").fill("200");
-  await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
+  await createProductWithIngredient(authedPage, {
+    name: "Pan flauta", supply: "Harina 000", capacity: "200",
+  });
   await expect(authedPage.getByRole("cell", { name: "Pan flauta", exact: true })).toBeVisible();
 
   const periodCosts = new PeriodCostsPage(authedPage);

@@ -19,7 +19,7 @@ import {
 import { container, primaryButtonSmall } from "./styles";
 
 type SiteHeaderProps = {
-  /** Read once by the marketing layout; the header only decides where links go. */
+  /** Read once by the public layout; the header only decides where links go. */
   isSignedIn: boolean;
 };
 

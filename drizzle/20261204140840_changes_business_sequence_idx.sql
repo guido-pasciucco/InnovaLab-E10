@@ -1,0 +1,1 @@
+CREATE INDEX "changes_business_sequence_idx" ON "changes" USING btree ("business_id","sequence");

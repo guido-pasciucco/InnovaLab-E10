@@ -28,7 +28,6 @@ const validProduct = {
   name: "Vela aromática",
   skuOrSlug: "vela-aromatica",
   monthlyCapacity: "120",
-  isActive: true,
 };
 
 const validRecipeProduct = {
@@ -185,13 +184,19 @@ describe("saveProductInputSchema", () => {
     ).toEqual({ name: ["Escribí el nombre de tu producto."] });
   });
 
-  it("requires at least one recipe line", () => {
+  it("accepts a product without recipe lines", () => {
     expect(
       fieldErrors(saveProductInputSchema, {
         ...validRecipeProduct,
         recipe: [],
       }),
-    ).toEqual({ recipe: ["Agregá al menos un insumo a la receta."] });
+    ).toEqual({});
+  });
+
+  it("accepts a product input that omits the recipe", () => {
+    const { recipe, ...withoutRecipe } = validRecipeProduct;
+    expect(recipe.length).toBeGreaterThan(0);
+    expect(fieldErrors(saveProductInputSchema, withoutRecipe)).toEqual({});
   });
 
   it("rejects a supply id that is not a uuid with the shared message", () => {
