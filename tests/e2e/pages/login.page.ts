@@ -8,6 +8,10 @@ export class LoginPage {
   readonly forgotPasswordLink: Locator;
   readonly signupLink: Locator;
   readonly errorAlert: Locator;
+  readonly googleButton: Locator;
+  readonly googleIcon: Locator;
+  readonly authMethodDivider: Locator;
+  readonly googleErrorAlert: Locator;
 
   constructor(private readonly page: Page) {
     this.emailInput = page.getByLabel("Correo electrónico");
@@ -21,6 +25,12 @@ export class LoginPage {
     // The form-level banner only: per-field errors are alerts too, but their
     // ids end in "-error"; Next's empty route announcer lives outside <main>.
     this.errorAlert = page.locator('main form [role="alert"]:not([id$="-error"])');
+    this.googleButton = page.getByRole("button", { name: "Continuar con Google" });
+    this.googleIcon = this.googleButton.locator("svg");
+    this.authMethodDivider = page.locator('div[aria-hidden="true"]').filter({ hasText: /^o$/ });
+    this.googleErrorAlert = page
+      .getByRole("alert")
+      .filter({ hasText: "No pudimos conectar con el servicio de acceso" });
   }
 
   async goto(): Promise<void> {

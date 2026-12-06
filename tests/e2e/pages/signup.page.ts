@@ -6,6 +6,10 @@ export class SignupPage {
   readonly passwordInput: Locator;
   readonly confirmPasswordInput: Locator;
   readonly submitButton: Locator;
+  readonly googleButton: Locator;
+  readonly googleIcon: Locator;
+  readonly authMethodDivider: Locator;
+  readonly googleErrorAlert: Locator;
 
   constructor(private readonly page: Page) {
     this.nameInput = page.getByLabel("Nombre y apellido");
@@ -13,6 +17,12 @@ export class SignupPage {
     this.passwordInput = page.getByLabel("Contraseña", { exact: true });
     this.confirmPasswordInput = page.getByLabel("Confirmar contraseña");
     this.submitButton = page.getByRole("button", { name: "Crear cuenta" });
+    this.googleButton = page.getByRole("button", { name: "Continuar con Google" });
+    this.googleIcon = this.googleButton.locator("svg");
+    this.authMethodDivider = page.locator('div[aria-hidden="true"]').filter({ hasText: /^o$/ });
+    this.googleErrorAlert = page
+      .getByRole("alert")
+      .filter({ hasText: "No pudimos conectar con el servicio de acceso" });
   }
 
   async goto(): Promise<void> {
