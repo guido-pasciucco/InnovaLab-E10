@@ -182,6 +182,20 @@ bun run typecheck  # genera los tipos de Next y verifica TypeScript sin build
 > [!NOTE]
 > No incluir secretos en los commits. Las variables de entorno de Supabase son **solo de servidor**; nunca en componentes de cliente ni en nada que estos importen. Ver `.env.example` y la sección de contratos.
 
+### Inicio de sesión con Google
+
+El botón "Continuar con Google" (login y registro) usa Supabase Auth con PKCE: la action `components/auth/google-sign-in-action.ts` pide la URL de Google y `app/auth/callback` canjea el `code` por la sesión. El Client ID y el secreto viven en Supabase, no en la app: Vercel no necesita variables nuevas, solo `SITE_URL` en cada entorno.
+
+1. **Google Cloud Console** → Google Auth Platform: pantalla de consentimiento *External* con los scopes `openid`, `email` y `profile`. Publicala para que entre cualquier cuenta (en *Testing* solo entran los usuarios de prueba).
+2. **Clients → Create client → Web application**:
+   - *Authorized JavaScript origins*: el dominio de producción y `http://localhost:3000`.
+   - *Authorized redirect URIs*: el callback de Supabase, `https://<project-ref>.supabase.co/auth/v1/callback` (y `http://127.0.0.1:54321/auth/v1/callback` para Supabase local).
+3. **Supabase Dashboard** → Authentication → Providers → Google: activalo con el Client ID y el secreto.
+4. **Supabase Dashboard** → Authentication → URL Configuration → Redirect URLs: agregá `https://<dominio>/auth/callback` y, para los previews de Vercel, `https://*-<team>.vercel.app/**`.
+5. **Supabase local** (opcional): exportá `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` y `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`, poné `enabled = true` en `[auth.external.google]` de `supabase/config.toml` (sin commitearlo) y reiniciá con `bun run supabase:start`.
+
+Si alguien ya tiene cuenta confirmada con el mismo email, Supabase vincula la identidad de Google a esa cuenta. El trigger `handle_new_user` toma el nombre de `full_name` / `name` cuando no hay `display_name`.
+
 ### Tests end-to-end (Playwright + Supabase local)
 
 Los tests E2E corren contra un Supabase local en Docker (con Mailpit para capturar los mails de auth), nunca contra el proyecto de Supabase en la nube.

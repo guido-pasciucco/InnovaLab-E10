@@ -50,6 +50,14 @@ export const ERROR_CATALOG = {
     message: "Too many attempts. Please try again later",
     logLevel: "warn",
   },
+  AUTH_EMAIL_RATE_LIMITED: {
+    // Sending email, not signing in: the per-address cooldown and the
+    // built-in provider's 2/hour cap share this code. Waiting or using
+    // Google is the way out, so the message names both.
+    status: 429,
+    message: "Alcanzamos el límite de correos por hora. Probá con Google o esperá una hora.",
+    logLevel: "warn",
+  },
   AUTH_UNAVAILABLE: {
     // Supabase is down, answered 5xx, or could not be reached.
     status: 503,
@@ -60,6 +68,13 @@ export const ERROR_CATALOG = {
     // Email link (PKCE code or token hash) missing, expired or already used.
     status: 400,
     message: "This link is invalid or has expired. Please request a new one",
+    logLevel: "warn",
+  },
+  AUTH_OAUTH_FAILED: {
+    // Social sign in (Google) could not start, was cancelled, or its code
+    // could not be exchanged for a session.
+    status: 400,
+    message: "Could not sign in with Google",
     logLevel: "warn",
   },
   AUTH_SESSION_MISSING: {
