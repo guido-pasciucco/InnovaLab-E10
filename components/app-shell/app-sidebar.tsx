@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -68,7 +69,7 @@ export function AppSidebar({ userName, userEmail, businessName, chatDatosEnabled
 
           <div className="flex shrink-0 items-center gap-1">
             <div ref={profileRef} className="relative">
-              <button
+              <Button variant="ghost" size="sm"
                 ref={profileButtonRef}
                 type="button"
                 aria-label="Mi perfil"
@@ -76,7 +77,7 @@ export function AppSidebar({ userName, userEmail, businessName, chatDatosEnabled
                 aria-controls={profileOpen ? profileId : undefined}
                 title="Mi perfil"
                 onClick={() => setProfileOpen((previous) => !previous)}
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-surface-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="inline-flex size-11! min-h-11! min-w-11! p-0! shrink-0 items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-surface-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 <svg
                   aria-hidden="true"
@@ -91,13 +92,13 @@ export function AppSidebar({ userName, userEmail, businessName, chatDatosEnabled
                   <circle cx="12" cy="8" r="4" />
                   <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
                 </svg>
-              </button>
+              </Button>
 
               {profileOpen && (
                 <section
                   id={profileId}
                   aria-label="Mi perfil"
-                  className="absolute right-0 top-full z-40 mt-2 w-[min(16rem,calc(100vw-2rem))] rounded-xl border border-border-default bg-surface p-4 shadow-lg md:left-0 md:right-auto"
+                  className="absolute -right-12 top-full z-40 mt-2 w-[min(16rem,calc(100vw-2rem))] rounded-xl border border-border-default bg-surface p-4 shadow-lg md:left-0 md:right-auto"
                 >
                   <h2 className="mb-2 border-b border-border-default pb-2 text-sm font-semibold text-fg">
                     Mi perfil

@@ -47,14 +47,14 @@ export default function LogoutButton({
   if (iconOnly) {
     return (
       <div className="relative shrink-0">
-        <button
+        <Button variant="ghost" size="sm"
           type="button"
           onClick={handleLogout}
           disabled={loading}
           aria-label={loading ? "Cerrando sesión" : "Cerrar sesión"}
           aria-busy={loading}
           title={loading ? "Cerrando sesión" : "Cerrar sesión"}
-          className="inline-flex size-11 items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-surface-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50"
+          className="inline-flex size-11! min-h-11! min-w-11! p-0! items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-surface-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50"
         >
           <svg
             aria-hidden="true"
@@ -69,7 +69,7 @@ export default function LogoutButton({
             <path d="M10 17l5-5-5-5M15 12H3" />
             <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
           </svg>
-        </button>
+        </Button>
         {errorMessage && (
           <p
             role="alert"
