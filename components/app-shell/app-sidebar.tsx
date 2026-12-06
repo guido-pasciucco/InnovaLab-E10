@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
 
 import LogoutButton from "@/components/auth/logout-button";
 import { NumoraLogo } from "@/components/brand/numora-logo";
@@ -20,14 +21,109 @@ type AppSidebarProps = {
 // navigation.
 export function AppSidebar({ userName, userEmail, businessName, chatDatosEnabled }: AppSidebarProps) {
   const pathname = usePathname();
+  const profileId = useId();
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
+  const profileButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+
+    function handleOutside(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !profileRef.current?.contains(event.target)
+      ) {
+        setProfileOpen(false);
+      }
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setProfileOpen(false);
+      profileButtonRef.current?.focus();
+    }
+
+    document.addEventListener("pointerdown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("pointerdown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [profileOpen]);
   const section = sectionFromPathname(pathname, navSections({ chatDatosEnabled }));
 
   return (
     <aside className="flex w-full min-w-0 shrink-0 flex-col gap-5 border-b border-border-default bg-surface p-3.5 print:hidden md:fixed md:inset-y-0 md:left-0 md:h-screen md:w-56 md:border-r md:border-b-0">
       <div className="min-w-0">
-        <Link href="/inicio" aria-label="Numora, ir al inicio" className="block h-8 w-36 overflow-hidden">
-          <NumoraLogo variant="light" />
-        </Link>
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <Link
+            href="/inicio"
+            aria-label="Numora, ir al inicio"
+            className="block h-8 w-36 min-w-0 overflow-hidden md:w-24"
+          >
+            <NumoraLogo variant="light" />
+          </Link>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <div ref={profileRef} className="relative">
+              <button
+                ref={profileButtonRef}
+                type="button"
+                aria-label="Mi perfil"
+                aria-expanded={profileOpen}
+                aria-controls={profileOpen ? profileId : undefined}
+                title="Mi perfil"
+                onClick={() => setProfileOpen((previous) => !previous)}
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-surface-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="size-5"
+                >
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+                </svg>
+              </button>
+
+              {profileOpen && (
+                <section
+                  id={profileId}
+                  aria-label="Mi perfil"
+                  className="absolute right-0 top-full z-40 mt-2 w-[min(16rem,calc(100vw-2rem))] rounded-xl border border-border-default bg-surface p-4 shadow-lg md:left-0 md:right-auto"
+                >
+                  <h2 className="mb-2 border-b border-border-default pb-2 text-sm font-semibold text-fg">
+                    Mi perfil
+                  </h2>
+                  <dl className="min-w-0 text-sm">
+                    {userName && (
+                      <>
+                        <dt className="sr-only">Nombre</dt>
+                        <dd className="break-words font-semibold text-fg">{userName}</dd>
+                      </>
+                    )}
+                    {userEmail && (
+                      <>
+                        <dt className="sr-only">Correo</dt>
+                        <dd className="break-all text-fg-muted">{userEmail}</dd>
+                      </>
+                    )}
+                  </dl>
+                </section>
+              )}
+            </div>
+
+            <LogoutButton iconOnly />
+          </div>
+        </div>
+
         {businessName && <p className="mt-1 truncate text-sm text-fg-muted">{businessName}</p>}
       </div>
 
@@ -55,16 +151,7 @@ export function AppSidebar({ userName, userEmail, businessName, chatDatosEnabled
         </ul>
       </nav>
 
-      <section
-        aria-label="Perfil"
-        className="flex flex-col gap-3 rounded-2xl bg-surface-tint p-3 md:mt-auto"
-      >
-        <dl className="min-w-0 text-sm">
-          {userName && <dd className="truncate font-semibold text-fg">{userName}</dd>}
-          {userEmail && <dd className="truncate text-fg-muted">{userEmail}</dd>}
-        </dl>
-        <LogoutButton />
-      </section>
+
     </aside>
   );
 }

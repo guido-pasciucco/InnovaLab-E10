@@ -6,7 +6,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { logout } from "./logout-action";
 
-export default function LogoutButton() {
+type LogoutButtonProps = {
+  iconOnly?: boolean;
+};
+
+export default function LogoutButton({
+  iconOnly = false,
+}: LogoutButtonProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -24,18 +30,56 @@ export default function LogoutButton() {
       result = await logout();
     } catch {
       setLoading(false);
-      setErrorMessage("Could not sign out. Check your connection and try again.");
+      setErrorMessage("No se pudo cerrar la sesión. Revisá tu conexión e intentá nuevamente.");
       return;
     }
 
     if (!result.ok) {
       setLoading(false);
-      setErrorMessage(result.message);
+      setErrorMessage("No se pudo cerrar la sesión. Intentá nuevamente.");
       return;
     }
 
     router.push("/login");
     router.refresh();
+  }
+
+  if (iconOnly) {
+    return (
+      <div className="relative shrink-0">
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={loading}
+          aria-label={loading ? "Cerrando sesión" : "Cerrar sesión"}
+          aria-busy={loading}
+          title={loading ? "Cerrando sesión" : "Cerrar sesión"}
+          className="inline-flex size-11 items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-surface-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="size-5"
+          >
+            <path d="M10 17l5-5-5-5M15 12H3" />
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+          </svg>
+        </button>
+        {errorMessage && (
+          <p
+            role="alert"
+            className="absolute right-0 top-full z-40 mt-2 w-56 rounded-lg border border-border-default bg-surface p-3 text-sm text-danger shadow-lg"
+          >
+            {errorMessage}
+          </p>
+        )}
+      </div>
+    );
   }
 
   return (
@@ -46,7 +90,7 @@ export default function LogoutButton() {
         disabled={loading}
         className="rounded-md! bg-action-primary! px-4! py-2! text-sm! font-medium! text-on-action-primary! hover:bg-action-primary-hover! disabled:bg-action-disabled! disabled:text-fg-disabled!"
       >
-        {loading ? "Signing out..." : "Sign out"}
+        {loading ? "Cerrando sesión..." : "Cerrar sesión"}
       </Button>
       {errorMessage && (
         <p role="alert" className="text-sm text-danger">
