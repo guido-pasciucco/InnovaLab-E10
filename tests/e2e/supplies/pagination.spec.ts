@@ -264,3 +264,38 @@ test("las pestañas navegan con flechas, Home y End", async ({ authedPage }) => 
   await expect(authedPage).toHaveURL("/supplies?page=1&pageSize=20");
   await expect(supplyTab).toBeFocused();
 });
+
+// QA-382-01: una búsqueda pendiente no debe ganarle al cambio de pestaña.
+// Se espera siempre el URL de Packaging, incluso después del debounce.
+const QA_TAB_URL = "/supplies?kind=packaging&page=1&pageSize=20";
+const AFTER_DEBOUNCE_MS = 350;
+
+test("QA-382-01A: cambiar de pestaña con clic cancela la búsqueda pendiente", async ({
+  authedPage,
+}) => {
+  await authedPage.goto("/supplies");
+  await createSupply(authedPage, "Harina 000");
+  await authedPage.getByLabel("Buscar", { exact: true }).fill("Harina");
+
+  await authedPage.getByRole("tab", { name: /Packaging/ }).click();
+  await expect(authedPage).toHaveURL(QA_TAB_URL);
+  await authedPage.waitForTimeout(AFTER_DEBOUNCE_MS);
+  await expect(authedPage).toHaveURL(QA_TAB_URL);
+  await expect(
+    authedPage.getByRole("tab", { name: /Packaging/ }),
+  ).toHaveAttribute("aria-selected", "true");
+});
+
+test("QA-382-01B: cambiar de pestaña con teclado cancela la búsqueda pendiente", async ({
+  authedPage,
+}) => {
+  await authedPage.goto("/supplies");
+  await createSupply(authedPage, "Harina 000");
+  await authedPage.getByLabel("Buscar", { exact: true }).fill("Harina");
+
+  await authedPage.getByRole("tab", { name: /Insumos/ }).focus();
+  await authedPage.keyboard.press("ArrowRight");
+  await expect(authedPage).toHaveURL(QA_TAB_URL);
+  await authedPage.waitForTimeout(AFTER_DEBOUNCE_MS);
+  await expect(authedPage).toHaveURL(QA_TAB_URL);
+});
