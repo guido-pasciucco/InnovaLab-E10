@@ -6,7 +6,7 @@ test("signing out from the flow 1 sidebar ends the session", async ({ authedPage
   const profile = authedPage.getByRole("region", { name: "Perfil" });
 
   // Act
-  await profile.getByRole("button", { name: "Sign out" }).click();
+  await profile.getByRole("button", { name: "Cerrar sesión" }).click();
 
   // Assert: back on /login, and the protected page now bounces there too.
   await expect(authedPage).toHaveURL("/login");

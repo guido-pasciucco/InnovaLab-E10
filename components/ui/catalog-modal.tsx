@@ -134,7 +134,7 @@ export function CatalogModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`max-h-[90vh] w-full overflow-y-auto rounded-[24px] bg-surface p-5 shadow-xl ${SIZE_CLASS[size]}`}
+        className={`max-h-[90vh] w-full overflow-y-auto overscroll-contain rounded-[24px] bg-surface p-5 shadow-xl ${SIZE_CLASS[size]}`}
       >
         <div className="flex items-start justify-between gap-4 border-b border-border-default pb-3">
           <div className="min-w-0">

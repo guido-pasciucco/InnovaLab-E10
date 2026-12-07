@@ -24,7 +24,7 @@ export default function LogoutButton() {
       result = await logout();
     } catch {
       setLoading(false);
-      setErrorMessage("Could not sign out. Check your connection and try again.");
+      setErrorMessage("No se pudo cerrar sesión. Revisá tu conexión e intentá de nuevo.");
       return;
     }
 
@@ -46,7 +46,7 @@ export default function LogoutButton() {
         disabled={loading}
         className="rounded-md! bg-action-primary! px-4! py-2! text-sm! font-medium! text-on-action-primary! hover:bg-action-primary-hover! disabled:bg-action-disabled! disabled:text-fg-disabled!"
       >
-        {loading ? "Signing out..." : "Sign out"}
+        {loading ? "Cerrando sesión…" : "Cerrar sesión"}
       </Button>
       {errorMessage && (
         <p role="alert" className="text-sm text-danger">
