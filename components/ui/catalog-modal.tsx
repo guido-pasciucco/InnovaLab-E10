@@ -217,7 +217,10 @@ export function CatalogModal({
   return (
     <div
       ref={viewportRef}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+      // QA-377-09: must stack above the Mora launcher (help-widget uses
+      // z-[70] in the same stacking context) so Guardar/Cancelar are never
+      // intercepted while the dialog is open.
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 p-4 sm:items-center"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
