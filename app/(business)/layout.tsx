@@ -5,6 +5,7 @@ import { AppSidebar } from "@/components/app-shell/app-sidebar";
 import { requireUser } from "@/lib/auth/require-user";
 import { isChatDatosEnabled } from "@/lib/chat-datos/config";
 
+import { currentMonth } from "./current-month";
 import { getShellIdentity } from "./shell-identity";
 
 // Every emprendedor screen lives inside the navbar + sidebar shell.
@@ -13,6 +14,7 @@ export default async function FlowOneLayout({ children }: { children: ReactNode 
   const { displayName, businessName } = await getShellIdentity(user.id);
   // Read on the server: a switched-off deploy never ships the tab.
   const chatDatosEnabled = isChatDatosEnabled();
+  const { label: currentMonthLabel } = currentMonth();
 
   return (
     <div className="flex min-h-screen min-w-0 flex-1 flex-col overflow-x-clip bg-surface-tint md:flex-row">
@@ -21,9 +23,10 @@ export default async function FlowOneLayout({ children }: { children: ReactNode 
         userEmail={user.email ?? ""}
         businessName={businessName}
         chatDatosEnabled={chatDatosEnabled}
+        currentMonthLabel={currentMonthLabel}
       />
       <div className="min-w-0 max-w-full flex-1 pb-20 md:pl-56">
-        <AppNavbar chatDatosEnabled={chatDatosEnabled} />
+        <AppNavbar chatDatosEnabled={chatDatosEnabled} currentMonthLabel={currentMonthLabel} />
         {children}
       </div>
     </div>

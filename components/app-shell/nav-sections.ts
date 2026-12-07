@@ -6,11 +6,18 @@ import { Calculator, Gavel, History, Home, MessageSquareText, Package, Scale, Sh
 export type NavItem = { href: string; label: string; icon: LucideIcon };
 export type NavSection = { id: string; label: string; href: string; items: readonly NavItem[] };
 
+export type NavSectionsOptions = {
+  chatDatosEnabled: boolean;
+  // Computed on the server from the Argentina month. The fallback keeps the
+  // tab meaningful if a caller renders the sections without that value.
+  currentMonthLabel?: string;
+};
+
 export const NAV_SECTIONS: readonly NavSection[] = [
   {
     id: "catalogo",
-    label: "Catálogo",
-    href: "/supplies",
+    label: "Este mes",
+    href: "/inicio",
     items: [
       { href: "/inicio", label: "Inicio", icon: Home },
       { href: "/supplies", label: "Insumos", icon: ShoppingBasket },
@@ -42,9 +49,28 @@ export const CHAT_DATOS_SECTION: NavSection = {
 };
 
 // The sections the navbar lists. The chat tab only exists while its feature
-// flag is on, so a switched-off deploy shows no trace of it.
-export function navSections({ chatDatosEnabled }: { chatDatosEnabled: boolean }): readonly NavSection[] {
-  return chatDatosEnabled ? [...NAV_SECTIONS, CHAT_DATOS_SECTION] : NAV_SECTIONS;
+// flag is on, so a switched-off deploy shows no trace of it. The month label
+// arrives from the server: the browser clock must never decide the tab text.
+export function navSections({
+  chatDatosEnabled,
+  currentMonthLabel,
+}: NavSectionsOptions): readonly NavSection[] {
+  const sections = currentMonthLabel
+    ? NAV_SECTIONS.map((section, index) =>
+        index === 0 ? { ...section, label: currentMonthLabel } : section,
+      )
+    : NAV_SECTIONS;
+  return chatDatosEnabled ? [...sections, CHAT_DATOS_SECTION] : sections;
+}
+
+// One active/inactive style for the navbar and the sidebar, so both express
+// the current page the same way (alongside aria-current="page").
+export function navLinkClassName(active: boolean): string {
+  return `min-h-10 rounded-xl text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+    active
+      ? "bg-brand-green-50 text-brand-green-700"
+      : "text-fg-muted hover:bg-brand-green-50 hover:text-brand-green-700"
+  }`;
 }
 
 export function isActivePath(pathname: string, href: string): boolean {

@@ -3,6 +3,43 @@ import { createProductWithIngredient } from "../helpers/product";
 import { PeriodCostsPage } from "../pages/period-costs.page";
 
 // P07: the home page summarizes how far the account is from the dashboard.
+function argentinaMonth(offset = 0): { period: string; label: string } {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(new Date());
+  const year = Number(parts.find((part) => part.type === "year")?.value);
+  const month = Number(parts.find((part) => part.type === "month")?.value);
+  const date = new Date(Date.UTC(year, month - 1 + offset, 1));
+  const period = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+  const label = new Intl.DateTimeFormat("es-AR", {
+    month: "long",
+    timeZone: "UTC",
+  }).format(date);
+  return { period, label: label.charAt(0).toUpperCase() + label.slice(1) };
+}
+
+test("the monthly panel opens on the current Argentina month and can query another one", async ({ authedPage }) => {
+  const current = argentinaMonth();
+  const previous = argentinaMonth(-1);
+
+  await authedPage.goto("/inicio");
+
+  await expect(authedPage.getByText("Mes actual", { exact: true })).toBeVisible();
+  await expect(
+    authedPage.getByRole("heading", { name: `Actividad de ${current.label} de ${current.period.slice(0, 4)}` }),
+  ).toBeVisible();
+
+  await authedPage
+    .getByRole("navigation", { name: "Consultar otro mes" })
+    .getByRole("link", { name: `${previous.label} de ${previous.period.slice(0, 4)}` })
+    .click();
+
+  await expect(authedPage).toHaveURL(`/inicio?period=${previous.period}`);
+  await expect(authedPage.getByText("Historial", { exact: true })).toBeVisible();
+});
+
 test("an empty account sees its first pending tasks and a pending dashboard", async ({ authedPage }) => {
   await authedPage.goto("/inicio");
 

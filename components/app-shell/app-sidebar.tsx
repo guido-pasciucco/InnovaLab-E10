@@ -6,21 +6,28 @@ import { usePathname } from "next/navigation";
 import LogoutButton from "@/components/auth/logout-button";
 import { NumoraLogo } from "@/components/brand/numora-logo";
 
-import { isActivePath, navSections, sectionFromPathname } from "./nav-sections";
+import { isActivePath, navLinkClassName, navSections, sectionFromPathname } from "./nav-sections";
 
 type AppSidebarProps = {
   userName: string;
   userEmail: string;
   businessName: string;
   chatDatosEnabled: boolean;
+  currentMonthLabel: string;
 };
 
 // Basic sidebar for the new flow (flow 1): the pages of the section chosen in
 // the navbar. Placeholder until the UX/UI redesign defines the final
 // navigation.
-export function AppSidebar({ userName, userEmail, businessName, chatDatosEnabled }: AppSidebarProps) {
+export function AppSidebar({
+  userName,
+  userEmail,
+  businessName,
+  chatDatosEnabled,
+  currentMonthLabel,
+}: AppSidebarProps) {
   const pathname = usePathname();
-  const section = sectionFromPathname(pathname, navSections({ chatDatosEnabled }));
+  const section = sectionFromPathname(pathname, navSections({ chatDatosEnabled, currentMonthLabel }));
 
   return (
     <aside className="flex w-full min-w-0 shrink-0 flex-col gap-5 border-b border-border-default bg-surface p-3.5 print:hidden md:fixed md:inset-y-0 md:left-0 md:h-screen md:w-56 md:border-r md:border-b-0">
@@ -40,11 +47,7 @@ export function AppSidebar({ userName, userEmail, businessName, chatDatosEnabled
                 <Link
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex min-h-10 items-center gap-2.5 whitespace-nowrap rounded-xl px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
-                    active
-                      ? "bg-brand-green-50 text-brand-green-700"
-                      : "text-fg-muted hover:bg-brand-green-50 hover:text-brand-green-700"
-                  }`}
+                  className={`flex items-center gap-2.5 whitespace-nowrap px-3 ${navLinkClassName(active)}`}
                 >
                   <Icon aria-hidden="true" className="size-[18px]" />
                   {label}

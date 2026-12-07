@@ -1,7 +1,17 @@
 import { expect, test } from "../fixtures";
 
-// Flow 1 navbar: the section menu switches between the catalog and tenders,
-// the sidebar follows the section, and the flow switcher lives in the navbar.
+// Flow 1 navbar: the section menu opens with the Argentina month and switches
+// to tenders; the sidebar follows the section and keeps the eight business
+// pages. The label is computed here the same way the server computes it, so
+// the test does not depend on a hard-coded month.
+function currentMonthLabel(): string {
+  const month = new Intl.DateTimeFormat("es-AR", {
+    month: "long",
+    timeZone: "America/Argentina/Buenos_Aires",
+  }).format(new Date());
+  return month.charAt(0).toUpperCase() + month.slice(1);
+}
+
 test("el navbar cambia a licitaciones y el sidebar muestra sus páginas", async ({ authedPage }) => {
   await authedPage.goto("/supplies");
   const sections = authedPage.getByRole("navigation", { name: "Secciones" });
@@ -17,7 +27,10 @@ test("el navbar cambia a licitaciones y el sidebar muestra sus páginas", async 
   await sidebar.getByRole("link", { name: "Proveedores" }).click();
   await expect(authedPage).toHaveURL("/proveedores");
 
-  await sections.getByRole("link", { name: "Catálogo" }).click();
-  await expect(authedPage).toHaveURL("/supplies");
+  const monthTab = sections.getByRole("link", { name: currentMonthLabel() });
+  await monthTab.click();
+  await expect(authedPage).toHaveURL("/inicio");
+  await expect(monthTab).toHaveAttribute("aria-current", "page");
+  await expect(sidebar.getByRole("link")).toHaveCount(8);
   await expect(sidebar.getByRole("link", { name: "Productos" })).toBeVisible();
 });
