@@ -193,7 +193,17 @@ function MarkupRowForm({
   const markupInput = useWatch({ control, name: "markupPercent" });
   const busy = isPending || isClearing;
   const errorMessage = errors.markupPercent?.message ?? clearError;
-  const formula = markupFormula(row.unitCostValue, markupInput === undefined ? "" : String(markupInput));
+  const typedMarkup = markupInput === undefined ? "" : String(markupInput);
+  // An inherited row has an empty input on purpose (saving must not turn it into
+  // an own markup), but its price already uses the business default: preview
+  // that one until the user types something.
+  const previewMarkup =
+    typedMarkup.trim() !== ""
+      ? typedMarkup
+      : row.markupSource === "business" && defaultMarkup !== null
+        ? formatMarkupInput(defaultMarkup)
+        : "";
+  const formula = markupFormula(row.unitCostValue, previewMarkup);
 
   return (
     <form onSubmit={submit} noValidate className="flex min-w-56 flex-col gap-1">
@@ -382,10 +392,6 @@ export function PricingScreen({ initialView }: { initialView: PricingView }) {
                             )}
                           </span>
                         )}
-                        <span className="mt-1 block text-xs font-normal text-fg-muted">
-                          {row.markupSourceLabel}
-                          {row.markupSource === "product" ? ` · vigente ${row.markupDisplay}` : ""}
-                        </span>
                       </th>
                       <td className="px-2 py-3 text-right whitespace-nowrap tabular-nums">
                         <Figure value={row.unitCost} />
