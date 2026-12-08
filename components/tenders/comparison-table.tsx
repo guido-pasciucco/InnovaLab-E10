@@ -18,7 +18,7 @@ function Difference({ value }: { value: PriceDifference | null }) {
   const amount = cheaper ? value.amount.slice(1) : value.amount;
   const percent = cheaper ? value.percent.slice(1) : value.percent;
   return (
-    <span className={cheaper ? "text-success" : "text-fg"}>
+    <span className={`whitespace-nowrap tabular-nums ${cheaper ? "text-success" : "text-fg"}`}>
       {sign}
       {formatMoney(amount)} ({sign}
       {percent.replace(".", ",")} %)
@@ -54,7 +54,7 @@ export function ComparisonTable({
                 </span>
               )}
             </h3>
-            <p className="text-sm text-fg-muted">
+            <p className="text-sm text-fg-muted tabular-nums">
               Precio de partida {formatMoney(item.startingPrice)}
               {item.referencePrice && ` · tu catálogo al publicar ${formatMoney(item.referencePrice)}`}
             </p>
@@ -66,22 +66,26 @@ export function ComparisonTable({
                   <thead className="text-fg-muted">
                     <tr>
                       <th scope="col" className="py-1 pr-4 font-medium">Proveedor</th>
-                      <th scope="col" className="py-1 pr-4 font-medium">Última oferta</th>
-                      <th scope="col" className="py-1 pr-4 font-medium">Contra el precio de partida</th>
-                      <th scope="col" className="py-1 font-medium">Contra tu catálogo</th>
+                      <th scope="col" className="py-1 pr-4 text-right font-medium">Última oferta</th>
+                      <th scope="col" className="py-1 pr-4 text-right font-medium">Contra el precio de partida</th>
+                      <th scope="col" className="py-1 text-right font-medium">Contra tu catálogo</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-default">
                     {row.rows.map((offer) => (
                       <tr key={offer.invitationId}>
                         <td className="py-1 pr-4 text-fg">{nameOf.get(offer.invitationId)}</td>
-                        <td className={`py-1 pr-4 ${offer.unitPrice === row.best ? "font-bold text-brand-green-700" : "text-fg"}`}>
+                        <td
+                          className={`py-1 pr-4 text-right whitespace-nowrap tabular-nums ${
+                            offer.unitPrice === row.best ? "font-bold text-brand-green-700" : "text-fg"
+                          }`}
+                        >
                           {offer.unitPrice ? formatMoney(offer.unitPrice) : "Sin oferta"}
                         </td>
-                        <td className="py-1 pr-4">
+                        <td className="py-1 pr-4 text-right">
                           <Difference value={offer.vsStarting} />
                         </td>
-                        <td className="py-1">
+                        <td className="py-1 text-right">
                           <Difference value={offer.vsReference} />
                         </td>
                       </tr>

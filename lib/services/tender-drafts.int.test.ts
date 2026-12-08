@@ -8,7 +8,12 @@ import { createLinkedSupplier, createSupply } from "../../tests/support/factorie
 import { createUser, deleteUser, type CreatedUser } from "../../tests/support/factories/user";
 import { loadTestEnv } from "../../tests/support/test-env";
 import { deleteSupplyService } from "./supplies";
-import { discardTenderDraftService, hasTenderDraftService, saveTenderDraftService } from "./tender-drafts";
+import {
+  discardTenderDraftService,
+  getTenderDraftSummaryService,
+  hasTenderDraftService,
+  saveTenderDraftService,
+} from "./tender-drafts";
 import { getTenderFormDataService, publishTenderService } from "./tenders";
 
 // Integration tests for tender drafts: the emprendedor loads the supplies to
@@ -176,6 +181,22 @@ describe("loading a draft", () => {
     await saveTenderDraftService(owner.id, draftInput(flour.id), db);
 
     expect(await hasTenderDraftService(owner.id, db)).toBe(true);
+  });
+
+  it("summarizes the draft for the tender list card", async () => {
+    const owner = await makeUser();
+    const flour = await createSupply(owner.id, "Harina 000", db);
+    expect(await getTenderDraftSummaryService(owner.id, db)).toBeNull();
+
+    await saveTenderDraftService(
+      owner.id,
+      draftInput(flour.id, { excludedSupplierIds: ["00000000-0000-0000-0000-000000000000"] }),
+      db,
+    );
+
+    const summary = await getTenderDraftSummaryService(owner.id, db);
+    expect(summary).toMatchObject({ itemCount: 1, excludedSupplierCount: 1 });
+    expect(summary?.updatedAt).toBeInstanceOf(Date);
   });
 });
 

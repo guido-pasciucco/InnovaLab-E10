@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 
 import Link from "next/link";
-import { startTransition, useActionState, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { startTransition, useActionState, useState, type FormEvent, type ReactNode } from "react";
 
 import { discardTenderDraft, publishTender, saveTenderDraft } from "@/app/(business)/licitaciones/actions";
 import { FormBanner } from "@/components/ui/page-shell";
@@ -82,6 +82,7 @@ export function PublishTenderForm({
     suppliers.map((s) => s.userId).filter((id) => !draft?.excludedSupplierIds.includes(id)),
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
   const selectedSupplies = supplies.filter((supply) => selected.includes(supply.id));
 
@@ -132,19 +133,16 @@ export function PublishTenderForm({
     else setRoundCount(value);
   }
 
-  useEffect(() => {
-    const hoursMessage = integerFieldMessage(roundHoursField, roundHours);
-    const countMessage = integerFieldMessage(roundCountField, roundCount);
-    setErrors((current) => {
-      if (current.roundHours === hoursMessage && current.roundCount === countMessage) return current;
-      const next = { ...current };
-      if (hoursMessage) next.roundHours = hoursMessage;
-      else delete next.roundHours;
-      if (countMessage) next.roundCount = countMessage;
-      else delete next.roundCount;
-      return next;
-    });
-  }, [roundHours, roundCount]);
+  const roundHoursMessage = integerFieldMessage(roundHoursField, roundHours);
+  const roundCountMessage = integerFieldMessage(roundCountField, roundCount);
+
+  // Derived on render instead of synced from an effect: the live message always
+  // wins over a stale error left by a previous submit.
+  function shownError(key: string): string | undefined {
+    if (key === "roundHours") return roundHoursMessage;
+    if (key === "roundCount") return roundCountMessage;
+    return errors[key];
+  }
 
   function onSaveDraft() {
     const payload: TenderDraftFormValues = {
@@ -154,12 +152,6 @@ export function PublishTenderForm({
       items: selectedSupplies.map((supply) => ({ supplyId: supply.id, ...drafts[supply.id] })),
       excludedSupplierIds: suppliers.map((s) => s.userId).filter((id) => !invited.includes(id)),
     };
-    setErrors((current) => {
-      const next: Record<string, string> = {};
-      if (current.roundHours) next.roundHours = current.roundHours;
-      if (current.roundCount) next.roundCount = current.roundCount;
-      return next;
-    });
     startTransition(() => saveDraft(payload));
   }
 
@@ -187,10 +179,10 @@ export function PublishTenderForm({
               inputMode="numeric"
               placeholder="Ej: 6"
               value={roundHours}
-              aria-invalid={errors.roundHours ? true : undefined}
+              aria-invalid={shownError("roundHours") ? true : undefined}
               onChange={(e) => onRoundFieldChange("roundHours", e.target.value)}
             />
-            <FieldError message={errors.roundHours} />
+            <FieldError message={shownError("roundHours")} />
           </label>
           <label className="flex flex-col gap-1 text-base font-semibold text-fg">
             Cantidad de rondas
@@ -199,10 +191,10 @@ export function PublishTenderForm({
               inputMode="numeric"
               placeholder="Ej: 4"
               value={roundCount}
-              aria-invalid={errors.roundCount ? true : undefined}
+              aria-invalid={shownError("roundCount") ? true : undefined}
               onChange={(e) => onRoundFieldChange("roundCount", e.target.value)}
             />
-            <FieldError message={errors.roundCount} />
+            <FieldError message={shownError("roundCount")} />
           </label>
           <label className="flex flex-col gap-1 text-base font-semibold text-fg">
             % de baja por ronda
@@ -356,17 +348,46 @@ export function PublishTenderForm({
         >
           {savingDraft ? "Guardando…" : "Guardar borrador"}
         </Button>
-        {draft && (
+        {draft && !confirmingDiscard && (
           <Button variant="ghost" size="md"
             type="button"
-            onClick={() => startTransition(() => discard())}
+            onClick={() => setConfirmingDiscard(true)}
             disabled={discarding}
             className={secondaryButtonClass}
           >
-            {discarding ? "Descartando…" : "Descartar borrador"}
+            Descartar borrador
           </Button>
         )}
       </div>
+      {draft && confirmingDiscard && (
+        <div
+          role="group"
+          aria-label="Confirmar descarte del borrador"
+          className="space-y-3 rounded-2xl border border-danger/30 bg-danger-subtle p-4"
+        >
+          <p className="text-sm text-fg">
+            ¿Descartar el borrador? Se pierde todo lo cargado y no se puede deshacer.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="danger" size="md"
+              type="button"
+              onClick={() => startTransition(() => discard())}
+              disabled={discarding}
+              className="min-h-11! rounded-[14px]! bg-danger! px-5! text-sm! font-semibold! text-white! disabled:opacity-60!"
+            >
+              {discarding ? "Descartando…" : "Sí, descartar"}
+            </Button>
+            <Button variant="ghost" size="md"
+              type="button"
+              onClick={() => setConfirmingDiscard(false)}
+              disabled={discarding}
+              className="min-h-11! rounded-[14px]! px-5! text-sm! font-semibold! text-fg! hover:bg-surface!"
+            >
+              No
+            </Button>
+          </div>
+        </div>
+      )}
     </form>
   );
 }

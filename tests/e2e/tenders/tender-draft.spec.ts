@@ -30,7 +30,7 @@ test("sin proveedores se cargan los insumos, se guarda el borrador y se retoma",
 
   // Assert: the list offers to continue, and the form reopens with the values.
   await authedPage.goto("/licitaciones");
-  await authedPage.getByRole("link", { name: "Seguir con el borrador" }).click();
+  await authedPage.getByRole("link", { name: "Continuar", exact: true }).click();
   await expect(authedPage).toHaveURL("/licitaciones/nueva");
   await expect(authedPage.getByLabel("Duración de cada ronda")).toHaveValue("1");
   await expect(authedPage.getByLabel("Cantidad de rondas")).toHaveValue("3");
@@ -39,8 +39,11 @@ test("sin proveedores se cargan los insumos, se guarda el borrador y se retoma",
   await expect(authedPage.getByLabel("Cantidad (kg)")).toHaveValue("40");
   await expect(authedPage.getByLabel("Precio de partida por kg")).toHaveValue("700");
 
-  // Discarding goes back to the list, without the draft.
+  // Discarding asks first, then goes back to the list, without the draft.
   await authedPage.getByRole("button", { name: "Descartar borrador" }).click();
+  await expect(authedPage.getByRole("button", { name: "Sí, descartar" })).toBeVisible();
+  await authedPage.getByRole("button", { name: "Sí, descartar" }).click();
   await expect(authedPage).toHaveURL("/licitaciones");
+  await expect(authedPage.getByRole("link", { name: "Continuar", exact: true })).toHaveCount(0);
   await expect(authedPage.getByRole("link", { name: "Nueva licitación" })).toBeVisible();
 });

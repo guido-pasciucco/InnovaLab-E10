@@ -16,7 +16,29 @@ import { suppliesOwnedBy } from "./supply-ownership";
 
 export type TenderDraft = TenderDraftContent;
 
+// What the tender list needs to show the draft card: when it was saved and
+// how much is loaded, without sending the whole form content to the page.
+export type TenderDraftSummary = {
+  updatedAt: Date;
+  itemCount: number;
+  excludedSupplierCount: number;
+};
+
 type DbOrTx = Db | Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+type StoredTenderDraft = { content: TenderDraft; updatedAt: Date };
+
+async function loadStoredTenderDraft(
+  userId: VerifiedUserId,
+  catalogIds: ReadonlySet<string>,
+  db: DbOrTx,
+): Promise<StoredTenderDraft | null> {
+  const [row] = await db.select().from(tenderDrafts).where(eq(tenderDrafts.ownerUserId, userId));
+  if (!row) return null;
+  const items = row.content.items.filter((item) => catalogIds.has(item.supplyId));
+  if (items.length === 0) return null;
+  return { content: { ...row.content, items }, updatedAt: row.updatedAt };
+}
 
 export async function saveTenderDraftService(
   userId: VerifiedUserId,
@@ -46,16 +68,31 @@ export async function loadTenderDraft(
   catalogIds: ReadonlySet<string>,
   db: DbOrTx,
 ): Promise<TenderDraft | null> {
-  const [row] = await db.select().from(tenderDrafts).where(eq(tenderDrafts.ownerUserId, userId));
-  if (!row) return null;
-  const items = row.content.items.filter((item) => catalogIds.has(item.supplyId));
-  if (items.length === 0) return null;
-  return { ...row.content, items };
+  const stored = await loadStoredTenderDraft(userId, catalogIds, db);
+  return stored?.content ?? null;
+}
+
+async function catalogIdsOf(userId: VerifiedUserId, db: DbOrTx): Promise<Set<string>> {
+  const catalog = await db.select({ id: supplies.id }).from(supplies).where(suppliesOwnedBy(userId));
+  return new Set(catalog.map((supply) => supply.id));
 }
 
 export async function hasTenderDraftService(userId: VerifiedUserId, db: Db = getDrizzleClient()): Promise<boolean> {
-  const catalog = await db.select({ id: supplies.id }).from(supplies).where(suppliesOwnedBy(userId));
-  return (await loadTenderDraft(userId, new Set(catalog.map((supply) => supply.id)), db)) !== null;
+  return (await getTenderDraftSummaryService(userId, db)) !== null;
+}
+
+// The saved draft as a small summary for the tender list card.
+export async function getTenderDraftSummaryService(
+  userId: VerifiedUserId,
+  db: Db = getDrizzleClient(),
+): Promise<TenderDraftSummary | null> {
+  const stored = await loadStoredTenderDraft(userId, await catalogIdsOf(userId, db), db);
+  if (!stored) return null;
+  return {
+    updatedAt: stored.updatedAt,
+    itemCount: stored.content.items.length,
+    excludedSupplierCount: stored.content.excludedSupplierIds.length,
+  };
 }
 
 export async function discardTenderDraftService(userId: VerifiedUserId, db: DbOrTx = getDrizzleClient()): Promise<void> {
