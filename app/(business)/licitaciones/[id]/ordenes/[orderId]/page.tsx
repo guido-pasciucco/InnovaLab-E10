@@ -28,7 +28,7 @@ export default async function PurchaseOrderPage({ params }: OrderPageProps) {
   const order = await loadOrder(user.id, orderId);
 
   return (
-    <main className="min-h-screen bg-surface-tint px-4 py-10 print:bg-white print:p-0 sm:px-6">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-surface-tint px-4 py-10 print:bg-white print:p-0 sm:px-6">
       <div className="mx-auto w-full max-w-3xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <Link href={`/licitaciones/${order.tenderId}`} className="text-sm font-semibold text-brand-green-700 underline">

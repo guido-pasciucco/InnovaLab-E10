@@ -8,7 +8,7 @@ export default async function SuppliesPage() {
   const supplies = await listSuppliesService(user.id);
 
   return (
-    <main className="min-w-0 px-4 py-6 sm:px-6 sm:py-7">
+    <main id="main-content" tabIndex={-1} className="min-w-0 px-4 py-6 sm:px-6 sm:py-7">
       <div className="mx-auto w-full max-w-6xl space-y-5">
         <header>
           <p className="text-xs font-semibold tracking-[0.12em] text-brand-green-700 uppercase">Catálogo</p>

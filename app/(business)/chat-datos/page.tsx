@@ -12,7 +12,7 @@ export default async function ChatDatosPage() {
   await requireUser();
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 sm:px-6">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 sm:px-6">
       <h1 className="sr-only">Chateá con tus datos</h1>
       <ChatDatosChat />
     </main>

@@ -35,7 +35,7 @@ function ProductRow({ row }: { row: BreakEvenViewRow }) {
 
 export function BreakEvenScreen({ view, chart }: { view: BreakEvenView; chart?: ReactNode }) {
   return (
-    <main className="px-4 py-10 sm:px-6">
+    <main id="main-content" tabIndex={-1} className="px-4 py-10 sm:px-6">
       <div className="mx-auto w-full max-w-6xl space-y-8">
         <header>
           <p className="text-sm font-semibold tracking-wide text-brand-green-700 uppercase">

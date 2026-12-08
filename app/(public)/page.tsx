@@ -38,7 +38,7 @@ export default async function HomePage() {
   const ctaHref = destinationHref(generalPage.destination, user !== null);
 
   return (
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <GeneralHero ctaHref={ctaHref} />
       <FeatureCards />
       <TestimonialsSection />

@@ -15,7 +15,7 @@ type PeriodCostsScreenProps = {
 // sidebar of flow 1 — comes from the (business) layout.
 export function PeriodCostsScreen({ period, lines, total }: PeriodCostsScreenProps) {
   return (
-    <main className="px-4 py-10 sm:px-6">
+    <main id="main-content" tabIndex={-1} className="px-4 py-10 sm:px-6">
       <div className="mx-auto w-full max-w-5xl space-y-8">
         <header>
           <p className="text-sm font-semibold tracking-wide text-brand-green-700 uppercase">

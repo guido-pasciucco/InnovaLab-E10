@@ -42,7 +42,7 @@ export default async function AssistantPage() {
   const ctaHref = destinationHref(assistant.destination, user !== null);
 
   return (
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <PageHero
         eyebrow="Asistente IA"
         title="Preguntale a tus datos"

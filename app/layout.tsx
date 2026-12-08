@@ -89,12 +89,9 @@ export default async function RootLayout({
           />
         </div>
 
-        {/* Wrapper presentacional para evitar duplicar <main> */}
-        <div
-          id="main-content"
-          tabIndex={-1}
-          className="relative z-10 flex min-h-full min-w-0 flex-1 flex-col outline-none"
-        >
+        {/* Wrapper presentacional para evitar duplicar <main>. El destino del
+            skip-link vive en el <main> de cada página, después de la navegación. */}
+        <div className="relative z-10 flex min-h-full min-w-0 flex-1 flex-col">
           {children}
           <HelpWidget
             enabled={helpEnabled}

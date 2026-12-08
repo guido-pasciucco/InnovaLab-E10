@@ -19,7 +19,7 @@ const linkClass =
 // spacing as the dashboard and the supply catalog.
 export function PageShell({ eyebrow, title, description, links = [], actions, children }: PageShellProps) {
   return (
-    <main className="min-h-screen min-w-0 bg-surface-tint px-4 py-6 sm:px-6 sm:py-7">
+    <main id="main-content" tabIndex={-1} className="min-h-screen min-w-0 bg-surface-tint px-4 py-6 sm:px-6 sm:py-7">
       <div className="mx-auto w-full max-w-6xl space-y-5">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>

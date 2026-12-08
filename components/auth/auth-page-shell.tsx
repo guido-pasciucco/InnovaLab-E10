@@ -17,7 +17,7 @@ type AuthPageShellProps = {
 // here would add a phantom scroll).
 export function AuthPageShell({ hero, title, subtitle, icon, centered = false, showHomeLink = false, children }: AuthPageShellProps) {
   return (
-    <main className="min-h-screen overflow-hidden px-4 py-6 text-fg sm:px-8 sm:py-10">
+    <main id="main-content" tabIndex={-1} className="min-h-screen overflow-hidden px-4 py-6 text-fg sm:px-8 sm:py-10">
       <div className="mx-auto grid min-h-[calc(100vh-3rem)] w-full max-w-[64rem] items-center gap-6 sm:min-h-[calc(100vh-5rem)] sm:gap-8 lg:grid-cols-[minmax(0,1fr)_25.25rem] lg:gap-12">
         {hero}
 

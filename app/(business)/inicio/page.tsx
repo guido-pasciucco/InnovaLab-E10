@@ -38,7 +38,7 @@ export default async function InicioPage() {
   const userName = identity.displayName.trim();
 
   return (
-    <main className="min-w-0 px-4 py-6 sm:px-6 sm:py-7">
+    <main id="main-content" tabIndex={-1} className="min-w-0 px-4 py-6 sm:px-6 sm:py-7">
       <div className="mx-auto w-full max-w-6xl space-y-4">
         <header>
           <p className="text-sm font-semibold tracking-wide text-brand-green-700 uppercase">

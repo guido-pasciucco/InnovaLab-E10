@@ -22,7 +22,7 @@ export default async function ProductIngredientsPage({
   if (!product) notFound();
 
   return (
-    <main className="px-4 py-10 sm:px-6">
+    <main id="main-content" tabIndex={-1} className="px-4 py-10 sm:px-6">
       <div className="mx-auto w-full max-w-5xl space-y-8">
         <header>
           <Link

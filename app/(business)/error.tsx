@@ -12,7 +12,7 @@ export default function FlowOneError({ error, retry }: { error: Error & { digest
   }, [error]);
 
   return (
-    <main className="px-4 py-10 sm:px-6">
+    <main id="main-content" tabIndex={-1} className="px-4 py-10 sm:px-6">
       <div role="alert" className="mx-auto flex w-full max-w-5xl flex-col items-start gap-4">
         <h1 className="text-2xl font-bold text-fg">No pudimos cargar esta pantalla</h1>
         <p className="text-fg-muted">Algo salió mal. Probá de nuevo o elegí otra sección del menú.</p>

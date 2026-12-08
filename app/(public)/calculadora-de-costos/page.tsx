@@ -38,7 +38,7 @@ export default async function CalculatorPage() {
   const ctaHref = destinationHref(calculator.destination, user !== null);
 
   return (
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <CalculatorHero ctaHref={ctaHref} />
       <CalculatorSteps ctaHref={ctaHref} />
       <BreakEvenExample />

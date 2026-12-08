@@ -68,7 +68,7 @@ export default async function TendersPage() {
   const ctaHref = destinationHref(tenders.destination, user !== null);
 
   return (
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <PageHero
         eyebrow="Licitaciones de insumos"
         title="Comprá insumos con"
