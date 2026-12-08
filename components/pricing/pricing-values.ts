@@ -21,6 +21,8 @@ export type PricingRowView = {
   id: string;
   name: string;
   unitCost: string;
+  // Raw unit cost, kept for the live formula next to the markup input.
+  unitCostValue: string | null;
   markupSource: "product" | "business" | "none";
   markupDisplay: string;
   markupSourceLabel: string;
@@ -92,6 +94,40 @@ function money(value: string | null): string {
   return formatARS(rounded) || NOT_AVAILABLE;
 }
 
+export type MarkupFormula = {
+  // Already formatted: "$ 7.000,00"
+  cost: string;
+  // As typed, normalised: "30 %"
+  markup: string;
+  // Formatted result: "$ 9.100,00"
+  price: string;
+};
+
+// Live preview for the markup input (#390): cost + markup = price. It mirrors
+// the pricing rule (price = unitCost × (1 + markup / 100)) only to preview what
+// the user is typing; the saved figure always comes from the server. Returns
+// null while the input is empty or outside the same range the schema accepts.
+export function markupFormula(unitCost: string | null, markupInput: string): MarkupFormula | null {
+  if (unitCost === null) return null;
+
+  const normalized = markupInput.trim().replace(",", ".");
+  if (!/^\d+(\.\d+)?$/.test(normalized)) return null;
+
+  const percent = new Decimal(normalized);
+  if (!percent.isFinite() || percent.lte(0) || percent.gt(1000)) return null;
+
+  const cost = new Decimal(unitCost);
+  if (!cost.isFinite()) return null;
+
+  const price = cost.times(percent.div(100).plus(1)).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+
+  return {
+    cost: money(unitCost),
+    markup: `${normalized.replace(".", ",")} %`,
+    price: money(price.toFixed(2)),
+  };
+}
+
 // The service already returns the real margin as a percentage with 4 decimals.
 function realMargin(value: string | null): string {
   if (value === null) return NOT_AVAILABLE;
@@ -123,12 +159,22 @@ function unavailableNote(row: PricingRow): string | null {
 }
 
 const SOURCE_LABEL = {
-  product: "Propio",
-  business: "Del negocio",
-  none: "Sin cargar",
+  product: "Recargo propio",
+  business: "Hereda el recargo del negocio",
+  none: "Sin recargo cargado",
 } as const;
 
-function toRowView(row: PricingRow): PricingRowView {
+// The business default is what an inherited row actually applies, so it is
+// spelled out instead of the vague "del negocio" (#390).
+function sourceLabel(row: PricingRow, defaultMarkup: string | null): string {
+  if (row.markupSource === "business" && defaultMarkup !== null) {
+    return `Hereda el ${formatMarkup(defaultMarkup)} del negocio`;
+  }
+
+  return SOURCE_LABEL[row.markupSource];
+}
+
+function toRowView(row: PricingRow, defaultMarkup: string | null): PricingRowView {
   const missingCapacity = row.capacity === null || row.capacity <= 0;
   return {
     id: row.rowId,
@@ -136,9 +182,10 @@ function toRowView(row: PricingRow): PricingRowView {
     presentationId: row.presentationId,
     name: row.name,
     unitCost: money(row.unitCost),
+    unitCostValue: row.unitCost,
     markupSource: row.markupSource,
     markupDisplay: formatMarkup(row.markupPercent),
-    markupSourceLabel: SOURCE_LABEL[row.markupSource],
+    markupSourceLabel: sourceLabel(row, defaultMarkup),
     markupInput: row.markupSource === "product" ? formatMarkupInput(row.markupPercent) : "",
     suggestedPrice: money(row.price),
     profit: money(row.profitUnit),
@@ -175,7 +222,7 @@ export function toPricingView(pricing: Pricing): PricingView {
     periodLabel: formatPeriod(pricing.period),
     defaultMarkupPercent: pricing.defaultMarkupPercent,
     banner: pricing.status === "ready" ? null : STATUS_MESSAGES[pricing.status],
-    rows: pricing.rows.map(toRowView),
+    rows: pricing.rows.map((row) => toRowView(row, pricing.defaultMarkupPercent)),
     hasProducts: pricing.rows.length > 0,
   };
 }

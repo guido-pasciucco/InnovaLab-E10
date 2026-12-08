@@ -8,27 +8,39 @@ const actionClass =
 
 function ProductRow({ row }: { row: BreakEvenViewRow }) {
   return (
-    <tr className="border-b border-border-control align-top last:border-0">
+    <tr
+      className={`border-b border-border-control align-top last:border-0 ${
+        row.hasNegativeContribution ? "bg-danger-subtle/40" : ""
+      }`}
+    >
       <th
         scope="row"
         className="sticky left-0 min-w-40 bg-surface px-3 py-4 text-left font-semibold text-fg"
       >
-        {row.name}
+        <span className="flex flex-wrap items-center gap-2">
+          {row.name}
+          {row.hasNegativeContribution && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-danger px-2 py-0.5 text-[11px] font-semibold text-on-action-primary">
+              <span aria-hidden="true">▲</span>
+              Contribución negativa
+            </span>
+          )}
+        </span>
         {row.hasNegativeContribution && (
-          <span className="mt-1 block text-xs font-normal text-warning">
+          <span className="mt-1 block text-xs font-normal text-danger">
             El precio no cubre el costo variable.
           </span>
         )}
       </th>
-      <td className="whitespace-nowrap px-3 py-4 text-right">{row.price}</td>
-      <td className="whitespace-nowrap px-3 py-4 text-right">{row.variableUnit}</td>
-      <td className="whitespace-nowrap px-3 py-4 text-right">{row.contributionUnit}</td>
-      <td className="whitespace-nowrap px-3 py-4 text-right">{row.marginPct}</td>
-      <td className="whitespace-nowrap px-3 py-4 text-right">{row.mixPct}</td>
-      <td className="whitespace-nowrap px-3 py-4 text-right">
+      <td className="whitespace-nowrap px-3 py-4 text-right tabular-nums">
         <strong className="block text-fg">{row.quotaWhole}</strong>
         <span className="text-xs text-fg-muted">{row.quotaExact}</span>
       </td>
+      <td className="whitespace-nowrap px-3 py-4 text-right tabular-nums">{row.contributionUnit}</td>
+      <td className="whitespace-nowrap px-3 py-4 text-right tabular-nums">{row.price}</td>
+      <td className="whitespace-nowrap px-3 py-4 text-right tabular-nums">{row.variableUnit}</td>
+      <td className="whitespace-nowrap px-3 py-4 text-right tabular-nums">{row.marginPct}</td>
+      <td className="whitespace-nowrap px-3 py-4 text-right tabular-nums">{row.mixPct}</td>
     </tr>
   );
 }
@@ -73,13 +85,18 @@ export function BreakEvenScreen({ view, chart }: { view: BreakEvenView; chart?: 
             </h2>
             <dl className="grid gap-4 sm:grid-cols-3">
               {[
-                ["Gastos del mes", view.summary.expenses],
-                ["Unidades para equilibrar", view.summary.units],
-                ["Equilibrio en ventas", view.summary.sales],
-              ].map(([label, value]) => (
-                <div key={label} className="rounded-3xl bg-surface p-5 shadow-sm">
-                  <dt className="text-sm text-fg-muted">{label}</dt>
-                  <dd className="mt-2 text-2xl font-bold text-fg">{value}</dd>
+                { label: "Gastos del mes", value: view.summary.expenses },
+                { label: "Unidades para equilibrar", value: view.summary.units },
+                {
+                  label: "Equilibrio en ventas",
+                  value: view.summary.sales,
+                  hint: "No incluye comisiones por venta ni impuestos.",
+                },
+              ].map((card) => (
+                <div key={card.label} className="rounded-3xl bg-surface p-5 shadow-sm">
+                  <dt className="text-sm text-fg-muted">{card.label}</dt>
+                  <dd className="mt-2 text-2xl font-bold text-fg tabular-nums">{card.value}</dd>
+                  {card.hint && <p className="mt-1 text-xs text-fg-muted">{card.hint}</p>}
                 </div>
               ))}
             </dl>
@@ -87,13 +104,6 @@ export function BreakEvenScreen({ view, chart }: { view: BreakEvenView; chart?: 
         )}
 
         {chart}
-
-        {view.hasNegativeContribution && (
-          <p className="rounded-[16px] bg-warning-subtle p-4 text-sm text-fg">
-            Al menos un producto tiene contribución cero o negativa. El cálculo usa la mezcla completa;
-            revisá los productos señalados.
-          </p>
-        )}
 
         {view.rows.length > 0 && (
           <section aria-labelledby="break-even-table-heading" className="rounded-3xl bg-surface p-5 shadow-sm sm:p-6">
@@ -103,6 +113,33 @@ export function BreakEvenScreen({ view, chart }: { view: BreakEvenView; chart?: 
             <p className="mt-1 text-sm text-fg-muted">
               La cuota entera es la cantidad mínima a vender; debajo se conserva el cálculo exacto.
             </p>
+            <details className="mt-4 rounded-[16px] border border-border-control px-4 py-3">
+              <summary className="cursor-pointer text-sm font-semibold text-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                ¿Cómo se calculó?
+              </summary>
+              <div className="mt-3 space-y-2 text-sm text-fg-muted">
+                <p>
+                  <strong className="text-fg">Mezcla</strong> = capacidad del producto ÷ capacidad
+                  total.
+                </p>
+                <p>
+                  <strong className="text-fg">Contribución</strong> = precio sugerido − costo
+                  variable por unidad.
+                </p>
+                <p>
+                  <strong className="text-fg">Unidades para equilibrar</strong> = gastos del mes ÷
+                  contribución ponderada de la mezcla.
+                </p>
+                <p>
+                  <strong className="text-fg">Cuota</strong> = unidades para equilibrar × mezcla. La
+                  cuota entera se redondea hacia arriba porque no se vende una fracción de producto.
+                </p>
+                <p>
+                  El cálculo no incluye comisiones por venta ni impuestos: son costos de vender,
+                  fuera de este punto de equilibrio.
+                </p>
+              </div>
+            </details>
             <div
               role="region"
               aria-labelledby="break-even-table-caption"
@@ -111,18 +148,18 @@ export function BreakEvenScreen({ view, chart }: { view: BreakEvenView; chart?: 
             >
               <table className="w-full border-separate border-spacing-0 text-sm">
                 <caption id="break-even-table-caption" className="sr-only">
-                  Precio, costos, contribución, margen, mezcla y cuota de equilibrio por producto
+                  Cuota de equilibrio, contribución, precio, costo variable, margen y mezcla por producto
                 </caption>
                 <thead className="sticky top-0 z-10 bg-surface">
                   <tr className="border-b border-border-control">
                     {[
                       "Producto",
+                      "Cuota (unidades)",
+                      "Contribución (por unidad)",
                       "Precio sugerido",
                       "Costo variable (por unidad)",
-                      "Contribución (por unidad)",
                       "Margen real",
                       "Mezcla",
-                      "Cuota (unidades)",
                     ].map((label, index) => (
                       <th
                         key={label}
@@ -140,13 +177,20 @@ export function BreakEvenScreen({ view, chart }: { view: BreakEvenView; chart?: 
           </section>
         )}
 
+        {view.hasNegativeContribution && (
+          <p className="rounded-[16px] bg-warning-subtle p-4 text-sm text-fg">
+            Al menos un producto tiene contribución cero o negativa. El cálculo usa la mezcla completa;
+            revisá los productos señalados.
+          </p>
+        )}
+
         {view.closingContribution && (
           <section aria-labelledby="closing-check" className="rounded-3xl bg-surface-tint p-5">
             <h2 id="closing-check" className="font-semibold text-fg">Prueba de cierre</h2>
             <p className="mt-1 text-sm text-fg-muted">
               Σ cuota exacta × contribución:{" "}
-              <strong className="text-fg">{view.closingContribution}</strong>. Gastos del mes:{" "}
-              <strong className="text-fg">{view.expenses}</strong>.
+              <strong className="text-fg tabular-nums">{view.closingContribution}</strong>. Gastos del
+              mes: <strong className="text-fg tabular-nums">{view.expenses}</strong>.
             </p>
           </section>
         )}

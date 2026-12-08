@@ -5,6 +5,7 @@ import {
   formatMarkup,
   formatMarkupInput,
   formatPeriod,
+  markupFormula,
   NOT_AVAILABLE,
   toPricingView,
 } from "./pricing-values";
@@ -50,7 +51,7 @@ describe("pricing values", () => {
     expect(view.rows[0]).toMatchObject({
       unitCost: "$ 7.000,00",
       markupDisplay: "30,00 %",
-      markupSourceLabel: "Del negocio",
+      markupSourceLabel: "Hereda el 30,00 % del negocio",
       suggestedPrice: "$ 9.100,00",
       profit: "$ 2.100,00",
       realMargin: "23,08 %",
@@ -99,7 +100,7 @@ describe("pricing values", () => {
       profit: NOT_AVAILABLE,
       realMargin: NOT_AVAILABLE,
       markupDisplay: NOT_AVAILABLE,
-      markupSourceLabel: "Sin cargar",
+      markupSourceLabel: "Sin recargo cargado",
       note: "Cargá un recargo para ver el precio sugerido.",
     });
   });
@@ -136,6 +137,37 @@ describe("pricing values", () => {
 
   it("has no banner when the distribution is ready", () => {
     expect(toPricingView(pricing()).banner).toBeNull();
+  });
+
+  it("previews the live formula while the markup is typed", () => {
+    expect(markupFormula("7000", "30")).toEqual({
+      cost: "$ 7.000,00",
+      markup: "30 %",
+      price: "$ 9.100,00",
+    });
+    // A comma is accepted, like in the form, and the result rounds once.
+    expect(markupFormula("1390.63", "30,5")).toMatchObject({
+      markup: "30,5 %",
+      price: "$ 1.814,77",
+    });
+  });
+
+  it("hides the live formula while the markup is empty or invalid", () => {
+    expect(markupFormula("7000", "")).toBeNull();
+    expect(markupFormula("7000", "abc")).toBeNull();
+    expect(markupFormula("7000", "0")).toBeNull();
+    expect(markupFormula("7000", "1000.01")).toBeNull();
+    expect(markupFormula(null, "30")).toBeNull();
+  });
+
+  it("names an own markup and an inherited one differently", () => {
+    const inherited = toPricingView(pricing()).rows[0];
+    const own = toPricingView(
+      pricing({ rows: [row({ markupSource: "product", ownMarkupPercent: "35.00", markupPercent: "35.00" })] }),
+    ).rows[0];
+
+    expect(inherited.markupSourceLabel).toBe("Hereda el 30,00 % del negocio");
+    expect(own.markupSourceLabel).toBe("Recargo propio");
   });
 
   it("keeps the period label deterministic", () => {
