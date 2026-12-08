@@ -143,7 +143,6 @@ export default function LoginForm({ next = POST_LOGIN_HREF }: { next?: string })
         type="email"
         label="Correo electrónico"
         autoComplete="email"
-        spellCheck={false}
         placeholder="nombre@correo.com"
         icon={<MailIcon />}
         error={errors.email?.message}
