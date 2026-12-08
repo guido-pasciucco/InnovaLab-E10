@@ -168,9 +168,15 @@ test("edita y borra un producto desde las acciones de la fila", async ({
   await editFromDetail.getByRole("button", { name: "Cancelar" }).click();
   await expect(authedPage.getByRole("dialog")).toHaveCount(0);
 
-  // Borrar desde la fila: confirma, avisa y vuelve al estado vacío.
-  authedPage.once("dialog", (confirmDialog) => confirmDialog.accept());
+  // Borrar desde la fila: abre la confirmación en modal, confirma, avisa y
+  // vuelve al estado vacío.
   await authedPage.getByRole("button", { name: "Borrar Pan de campo" }).click();
+  const deleteDialog = authedPage.getByRole("dialog", {
+    name: "¿Borrar «Pan de campo»?",
+  });
+  await expect(deleteDialog).toBeVisible();
+  await deleteDialog.getByRole("button", { name: "Borrar producto", exact: true }).click();
+  await expect(deleteDialog).toHaveCount(0);
   await expect(
     authedPage.getByRole("status").filter({ hasText: "se borró del catálogo" }),
   ).toBeVisible();
