@@ -141,3 +141,24 @@ export function getSupplyUnitBasis(purchaseUnit: string): SupplyUnitBasis | null
     conversionFactor: unit.factor,
   };
 }
+
+// Catalog-driven search support: stored spellings (canonical values and their
+// aliases) whose derived minimum unit contains the normalized query. The table
+// renders that minimum unit with `getSupplyUnitBasis`, so filtering before
+// pagination has to see the same catalog. Legacy rows using an alias such as
+// "litros" therefore match "ml" just like the canonical "L" does.
+export function supplyUnitsMatchingMinimumUnit(query: string): string[] {
+  const needle = normalizeUnitKey(query);
+  if (!needle) return [];
+
+  const spellings = new Set<string>();
+  for (const unit of SUPPLY_UNITS) {
+    if (!normalizeUnitKey(unit.minimumUnit).includes(needle)) continue;
+    spellings.add(unit.value);
+    for (const [alias, canonical] of Object.entries(UNIT_ALIASES)) {
+      if (canonical === unit.value) spellings.add(alias);
+    }
+  }
+
+  return [...spellings];
+}
