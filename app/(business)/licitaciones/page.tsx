@@ -1,11 +1,12 @@
 import Link from "next/link";
 
+import { DiscardDraftButton } from "@/components/tenders/discard-draft-button";
 import { formatDateTime } from "@/components/tenders/format";
 import { PhaseBadge, roundLabel } from "@/components/tenders/phase-badge";
 import { Card, PageShell } from "@/components/ui/page-shell";
 import { requireUser } from "@/lib/auth/require-user";
 import { TenderNotices } from "@/components/tenders/notices";
-import { getTenderDraftSummaryService } from "@/lib/services/tender-drafts";
+import { listTenderDraftsService } from "@/lib/services/tender-drafts";
 import { listTenderNoticesService, listTendersService } from "@/lib/services/tenders";
 
 const primaryLink =
@@ -17,13 +18,14 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-// The emprendedor's tenders, newest first. Data filtered by the session user.
+// The emprendedor's tenders, newest first. Each draft has its own link so the
+// emprendedor chooses which one to continue (N-31). Data filtered by session.
 export default async function TendersPage() {
   const user = await requireUser();
-  const [tenders, notices, draft] = await Promise.all([
+  const [tenders, notices, drafts] = await Promise.all([
     listTendersService(user.id),
     listTenderNoticesService(user.id),
-    getTenderDraftSummaryService(user.id),
+    listTenderDraftsService(user.id),
   ]);
 
   return (
@@ -40,33 +42,45 @@ export default async function TendersPage() {
     >
       <TenderNotices notices={notices} />
 
-      {draft && (
-        <section
-          aria-labelledby="borrador"
-          className="rounded-2xl border border-warning/30 bg-warning-subtle p-4 sm:p-5"
-        >
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center rounded-full bg-warning px-3 py-1 text-xs font-semibold text-white">
-                  Borrador
-                </span>
-                <span className="text-sm text-fg-muted">Guardado el {formatDateTime(draft.updatedAt)}</span>
-              </div>
-              <h2 id="borrador" className="text-lg font-bold text-fg">
-                Licitación sin publicar
-              </h2>
-              <p className="text-sm text-fg-muted">
-                {plural(draft.itemCount, "insumo cargado", "insumos cargados")}
-                {draft.excludedSupplierCount > 0 &&
-                  ` · ${plural(draft.excludedSupplierCount, "proveedor destildado", "proveedores destildados")}`}{" "}
-                · Retomala donde la dejaste.
-              </p>
-            </div>
-            <Link href="/licitaciones/nueva" className={primaryLink}>
-              Continuar
-            </Link>
-          </div>
+      {drafts.length > 0 && (
+        <section className="space-y-3" aria-labelledby="borradores">
+          <h2 id="borradores" className="text-lg font-bold text-fg">
+            Borradores
+          </h2>
+          <Card>
+            <ul className="divide-y divide-border-default">
+              {drafts.map((draft) => (
+                <li
+                  key={draft.id}
+                  className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center rounded-full bg-warning-subtle px-3 py-1 text-xs font-semibold text-warning">
+                        Borrador N° {draft.number}
+                      </span>
+                      <span className="text-sm text-fg-muted tabular-nums">
+                        Guardado el {formatDateTime(draft.updatedAt)}
+                      </span>
+                    </div>
+                    <p className="text-sm text-fg-muted">
+                      {plural(draft.itemCount, "insumo cargado", "insumos cargados")} · Retomalo donde lo dejaste.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={`/licitaciones/nueva?borrador=${draft.id}`}
+                      aria-label={`Continuar borrador N° ${draft.number}`}
+                      className={primaryLink}
+                    >
+                      Continuar
+                    </Link>
+                    <DiscardDraftButton draftId={draft.id} number={draft.number} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Card>
         </section>
       )}
 

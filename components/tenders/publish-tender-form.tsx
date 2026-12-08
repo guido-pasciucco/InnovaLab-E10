@@ -17,8 +17,9 @@ import {
 } from "@/lib/schemas/tenders/fields";
 import {
   publishFormErrors,
-  type PublishTenderFormValues,
-  type TenderDraftFormValues,
+  type PublishTenderPayload,
+  type SaveTenderDraftPayload,
+  type TenderDraftFormState,
 } from "@/lib/schemas/tenders/publish";
 import { formatCuit } from "@/lib/schemas/suppliers/cuit";
 import { formatMoney } from "./format";
@@ -50,17 +51,19 @@ function integerFieldMessage(field: typeof roundHoursField, value: string): stri
 // Publish form (RN-02, RN-05). Supplies are picked from the catalog with the
 // starting price prefilled from it; every linked supplier starts selected and
 // the emprendedor unticks the ones not to invite. The form can be saved as a
-// draft at any time (also without suppliers) and reopens from it.
-// `publishBlocked` explains why it cannot be published yet, if so.
+// draft at any time (also without suppliers) and reopens from the one chosen
+// in the tender list. `publishBlocked` explains why it cannot be published yet.
 export function PublishTenderForm({
   supplies,
   suppliers,
   draft,
+  saved,
   publishBlocked,
 }: {
   supplies: FormSupply[];
   suppliers: FormSupplier[];
-  draft: TenderDraftFormValues | null;
+  draft: TenderDraftFormState | null;
+  saved: boolean;
   publishBlocked: ReactNode;
 }) {
   const [state, dispatch, pending] = useActionState(publishTender, undefined);
@@ -115,12 +118,13 @@ export function PublishTenderForm({
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     // Items follow the catalog order, so item errors map to the visible rows.
-    const payload: PublishTenderFormValues = {
+    const payload: PublishTenderPayload = {
       roundHours,
       roundCount,
       decrementPercent,
       items: selectedSupplies.map((supply) => ({ supplyId: supply.id, ...drafts[supply.id] })),
       supplierIds: invited,
+      draftId: draft?.id ?? null,
     };
     const found = publishFormErrors(payload);
     setErrors(found);
@@ -129,29 +133,27 @@ export function PublishTenderForm({
   }
 
   function onRoundFieldChange(key: "roundHours" | "roundCount", value: string) {
+    const message = integerFieldMessage(key === "roundHours" ? roundHoursField : roundCountField, value);
     if (key === "roundHours") setRoundHours(value);
     else setRoundCount(value);
-  }
-
-  const roundHoursMessage = integerFieldMessage(roundHoursField, roundHours);
-  const roundCountMessage = integerFieldMessage(roundCountField, roundCount);
-
-  // Derived on render instead of synced from an effect: the live message always
-  // wins over a stale error left by a previous submit.
-  function shownError(key: string): string | undefined {
-    if (key === "roundHours") return roundHoursMessage;
-    if (key === "roundCount") return roundCountMessage;
-    return errors[key];
+    setErrors((current) => ({ ...current, [key]: message ?? "" }));
   }
 
   function onSaveDraft() {
-    const payload: TenderDraftFormValues = {
+    const payload: SaveTenderDraftPayload = {
       roundHours,
       roundCount,
       decrementPercent,
       items: selectedSupplies.map((supply) => ({ supplyId: supply.id, ...drafts[supply.id] })),
       excludedSupplierIds: suppliers.map((s) => s.userId).filter((id) => !invited.includes(id)),
+      draftId: draft?.id ?? null,
     };
+    setErrors((current) => {
+      const next: Record<string, string> = {};
+      if (current.roundHours) next.roundHours = current.roundHours;
+      if (current.roundCount) next.roundCount = current.roundCount;
+      return next;
+    });
     startTransition(() => saveDraft(payload));
   }
 
@@ -159,7 +161,7 @@ export function PublishTenderForm({
     (state && !state.ok ? state.message : null) ??
     (draftState && !draftState.ok ? draftState.message : null) ??
     (discardState && !discardState.ok ? discardState.message : null);
-  const draftSaved = draftState?.ok ? "Borrador guardado. Podés seguir cuando quieras desde Licitaciones." : null;
+  const draftSaved = saved ? "Borrador guardado. Podés seguir cuando quieras desde Licitaciones." : null;
   const hours = Number(roundHours);
   const rounds = Number(roundCount);
   const totalHours =
@@ -173,16 +175,16 @@ export function PublishTenderForm({
         </h2>
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="flex flex-col gap-1 text-base font-semibold text-fg">
-            Duración de cada ronda (hs)
+            Duración de licitación
             <input
               className={inputClass}
               inputMode="numeric"
               placeholder="Ej: 6"
               value={roundHours}
-              aria-invalid={shownError("roundHours") ? true : undefined}
+              aria-invalid={errors.roundHours ? true : undefined}
               onChange={(e) => onRoundFieldChange("roundHours", e.target.value)}
             />
-            <FieldError message={shownError("roundHours")} />
+            <FieldError message={errors.roundHours} />
           </label>
           <label className="flex flex-col gap-1 text-base font-semibold text-fg">
             Cantidad de rondas
@@ -191,10 +193,10 @@ export function PublishTenderForm({
               inputMode="numeric"
               placeholder="Ej: 4"
               value={roundCount}
-              aria-invalid={shownError("roundCount") ? true : undefined}
+              aria-invalid={errors.roundCount ? true : undefined}
               onChange={(e) => onRoundFieldChange("roundCount", e.target.value)}
             />
-            <FieldError message={shownError("roundCount")} />
+            <FieldError message={errors.roundCount} />
           </label>
           <label className="flex flex-col gap-1 text-base font-semibold text-fg">
             % de baja por ronda
@@ -336,6 +338,14 @@ export function PublishTenderForm({
           Una vez publicada, la licitación no se puede modificar: solo cancelar antes del cierre.
         </p>
       )}
+      {draft && (
+        <p className="text-sm text-fg-muted">
+          Estás editando el borrador N° {draft.number}.{" "}
+          <Link href="/licitaciones/nueva" className="font-semibold text-brand-green-700 underline">
+            Empezar otro borrador
+          </Link>
+        </p>
+      )}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <PrimaryButton type="submit" disabled={pending || Boolean(publishBlocked)}>
           {pending ? "Publicando…" : "Publicar licitación"}
@@ -366,12 +376,16 @@ export function PublishTenderForm({
           className="space-y-3 rounded-2xl border border-danger/30 bg-danger-subtle p-4"
         >
           <p className="text-sm text-fg">
-            ¿Descartar el borrador? Se pierde todo lo cargado y no se puede deshacer.
+            ¿Descartar el borrador N° {draft.number}? Se pierde todo lo cargado y no se puede deshacer.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="danger" size="md"
               type="button"
-              onClick={() => startTransition(() => discard())}
+              onClick={() => {
+                const data = new FormData();
+                data.set("draftId", draft.id);
+                startTransition(() => discard(data));
+              }}
               disabled={discarding}
               className="min-h-11! rounded-[14px]! bg-danger! px-5! text-sm! font-semibold! text-white! disabled:opacity-60!"
             >

@@ -228,7 +228,6 @@ function ResetPasswordFormBody({
           autoComplete="email"
           inputMode="email"
           placeholder="nombre@correo.com"
-          spellCheck={false}
           hint="Usá el correo con el que te registraste."
           error={emailError}
           disabled={pending}
