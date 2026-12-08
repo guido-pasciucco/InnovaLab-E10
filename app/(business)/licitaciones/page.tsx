@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { DiscardDraftButton } from "@/components/tenders/discard-draft-button";
 import { formatDateTime } from "@/components/tenders/format";
 import { PhaseBadge, roundLabel } from "@/components/tenders/phase-badge";
 import { Card, PageShell } from "@/components/ui/page-shell";
@@ -55,6 +56,7 @@ export default async function TendersPage() {
                       {formatDateTime(draft.updatedAt)}
                     </p>
                   </div>
+                  <DiscardDraftButton draftId={draft.id} number={draft.number} />
                 </li>
               ))}
             </ul>

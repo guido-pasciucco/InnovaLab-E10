@@ -77,4 +77,10 @@ test("se guardan varios borradores y se continúa y descarta el elegido", async 
   await expect(authedPage.getByLabel("% de baja por ronda")).toHaveValue("5");
   await expect(authedPage.getByRole("checkbox", { name: /Harina 000/ })).toBeChecked();
   await expect(authedPage.getByLabel("Cantidad (kg)")).toHaveValue("40");
+
+  // The list itself offers discard: no need to open the draft first.
+  await authedPage.goto("/licitaciones");
+  await authedPage.getByRole("button", { name: "Descartar borrador N° 1" }).click();
+  await expect(authedPage).toHaveURL("/licitaciones");
+  await expect(authedPage.getByRole("heading", { name: "Borradores" })).toHaveCount(0);
 });
