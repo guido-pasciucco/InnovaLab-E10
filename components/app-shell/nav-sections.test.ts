@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { CHAT_DATOS_SECTION, NAV_SECTIONS, navSections, sectionFromPathname } from "./nav-sections";
+import {
+  CHAT_DATOS_SECTION,
+  NAV_SECTIONS,
+  SIDEBAR_SHORTCUTS,
+  navSections,
+  sectionFromPathname,
+  sidebarShortcuts,
+} from "./nav-sections";
 
 describe("NAV_SECTIONS", () => {
   it("opens the catalog sidebar with the home page", () => {
@@ -76,6 +83,24 @@ describe("navSections", () => {
     navSections({ chatDatosEnabled: true });
 
     expect(NAV_SECTIONS).toHaveLength(2);
+  });
+});
+
+describe("SIDEBAR_SHORTCUTS", () => {
+  it("keeps Licitaciones within reach from the catalog", () => {
+    expect(SIDEBAR_SHORTCUTS).toContainEqual(
+      expect.objectContaining({ href: "/licitaciones", label: "Licitaciones" }),
+    );
+  });
+
+  it("does not repeat a shortcut already present in the current section", () => {
+    const licitaciones = NAV_SECTIONS.find((section) => section.id === "licitaciones");
+    const catalogo = NAV_SECTIONS.find((section) => section.id === "catalogo");
+
+    expect(licitaciones && sidebarShortcuts(licitaciones)).toEqual([]);
+    expect(catalogo && sidebarShortcuts(catalogo)).toContainEqual(
+      expect.objectContaining({ href: "/licitaciones" }),
+    );
   });
 });
 
