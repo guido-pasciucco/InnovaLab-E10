@@ -6,7 +6,6 @@ import { describeCostState } from "./cost-state";
 const product = {
   id: "p1",
   name: "Alfajor",
-  monthlyCapacity: null,
   yieldQuantity: "12",
   recipe: [{ supplyId: "s1", supplyName: "Harina", quantity: "250", unit: "g" }],
   variableCosts: null,

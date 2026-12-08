@@ -66,7 +66,6 @@ export const createBusinessInputSchema = createInsertSchema(businesses, {
 export const createProductInputSchema = createInsertSchema(products, {
   name: productNameField,
   skuOrSlug: z.string().trim().min(1).max(120).nullish(),
-  monthlyCapacity: monthlyCapacityField,
 }).omit({
   id: true,
   businessId: true,
@@ -122,7 +121,6 @@ export const savePresentationInputSchema = createPresentationInputSchema
 export const saveProductInputSchema = z
   .object({
     name: productNameField,
-    monthlyCapacity: monthlyCapacityField,
     yieldQuantity: recipeYieldField,
     // Optional: the product can be created on its own and the recipe is then
     // managed one line at a time by the ingredient service. A full save may

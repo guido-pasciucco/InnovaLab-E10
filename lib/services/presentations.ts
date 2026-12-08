@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, eq, inArray, ne } from "drizzle-orm";
+import Decimal from "decimal.js";
+import { and, count, eq, inArray, ne } from "drizzle-orm";
 
 import {
   businesses,
@@ -20,6 +21,7 @@ import {
 import type {
   PresentationItem,
   PresentationPackagingItem,
+  PresentationSummaries,
   ProductPresentationsView,
 } from "@/lib/schemas/presentations/presentations";
 import {
@@ -404,6 +406,8 @@ export async function removePackagingFromPresentationService(
     {
       name: presentation.name,
       unitsPerPresentation: presentation.unitsPerPresentation,
+      // A packaging-only edit must not clear the capacity loaded in P13.
+      monthlyCapacity: presentation.monthlyCapacity,
       packaging,
     },
     db,
@@ -420,6 +424,16 @@ export async function deletePresentationService(
   return db.transaction(async (tx) => {
     const existing = await findOwnedPresentation(tx, userId, presentationId);
     if (!existing) return false;
+
+    // Every product must keep one sellable presentation (#340). Deleting the
+    // product is the explicit way to remove all of them.
+    const [siblings] = await tx
+      .select({ total: count() })
+      .from(presentations)
+      .where(eq(presentations.productId, existing.productId));
+    if (Number(siblings?.total ?? 0) <= 1) {
+      throw new AppError("PRODUCT_PRESENTATION_REQUIRED");
+    }
 
     const businessId = await businessIdOfProduct(tx, existing.productId);
     const before = {
@@ -444,24 +458,53 @@ export async function deletePresentationService(
   });
 }
 
-/** Presentation names per active product of the owner, for the products list. */
-export async function listPresentationNamesByProductService(
+/**
+ * Presentation summary per product of the owner, for the products list.
+ * `totalUnits` multiplies each capacity by its units per presentation, so a
+ * "Caja x6" counts as six base units in the catalog total. A missing capacity
+ * is not assumed as 0: it lowers `missingCapacityCount` and leaves the total
+ * partial instead.
+ */
+export async function listPresentationSummariesByProductService(
   userId: VerifiedUserId,
   db: Db = getDrizzleClient(),
-): Promise<Record<string, string[]>> {
+): Promise<PresentationSummaries> {
   const rows = await db
-    .select({ productId: presentations.productId, name: presentations.name })
+    .select({
+      productId: presentations.productId,
+      name: presentations.name,
+      unitsPerPresentation: presentations.unitsPerPresentation,
+      monthlyCapacity: presentations.monthlyCapacity,
+    })
     .from(presentations)
     .innerJoin(products, eq(presentations.productId, products.id))
     .innerJoin(businesses, eq(products.businessId, businesses.id))
     .where(eq(businesses.ownerUserId, userId))
     .orderBy(presentations.createdAt, presentations.id);
 
-  const names: Record<string, string[]> = {};
+  const summaries: PresentationSummaries = {};
   for (const row of rows) {
-    (names[row.productId] ??= []).push(row.name);
+    const summary = (summaries[row.productId] ??= {
+      names: [],
+      totalUnits: null,
+      missingCapacityCount: 0,
+    });
+    summary.names.push(row.name);
+
+    if (row.monthlyCapacity === null) {
+      summary.missingCapacityCount += 1;
+      continue;
+    }
+
+    const units = new Decimal(row.monthlyCapacity).times(
+      new Decimal(row.unitsPerPresentation),
+    );
+    summary.totalUnits =
+      summary.totalUnits === null
+        ? units.toString()
+        : new Decimal(summary.totalUnits).plus(units).toString();
   }
-  return names;
+  return summaries;
 }
 
 /** True when a presentation of any product uses the supply as packaging. */

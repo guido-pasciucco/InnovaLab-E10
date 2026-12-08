@@ -1,13 +1,15 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { getDrizzleClient, type Db } from "@/lib/db/client";
+import { presentations } from "@/lib/db/business/table";
+import { eq } from "drizzle-orm";
 
 import { createUser, deleteUser, type CreatedUser } from "../../tests/support/factories/user";
 import { loadTestEnv } from "../../tests/support/test-env";
 import { addPeriodCostLineService } from "./business-cost";
 import { getBreakEvenService } from "./break-even";
 import { getCostDistributionService } from "./cost-distribution";
-import { createPresentationService } from "./presentations";
+import { createPresentationService, updatePresentationService } from "./presentations";
 import { getPricingService, saveDefaultMarkupPercentService } from "./pricing";
 import { createProductService } from "./products";
 import { listSaleRowsService } from "./sale-rows";
@@ -71,15 +73,18 @@ async function arrangeAlfajor(user: CreatedUser, boxPrice = "300.00") {
     user.id,
     {
       name: "Alfajor",
-      monthlyCapacity: 999,
       yieldQuantity: "10",
       recipe: [{ supplyId: flourRow.id, quantity: "1", unit: "kg" }],
     },
     db,
   );
-  await createPresentationService(
+  const [defaultPresentation] = await db
+    .select()
+    .from(presentations)
+    .where(eq(presentations.productId, product.id));
+  await updatePresentationService(
     user.id,
-    product.id,
+    defaultPresentation!.id,
     { name: "Unidad", unitsPerPresentation: "1", monthlyCapacity: 100, packaging: [] },
     db,
   );
@@ -105,7 +110,8 @@ describe("sale rows for presentations", () => {
     await arrangeAlfajor(user);
 
     const saleRows = await listSaleRowsService(user.id, db);
-    expect(saleRows.map((row) => [row.name, row.variableUnit, row.capacity])).toEqual([
+    expect(saleRows.skipped).toEqual([]);
+    expect(saleRows.rows.map((row) => [row.name, row.variableUnit, row.capacity])).toEqual([
       ["Alfajor · Unidad", "100", 100],
       ["Alfajor · Caja x6", "900", 50],
     ]);
@@ -173,35 +179,6 @@ describe("sale rows for presentations", () => {
     expect(breakEven.rows).toMatchObject([
       { name: "Alfajor · Unidad", breakEvenUnits: "37.5000", breakEvenUnitsWhole: "38" },
       { name: "Alfajor · Caja x6", breakEvenUnits: "18.7500", breakEvenUnitsWhole: "19" },
-    ]);
-  });
-
-  it("keeps a product without presentations as a single row", async () => {
-    const user = await makeUser();
-    const supply = await createSupplyService(
-      user.id,
-      { ...flour, name: "Mezcla", purchasePrice: "500.00" },
-      db,
-    );
-    await createProductService(
-      user.id,
-      {
-        name: "Budín",
-        monthlyCapacity: 20,
-        yieldQuantity: "1",
-        recipe: [{ supplyId: supply.id, quantity: "1", unit: "kg" }],
-      },
-      db,
-    );
-
-    const distribution = await getCostDistributionService(user.id, {}, db);
-    expect(distribution.rows).toMatchObject([
-      {
-        name: "Budín",
-        presentationId: null,
-        capacity: 20,
-        variableUnit: "500.00",
-      },
     ]);
   });
 });

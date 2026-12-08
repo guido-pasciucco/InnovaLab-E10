@@ -103,6 +103,20 @@ export function CostDistributionScreen({ view, hasProducts }: CostDistributionSc
           </div>
         )}
 
+        {view.skippedNotices.length > 0 && (
+          <div
+            role="status"
+            className="space-y-1.5 rounded-[16px] bg-warning-subtle p-4 text-sm text-fg"
+          >
+            <p className="font-semibold">Algunos productos quedaron fuera del cálculo</p>
+            <ul className="space-y-1.5 text-fg-muted">
+              {view.skippedNotices.map((notice, index) => (
+                <li key={index}>{notice}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <section
           aria-labelledby="cost-distribution-heading"
           className="space-y-4 rounded-3xl bg-surface p-5 shadow-sm sm:p-6"

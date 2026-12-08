@@ -219,7 +219,10 @@ function ProductBlock({
     .filter((presentation) => text(presentation.fields.productId) === product.id)
     .map((presentation) => text(presentation.fields.name))
     .filter((name): name is string => name !== null);
-  const markup = text(product.fields.markupPercent);
+  const markupPresentation = state.presentations.find(
+    (presentation) => text(presentation.fields.productId) === product.id,
+  );
+  const markup = text(markupPresentation?.fields.markupPercent);
   const recipeCount = state.recipe.filter(
     (line) => line.productId === product.id,
   ).length;
@@ -238,17 +241,11 @@ function ProductBlock({
         </p>
       </div>
 
-      <dl className="grid gap-2 sm:grid-cols-3">
+      <dl className="grid gap-2 sm:grid-cols-2">
         <div className="rounded-2xl border border-border-default bg-surface px-3 py-2.5 text-sm">
           <dt className="text-xs font-semibold text-fg-muted">Rendimiento</dt>
           <dd className="mt-0.5 font-semibold tabular-nums text-fg">
             {yieldLabel(product.fields.yieldQuantity)}
-          </dd>
-        </div>
-        <div className="rounded-2xl border border-border-default bg-surface px-3 py-2.5 text-sm">
-          <dt className="text-xs font-semibold text-fg-muted">Capacidad mensual</dt>
-          <dd className="mt-0.5 font-semibold tabular-nums text-fg">
-            {capacityLabel(product.fields.monthlyCapacity)}
           </dd>
         </div>
         <div className="rounded-2xl border border-border-default bg-surface px-3 py-2.5 text-sm">

@@ -135,7 +135,6 @@ describe("change log contract probes", () => {
     const supply = await createSupplyService(user.id, supplyInput, db);
     const input = {
       name: "Pan flauta",
-      monthlyCapacity: null,
       yieldQuantity: "12",
       recipe: [{ supplyId: supply.id, quantity: "250", unit: "g" }],
     };

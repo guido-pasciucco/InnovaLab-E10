@@ -33,6 +33,7 @@ export default async function InicioPage() {
     products,
     periodCostLineCount: periodCosts.lines.length,
     pricingRows: pricing.rows,
+    skipped: pricing.skipped,
     breakEven,
   });
   const userName = identity.displayName.trim();
@@ -167,6 +168,11 @@ function taskLink(task: HomePendingTask): { href: string; label: string } {
       return { href: "/supplies", label: "Cargar tus insumos y packaging" };
     case "createFirstProduct":
       return { href: "/products", label: "Crear tu primer producto y su receta" };
+    case "addPresentations":
+      return {
+        href: "/products",
+        label: `Agregar presentaciones a ${plural(task.count, "producto", "productos")} para que entre en el cálculo`,
+      };
     case "completeRecipes":
       return {
         href: "/products",
@@ -182,7 +188,7 @@ function taskLink(task: HomePendingTask): { href: string; label: string } {
     case "loadCapacity":
       return {
         href: task.href,
-        label: `Cargar la capacidad mensual de ${plural(task.count, "producto", "productos")}`,
+        label: `Cargar la capacidad mensual de ${plural(task.count, "presentación", "presentaciones")}`,
       };
     case "loadMarkup":
       return {

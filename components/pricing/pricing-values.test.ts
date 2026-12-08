@@ -13,8 +13,8 @@ function row(overrides: Partial<PricingRow> = {}): PricingRow {
   return {
     rowId: "product-1",
     productId: "product-1",
-    presentationId: null,
-    editHref: "/products",
+    presentationId: "presentation-1",
+    editHref: "/products/presentations",
     name: "Pan flauta",
     capacity: 120,
     variableUnit: "15.63",
@@ -38,6 +38,7 @@ function pricing(overrides: Partial<Pricing> = {}): Pricing {
     totalExpenses: "120000.00",
     defaultMarkupPercent: "30.00",
     rows: [row()],
+    skipped: [],
     ...overrides,
   };
 }
@@ -136,6 +137,18 @@ describe("pricing values", () => {
 
   it("has no banner when the distribution is ready", () => {
     expect(toPricingView(pricing()).banner).toBeNull();
+  });
+
+  it("carries the notice of every product left out of the calculation", () => {
+    const notice =
+      "El producto Alfajor no tiene presentaciones y no se incluyó en el cálculo. Agregale una presentación.";
+
+    expect(toPricingView(pricing()).skippedNotices).toEqual([]);
+    expect(
+      toPricingView(
+        pricing({ skipped: [{ productId: "alfajor", productName: "Alfajor", notice }] }),
+      ).skippedNotices,
+    ).toEqual([notice]);
   });
 
   it("keeps the period label deterministic", () => {

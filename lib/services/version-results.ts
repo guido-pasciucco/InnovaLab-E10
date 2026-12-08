@@ -65,7 +65,12 @@ export function deriveVersionResults(
       catalog,
       presentations,
     );
-    const markup = asText(product.fields.markupPercent) || defaultMarkup;
+    // The own markup lives on the presentation (#340), so the first one of the
+    // product is the one the pricing row would read.
+    const markupPresentation = state.presentations.find(
+      (presentation) => asText(presentation.fields.productId) === product.id,
+    );
+    const markup = asText(markupPresentation?.fields.markupPercent) || defaultMarkup;
     const priced = derived.costs ? suggestPrice(derived.costs.unitCost, markup) : null;
 
     return {

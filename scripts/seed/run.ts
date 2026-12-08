@@ -4,7 +4,11 @@ import { cuitCheckDigit } from "@/lib/schemas/suppliers/cuit";
 import type { VerifiedUserId } from "@/lib/services/auth";
 import { addPeriodCostLineService } from "@/lib/services/business-cost";
 import { closeDb } from "@/lib/services/db";
-import { createPresentationService } from "@/lib/services/presentations";
+import {
+  createPresentationService,
+  getProductPresentationsService,
+  updatePresentationService,
+} from "@/lib/services/presentations";
 import { createProductService } from "@/lib/services/products";
 import { saveDefaultMarkupPercentService } from "@/lib/services/pricing";
 import {
@@ -67,11 +71,24 @@ async function seedCatalog(userId: VerifiedUserId, catalog: SeedCatalog): Promis
   for (const product of catalog.products) {
     const created = await createProductService(userId, {
       name: product.name,
-      monthlyCapacity: product.monthlyCapacity,
       yieldQuantity: product.yieldQuantity,
       recipe: toLines(product.recipe),
     });
-    for (const presentation of product.presentations) {
+
+    // The product starts with the default "Unidad" presentation (#340). Seed
+    // data assigns the planned capacity to each real commercial presentation.
+    const createdView = await getProductPresentationsService(userId, created.id);
+    const defaultPresentation = createdView?.presentations[0];
+    const [firstPresentation, ...restPresentations] = product.presentations;
+    if (!defaultPresentation || !firstPresentation) {
+      continue;
+    }
+
+    await updatePresentationService(userId, defaultPresentation.id, {
+      ...firstPresentation,
+      packaging: toLines(firstPresentation.packaging),
+    });
+    for (const presentation of restPresentations) {
       await createPresentationService(userId, created.id, {
         ...presentation,
         packaging: toLines(presentation.packaging),
