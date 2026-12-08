@@ -12,7 +12,13 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-import { MAX_ROUND_COUNT, MAX_ROUND_HOURS, MIN_ROUND_COUNT, MIN_ROUND_HOURS } from "@/lib/schemas/tenders/fields";
+import {
+  MAX_ROUND_COUNT,
+  MAX_ROUND_HOURS,
+  MIN_ROUND_COUNT,
+  MIN_ROUND_HOURS,
+} from "@/lib/schemas/tenders/fields";
+import type { TenderDraftItem } from "@/lib/schemas/tenders/publish";
 
 import { profiles } from "../profile/table";
 import { suppliers } from "../suppliers/table";
@@ -226,7 +232,7 @@ export type TenderDraftContent = {
   roundHours: string;
   roundCount: string;
   decrementPercent: string;
-  items: { supplyId: string; quantity: string; specs: string; startingPrice: string }[];
+  items: TenderDraftItem[];
   // Linked suppliers the emprendedor unticked; suppliers registered later
   // start invited, as on a new form.
   excludedSupplierIds: string[];
