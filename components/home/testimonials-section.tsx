@@ -1,5 +1,5 @@
 import { StarIcon } from "./icons";
-import { container, eyebrow, sectionLead, sectionTitle } from "./styles";
+import { container, eyebrow, section, sectionLead, sectionTitle } from "./styles";
 
 type Testimonial = {
   quote: string;
@@ -41,7 +41,7 @@ export function TestimonialsSection() {
     <section
       id="testimonios"
       aria-labelledby="testimonials-title"
-      className="scroll-mt-36 py-16 sm:py-20"
+      className={`scroll-mt-36 ${section}`}
     >
       <div className={container}>
         <div className="mx-auto max-w-3xl text-center">

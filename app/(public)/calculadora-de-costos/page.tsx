@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { FaqSection, type FaqItem } from "@/components/home/faq-section";
 import { FinalCta } from "@/components/home/final-cta";
 import { destinationHref, functionalityPages } from "@/components/home/navigation";
+import { TestimonialsSection } from "@/components/home/testimonials-section";
 import { BreakEvenExample } from "@/components/public/break-even-example";
 import { CalculatorHero } from "@/components/public/calculator-hero";
 import { CalculatorSteps } from "@/components/public/calculator-steps";
@@ -42,6 +43,7 @@ export default async function CalculatorPage() {
       <CalculatorHero ctaHref={ctaHref} />
       <CalculatorSteps ctaHref={ctaHref} />
       <BreakEvenExample />
+      <TestimonialsSection />
       <FaqSection
         title="Preguntas sobre la calculadora"
         lead="Lo que suele preguntarse quien empieza a cargar sus costos."

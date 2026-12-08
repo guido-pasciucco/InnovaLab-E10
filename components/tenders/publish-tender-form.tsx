@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 
 import Link from "next/link";
-import { startTransition, useActionState, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { startTransition, useActionState, useState, type FormEvent, type ReactNode } from "react";
 
 import { discardTenderDraft, publishTender, saveTenderDraft } from "@/app/(business)/licitaciones/actions";
 import { FormBanner } from "@/components/ui/page-shell";
@@ -128,13 +128,13 @@ export function PublishTenderForm({
   }
 
   function onRoundFieldChange(key: "roundHours" | "roundCount", value: string) {
+    const nextHours = key === "roundHours" ? value : roundHours;
+    const nextCount = key === "roundCount" ? value : roundCount;
     if (key === "roundHours") setRoundHours(value);
     else setRoundCount(value);
-  }
 
-  useEffect(() => {
-    const hoursMessage = integerFieldMessage(roundHoursField, roundHours);
-    const countMessage = integerFieldMessage(roundCountField, roundCount);
+    const hoursMessage = integerFieldMessage(roundHoursField, nextHours);
+    const countMessage = integerFieldMessage(roundCountField, nextCount);
     setErrors((current) => {
       if (current.roundHours === hoursMessage && current.roundCount === countMessage) return current;
       const next = { ...current };
@@ -144,7 +144,7 @@ export function PublishTenderForm({
       else delete next.roundCount;
       return next;
     });
-  }, [roundHours, roundCount]);
+  }
 
   function onSaveDraft() {
     const payload: TenderDraftFormValues = {

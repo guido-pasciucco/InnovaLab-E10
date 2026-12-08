@@ -163,14 +163,13 @@ export function SiteHeader({ isSignedIn }: SiteHeaderProps) {
           >
             {isSignedIn ? "Ir a mi negocio" : "Iniciar sesión"}
           </Link>
-          <Link
-            href={destinationHref(cta.destination, isSignedIn)}
-            className={`${primaryButtonSmall} hidden sm:inline-flex`}
-          >
-            <span className="hidden lg:inline">{cta.label}</span>
-            <span className="lg:hidden">Empezar</span>
-            <ArrowRightIcon className="h-4 w-4" />
-          </Link>
+          <span className="hidden sm:block">
+            <Link href={destinationHref(cta.destination, isSignedIn)} className={primaryButtonSmall}>
+              <span className="hidden lg:inline">{cta.label}</span>
+              <span className="lg:hidden">Empezar</span>
+              <ArrowRightIcon className="h-4 w-4" />
+            </Link>
+          </span>
 
           <Button variant="ghost" size="md"
             type="button"
