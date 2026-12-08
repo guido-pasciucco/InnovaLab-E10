@@ -35,7 +35,7 @@ export function ProductRecipe({ product, onEdit }: ProductRecipeProps) {
         <h3 className="text-base font-semibold text-fg">Insumos y cantidades</h3>
       </header>
 
-      <div className="overflow-x-auto rounded-[16px] border border-border-default">
+      <div className="overflow-x-auto rounded-2xl border border-border-default bg-surface-tint">
         <table className="w-full text-left text-sm">
           <thead className="bg-surface-tint">
             <tr className="border-b border-border-default">
@@ -65,7 +65,7 @@ export function ProductRecipe({ product, onEdit }: ProductRecipeProps) {
       </div>
 
       <dl className="grid gap-2 sm:grid-cols-2">
-        <div className="rounded-[14px] border border-border-default bg-surface px-3 py-2.5 text-sm">
+        <div className="rounded-2xl border border-border-default bg-surface px-3 py-2.5 text-sm">
           <dt className="text-xs font-semibold text-fg-muted">Rendimiento</dt>
           <dd className="mt-0.5 font-semibold text-fg">
             {product.yieldQuantity === null
@@ -73,7 +73,7 @@ export function ProductRecipe({ product, onEdit }: ProductRecipeProps) {
               : `${product.yieldQuantity} ${product.yieldQuantity === "1" ? "unidad" : "unidades"}`}
           </dd>
         </div>
-        <div className="rounded-[14px] border border-border-default bg-surface px-3 py-2.5 text-sm">
+        <div className="rounded-2xl border border-border-default bg-surface px-3 py-2.5 text-sm">
           <dt className="text-xs font-semibold text-fg-muted">Capacidad mensual</dt>
           <dd className="mt-0.5 font-semibold text-fg">{capacityLabel}</dd>
         </div>

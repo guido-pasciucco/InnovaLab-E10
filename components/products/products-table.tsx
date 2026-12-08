@@ -30,7 +30,7 @@ export function ProductsTable({
 }: ProductsTableProps) {
   if (products.length === 0) {
     return (
-      <div className="rounded-2xl bg-surface p-6 text-center shadow-sm">
+      <div className="rounded-2xl border border-border-default bg-surface p-6 text-center shadow-sm">
         {searchActive ? (
           <>
             <p className="text-fg-muted">No encontramos productos con esa búsqueda.</p>
@@ -52,7 +52,7 @@ export function ProductsTable({
     <div className="max-w-full overflow-x-auto rounded-2xl border border-border-default bg-surface shadow-sm">
       <table className="w-full min-w-[760px] text-left text-sm">
         <thead>
-          <tr className="border-b border-border-control">
+          <tr className="border-b border-border-control bg-surface-tint">
             <th scope="col" className="min-w-48 px-3 py-2.5 text-xs font-semibold tracking-wide text-fg-muted uppercase">
               Nombre
             </th>
@@ -80,10 +80,10 @@ export function ProductsTable({
           {products.map((product) => (
             <tr key={product.id} className="border-b border-border-default transition-colors last:border-0 hover:bg-surface-tint/70">
               <td className="min-w-48 px-3 py-2.5 font-medium text-fg">{product.name}</td>
-              <td className="px-3 py-2.5 whitespace-nowrap text-fg-muted">
+              <td className="px-3 py-2.5 whitespace-nowrap tabular-nums text-fg-muted">
                 {formatMonthlyCapacity(product.monthlyCapacity)}
               </td>
-              <td className="px-3 py-2.5 whitespace-nowrap text-fg-muted">
+              <td className="px-3 py-2.5 whitespace-nowrap tabular-nums text-fg-muted">
                 {product.recipe.length === 1
                   ? "1 insumo"
                   : `${product.recipe.length} insumos`}

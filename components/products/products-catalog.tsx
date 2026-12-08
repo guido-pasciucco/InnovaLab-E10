@@ -17,6 +17,9 @@ type ProductsCatalogProps = {
   presentationNames?: Readonly<Record<string, string[]>>;
 };
 
+const PRODUCT_CATALOG_BASE =
+  "min-w-0 space-y-3.5 rounded-2xl border border-border-default bg-surface p-4 shadow-sm sm:p-5";
+
 // Client wrapper that mirrors the supplies catalog: the section owns the list,
 // the search and the modals, so the form never renders inline below the table.
 export function ProductsCatalog({
@@ -30,6 +33,7 @@ export function ProductsCatalog({
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ProductItem | null>(null);
   const [isDeleting, startDelete] = useTransition();
 
   const query = normalizeForSearch(search);
@@ -89,9 +93,18 @@ export function ProductsCatalog({
     setStatus(editing ? "Producto actualizado." : "Producto guardado en tu catálogo.");
   };
 
+  // Borrar pide confirmación en modal antes de llamar la action (UI-08).
   const handleDelete = (product: ProductItem) => {
-    if (!confirm(`¿Borrar «${product.name}» y su receta?`)) return;
+    setPendingDelete(product);
+    setStatus(null);
+    setError(null);
+  };
 
+  const confirmDelete = () => {
+    const product = pendingDelete;
+    if (!product) return;
+
+    setPendingDelete(null);
     setStatus(null);
     setError(null);
 
@@ -119,11 +132,11 @@ export function ProductsCatalog({
   const formTitle = `${editing ? "Editar" : "Nuevo"} producto`;
 
   return (
-    <div className="min-w-0 space-y-3.5">
+    <div className={PRODUCT_CATALOG_BASE}>
       {error && (
         <p
           role="alert"
-          className="rounded-[16px] bg-danger-subtle px-4 py-3 text-sm font-medium text-danger"
+          className="rounded-2xl bg-danger-subtle px-4 py-3 text-sm font-medium text-danger"
         >
           {error}
         </p>
@@ -132,7 +145,7 @@ export function ProductsCatalog({
       {status && (
         <p
           role="status"
-          className="rounded-[16px] bg-success-subtle px-4 py-3 text-sm font-medium text-success"
+          className="rounded-2xl bg-success-subtle px-4 py-3 text-sm font-medium text-success"
         >
           {status}
         </p>
@@ -209,6 +222,35 @@ export function ProductsCatalog({
             product={viewing}
             onEdit={() => handleEdit(viewing)}
           />
+        </CatalogModal>
+      )}
+
+      {pendingDelete && (
+        <CatalogModal
+          title={`¿Borrar «${pendingDelete.name}»?`}
+          description="Se va a borrar el producto y su receta del catálogo. Esta acción no se puede deshacer."
+          onClose={() => setPendingDelete(null)}
+        >
+          <div className="flex flex-wrap justify-end gap-3">
+            <Button
+              variant="outline"
+              size="md"
+              type="button"
+              onClick={() => setPendingDelete(null)}
+              disabled={isDeleting}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="danger"
+              size="md"
+              type="button"
+              onClick={confirmDelete}
+              disabled={isDeleting}
+            >
+              {isDeleting ? "Borrando…" : "Borrar producto"}
+            </Button>
+          </div>
         </CatalogModal>
       )}
     </div>
