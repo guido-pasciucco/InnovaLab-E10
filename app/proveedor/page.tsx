@@ -40,7 +40,12 @@ export default async function SupplierPanelPage() {
       <SupplierNotices notices={notices} />
       {emprendedores.length === 0 && (
         <Card>
-          <p className="text-sm text-fg-muted">Todavía no estás vinculado con ningún emprendedor.</p>
+          <div className="rounded-2xl border border-border-default bg-surface-tint px-4 py-8 text-center">
+            <p className="text-sm text-fg-muted">Todavía no estás vinculado con ningún emprendedor.</p>
+            <p className="mt-1 text-xs text-fg-muted">
+              Cuando alguien te invite, sus licitaciones van a aparecer acá.
+            </p>
+          </div>
         </Card>
       )}
       {emprendedores.map((emprendedor) => {
@@ -48,23 +53,25 @@ export default async function SupplierPanelPage() {
         return (
           <Card key={emprendedor.ownerUserId} title={emprendedor.ownerName} id={`emp-${emprendedor.ownerUserId}`}>
             {own.length === 0 ? (
-              <p className="text-sm text-fg-muted">Todavía no te invitó a ninguna licitación.</p>
+              <p className="rounded-xl border border-border-default bg-surface-tint px-3.5 py-2.5 text-sm text-fg-muted">
+                Todavía no te invitó a ninguna licitación.
+              </p>
             ) : (
               <ul className="divide-y divide-border-default">
                 {own.map((tender) => (
-                  <li key={tender.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+                  <li key={tender.id} className="flex flex-col gap-2 py-3 transition-colors hover:bg-surface-tint/70 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <Link
                         href={`/proveedor/licitaciones/${tender.id}`}
-                        className="text-base font-semibold text-brand-green-700 underline"
+                        className="rounded-md text-base font-semibold text-brand-green-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                       >
                         Licitación N° {tender.number}
                       </Link>
-                      <p className="text-sm text-fg-muted">
+                      <p className="text-sm tabular-nums text-fg-muted">
                         Del {formatDateTime(tender.startsAt)} al {formatDateTime(tender.endsAt)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 text-sm text-fg-muted">
+                    <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
                       {roundLabel(tender.currentRound, tender.roundCount)}
                       <PhaseBadge phase={tender.phase} />
                     </div>

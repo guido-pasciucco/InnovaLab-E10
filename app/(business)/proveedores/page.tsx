@@ -15,6 +15,12 @@ const STATUS_LABEL: Record<SupplierInviteStatus, string> = {
   expired: "Vencido",
 };
 
+const STATUS_CLASS: Record<SupplierInviteStatus, string> = {
+  pending: "border-warning/30 bg-warning-subtle text-warning",
+  used: "border-success/20 bg-success-subtle text-success",
+  expired: "border-border-default bg-surface-tint text-fg-muted",
+};
+
 // The emprendedor's suppliers (RN-05, RN-22, RN-23): the ones linked to them
 // and the personal links they generated. Data filtered by the session user.
 export default async function SuppliersPage() {
@@ -40,11 +46,16 @@ export default async function SuppliersPage() {
 
       <Card title={`Tus proveedores (${suppliers.length})`} id="proveedores">
         {suppliers.length === 0 ? (
-          <p className="text-sm text-fg-muted">Todavía no tenés proveedores registrados.</p>
+          <div className="rounded-2xl border border-border-default bg-surface-tint px-4 py-8 text-center">
+            <p className="text-sm text-fg-muted">Todavía no tenés proveedores registrados.</p>
+            <p className="mt-1 text-xs text-fg-muted">
+              Generá un enlace de invitación y compartilo con tu proveedor.
+            </p>
+          </div>
         ) : (
           <ul className="divide-y divide-border-default">
             {suppliers.map((supplier) => (
-              <li key={supplier.userId} className="py-3 text-sm">
+              <li key={supplier.userId} className="py-3 text-sm transition-colors hover:bg-surface-tint/70">
                 <p className="font-semibold text-fg">{supplier.businessName}</p>
                 <p className="text-fg-muted">
                   CUIT {formatCuit(supplier.cuit)} · {supplier.contactName} · {supplier.phone} · {supplier.email}
@@ -58,27 +69,34 @@ export default async function SuppliersPage() {
 
       <Card title="Enlaces generados" id="enlaces">
         {invites.length === 0 ? (
-          <p className="text-sm text-fg-muted">Todavía no generaste enlaces.</p>
+          <div className="rounded-2xl border border-border-default bg-surface-tint px-4 py-8 text-center">
+            <p className="text-sm text-fg-muted">Todavía no generaste enlaces.</p>
+            <p className="mt-1 text-xs text-fg-muted">El primero aparece acá apenas lo crees.</p>
+          </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-fg-muted">
-                <tr>
-                  <th scope="col" className="py-2 pr-4 font-medium">Para</th>
-                  <th scope="col" className="py-2 pr-4 font-medium">Generado</th>
-                  <th scope="col" className="py-2 pr-4 font-medium">Vence</th>
-                  <th scope="col" className="py-2 font-medium">Estado</th>
+          <div className="overflow-x-auto rounded-2xl border border-border-default">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-border-default bg-surface-tint text-xs font-semibold tracking-wide text-fg-muted uppercase">
+                  <th scope="col" className="px-3 py-2.5">Para</th>
+                  <th scope="col" className="px-3 py-2.5 whitespace-nowrap">Generado</th>
+                  <th scope="col" className="px-3 py-2.5 whitespace-nowrap">Vence</th>
+                  <th scope="col" className="px-3 py-2.5">Estado</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-default">
                 {invites.map((invite) => (
-                  <tr key={invite.id}>
-                    <td className="py-2 pr-4 text-fg">{invite.label}</td>
-                    <td className="py-2 pr-4 text-fg-muted">{formatDateTime(invite.createdAt)}</td>
-                    <td className="py-2 pr-4 text-fg-muted">{formatDateTime(invite.expiresAt)}</td>
-                    <td className="py-2 text-fg">
-                      {STATUS_LABEL[invite.status]}
-                      {invite.supplierBusinessName && ` por ${invite.supplierBusinessName}`}
+                  <tr key={invite.id} className="transition-colors hover:bg-surface-tint/70">
+                    <td className="px-3 py-3 text-fg">{invite.label}</td>
+                    <td className="px-3 py-3 whitespace-nowrap tabular-nums text-fg-muted">{formatDateTime(invite.createdAt)}</td>
+                    <td className="px-3 py-3 whitespace-nowrap tabular-nums text-fg-muted">{formatDateTime(invite.expiresAt)}</td>
+                    <td className="px-3 py-3 text-fg">
+                      <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${STATUS_CLASS[invite.status]}`}>
+                        {STATUS_LABEL[invite.status]}
+                      </span>
+                      {invite.supplierBusinessName && (
+                        <span className="ml-2 text-xs text-fg-muted">por {invite.supplierBusinessName}</span>
+                      )}
                     </td>
                   </tr>
                 ))}

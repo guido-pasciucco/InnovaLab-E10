@@ -46,7 +46,7 @@ export function InviteLinkForm() {
       </form>
       <FormBanner message={formError} />
       {created && (
-        <div className="space-y-2 rounded-2xl border border-border-default p-4" aria-live="polite">
+        <div className="space-y-2 rounded-2xl border border-border-default bg-surface-tint p-4" aria-live="polite">
           <p className="text-sm text-fg">
             Enlace para <strong>{created.label}</strong>. Copialo ahora: por seguridad no se vuelve a mostrar.
             Sirve una sola vez y vence el {formatDateTime(created.expiresAt)}.
@@ -56,13 +56,13 @@ export function InviteLinkForm() {
               readOnly
               value={created.link}
               aria-label="Enlace de invitación"
-              className="min-h-11 w-full rounded-[10px] border border-border-control bg-surface-tint px-3 text-sm text-fg"
+              className="min-h-11 w-full rounded-xl border border-border-control bg-surface px-3 text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               onFocus={(event) => event.currentTarget.select()}
             />
-            <Button variant="ghost" size="md"
+            <Button variant="outline" size="md"
               type="button"
               onClick={() => copy(created.link)}
-              className="min-h-11! shrink-0! rounded-[14px]! px-5! text-sm! font-semibold! text-brand-green-700! hover:bg-brand-green-50! focus-visible:outline-2! focus-visible:outline-focus!"
+              className="min-h-11! shrink-0! rounded-xl! px-5!"
             >
               {copied ? "Copiado" : "Copiar enlace"}
             </Button>

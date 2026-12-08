@@ -43,7 +43,12 @@ export default async function SupplierInvitePage({ params, searchParams }: Invit
     return (
       <PageShell title="Invitación de proveedor" links={[{ href: "/login", label: "Ingresar" }]}>
         <Card>
-          <FormBanner message={error ?? ERROR_CATALOG.SUPPLIER_INVITE_INVALID.message} />
+          <div className="rounded-2xl border border-border-default bg-surface-tint px-4 py-6 text-center">
+            <FormBanner message={error ?? ERROR_CATALOG.SUPPLIER_INVITE_INVALID.message} />
+            <p className="mt-2 text-sm text-fg-muted">
+              Pedile a quien te invitó que genere un enlace nuevo.
+            </p>
+          </div>
         </Card>
       </PageShell>
     );
@@ -68,9 +73,12 @@ export default async function SupplierInvitePage({ params, searchParams }: Invit
           <SupplierRegistrationForm token={token} ownerName={invite.ownerName} mode="profile" />
         ) : (
           <>
-            <p className="text-sm text-fg">
+            <p className="rounded-2xl border border-border-default bg-surface-tint px-3.5 py-2.5 text-sm text-fg">
               ¿Ya tenés cuenta de proveedor?{" "}
-              <Link href={loginHref} className="font-semibold text-brand-green-700 underline">
+              <Link
+                href={loginHref}
+                className="rounded font-semibold text-brand-green-700 underline underline-offset-2 hover:text-brand-green-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
                 Ingresá con ella
               </Link>{" "}
               y te traemos de vuelta acá para vincularte.

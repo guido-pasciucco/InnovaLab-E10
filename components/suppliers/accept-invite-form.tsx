@@ -12,12 +12,12 @@ export function AcceptInviteForm({ token, ownerName }: { token: string; ownerNam
   return (
     <form onSubmit={onSubmit} className="space-y-3">
       <input type="hidden" name="token" value={token} />
-      <p className="text-sm text-fg">
-        Ya tenés cuenta de proveedor. Vinculate con {ownerName} para ver sus licitaciones; no tenés que volver a cargar
-        tus datos.
+      <p className="rounded-2xl border border-border-default bg-surface-tint px-4 py-3 text-sm text-fg">
+        Ya tenés cuenta de proveedor. Vinculate con <strong>{ownerName}</strong> para ver sus licitaciones; no tenés que
+        volver a cargar tus datos.
       </p>
       <FormBanner message={formError} />
-      <PrimaryButton type="submit" disabled={pending}>
+      <PrimaryButton type="submit" disabled={pending} className="w-full sm:w-auto">
         {pending ? "Vinculando…" : `Vincularme con ${ownerName}`}
       </PrimaryButton>
     </form>
