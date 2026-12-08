@@ -29,7 +29,7 @@ export function ResultTable({ caption, columns, rows, format }: ResultTableProps
           {rows.map((row, index) => (
             <tr key={index} className="border-t border-border-default">
               {columns.map((column) => (
-                <td key={column} className="px-3 py-2 text-fg">
+                <td key={column} className="px-3 py-2 tabular-nums text-fg">
                   {formatChartValue(row[column] as ChartRow[string], format)}
                 </td>
               ))}
