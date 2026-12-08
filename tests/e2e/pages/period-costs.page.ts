@@ -51,10 +51,12 @@ export class PeriodCostsPage {
   }
 
   async deleteLine(concept: string): Promise<void> {
-    this.page.once("dialog", (dialog) => dialog.accept());
     await this.page
       .getByRole("button", { name: `Borrar ${concept}`, exact: true })
       .click();
+    await expect(this.dialog).toBeVisible();
+    await this.dialog.getByRole("button", { name: "Borrar", exact: true }).click();
+    await expect(this.dialog).toHaveCount(0);
   }
 
   async expectSubtotal(text: string): Promise<void> {
