@@ -18,7 +18,7 @@ Prueba rápida: **¿la frase seguiría siendo verdad si el código se reescribie
 | [`flujos/`](flujos/) | Un archivo por flujo: recorrido, reglas y decisiones vigentes | Seguimiento de tareas |
 | [`decisiones-pendientes.md`](decisiones-pendientes.md) | Recolector único de todo lo que falta decidir | Decisiones ya tomadas |
 | [`producto/`](producto/) | [`agente/`](producto/agente/) es el corpus que indexa el chat con datos. El resto, como [`01-definiciones.md`](producto/01-definiciones.md), es el glosario de nombres del código, el esquema y las issues | Reglas de negocio: están en los flujos. El catálogo de vistas del chat está en [Chat con datos](flujos/chat-con-datos.md) |
-| [`decisiones.md`](decisiones.md) | Decisiones de negocio y técnica, resumidas y con fecha | Reglas que ya viven en un flujo |
+| [`adr.md`](adr.md) | Registro de decisiones (ADR) de negocio y técnica, con historial y reemplazos | Reglas que ya viven en un flujo |
 | [`dependencias/`](dependencias/) | Guías de dependencias, precisión del motor y material de apoyo | Reglas de negocio |
 | [`duda/`](duda/) | Material a evaluar: capturas de QA y diagramas | Decisión de borrado ya tomada |
 | [`bugs/ui-guidelines.md`](bugs/ui-guidelines.md) | Hallazgos técnicos de UI pendientes de valoración | Reglas de negocio |

@@ -1,6 +1,6 @@
-# Decisiones tomadas
+# ADR — Registro de decisiones
 
-Decisiones de negocio y de técnica, resumidas en un solo lugar. Cada fila tiene un ID estable, su tipo, la regla y por qué se tomó. Si una regla cambia, se agrega una línea nueva con qué cambió y se conserva la anterior; el historial de cuándo lo guarda git. Una fila que dejó de regir queda marcada al principio de su texto con la decisión que la reemplaza. No hay enlaces a otros documentos: el contenido está acá.
+Registro de decisiones de arquitectura (ADR, *Architecture Decision Record*) de negocio y de técnica, resumidas en un solo lugar. Cada fila tiene un ID estable, su tipo, la regla y por qué se tomó. Si una regla cambia, se agrega una línea nueva con qué cambió y se conserva la anterior; el historial de cuándo lo guarda git. Una fila que dejó de regir queda marcada al principio de su texto con la decisión que la reemplaza. No hay enlaces a otros documentos: el contenido está acá.
 
 ## Todas las decisiones
 
