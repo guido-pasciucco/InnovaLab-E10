@@ -1,8 +1,9 @@
-import { sql, type SQL } from "drizzle-orm";
+import { eq, sql, type SQL } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { ANALYST_VIEWS, type AnalystView } from "@/lib/analyst/views";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
+import { tenderDrafts, type TenderDraftContent } from "@/lib/db/tenders/table";
 
 import { seedAnalystData } from "../../tests/support/factories/analyst-data";
 import { createUser, deleteUser, type CreatedUser } from "../../tests/support/factories/user";
@@ -33,6 +34,7 @@ let userA: CreatedUser;
 let userB: CreatedUser;
 let idsA: Record<ViewName, string>;
 let idsB: Record<ViewName, string>;
+let supplierIds: string[] = [];
 
 beforeAll(async () => {
   process.env.DATABASE_URL = loadTestEnv().DATABASE_URL;
@@ -40,13 +42,18 @@ beforeAll(async () => {
   db = getDrizzleClient();
   userA = await createUser();
   userB = await createUser();
-  idsA = (await seedAnalystData(db, userA.id, "A")).ids;
-  idsB = (await seedAnalystData(db, userB.id, "B")).ids;
+  const seededA = await seedAnalystData(db, userA.id, "A");
+  const seededB = await seedAnalystData(db, userB.id, "B");
+  idsA = seededA.ids;
+  idsB = seededB.ids;
+  supplierIds = [seededA.supplierUserId, seededB.supplierUserId];
 });
 
 afterAll(async () => {
   try {
-    await Promise.allSettled([userA, userB].filter(Boolean).map((user) => deleteUser(user.id)));
+    await Promise.allSettled(
+      [userA, userB, ...supplierIds.map((id) => ({ id }))].filter((user) => user?.id).map((user) => deleteUser(user.id)),
+    );
     if (db) await db.$client.end();
   } finally {
     globalThis.__drizzleClient = undefined;
@@ -123,6 +130,84 @@ describe("analyst views", () => {
     `);
 
     expect(rows.map((row) => row.name)).toEqual([...VIEWS].sort());
+  });
+
+  // Columns that come from a join, compared with what seedAnalystData writes
+  // for user A. A broken join returns NULL or the wrong row and fails here.
+  it.each([
+    ["tender_items", "tender_number, supply_name", { tender_number: 1, supply_name: "Insumo A" }],
+    ["tender_invitations", "tender_number, supplier_name", { tender_number: 1, supplier_name: "Proveedor A" }],
+    [
+      "tender_offers",
+      "tender_number, supply_name, supplier_name",
+      { tender_number: 1, supply_name: "Insumo A", supplier_name: "Proveedor A" },
+    ],
+    [
+      "tender_awards",
+      "tender_number, supply_name, supplier_name",
+      { tender_number: 1, supply_name: "Insumo A", supplier_name: "Proveedor A" },
+    ],
+    [
+      "purchase_orders",
+      "tender_number, supplier_name, delivery_terms, payment_terms",
+      {
+        tender_number: 1,
+        supplier_name: "Proveedor A",
+        delivery_terms: "Retiro en el local",
+        payment_terms: "Contra entrega",
+      },
+    ],
+    ["purchase_order_lines", "order_number, supply_name", { order_number: 1, supply_name: "Insumo A" }],
+    ["tender_drafts", "round_hours, round_count, decrement_percent", { round_hours: "6", round_count: "2", decrement_percent: "10" }],
+    ["tender_draft_items", "supply_name, specs", { supply_name: "Insumo A", specs: null }],
+  ] as const)("returns the joined columns of %s", async (view, columns, expected) => {
+    const rows = await asAnalyst(userA.id, sql.raw(`select ${columns} from analyst.${view}`));
+
+    expect(rows).toEqual([expected]);
+  });
+
+  it("returns NULL supply_name when the draft points at another user's supply", async () => {
+    const [saved] = await db
+      .select({ content: tenderDrafts.content })
+      .from(tenderDrafts)
+      .where(eq(tenderDrafts.ownerUserId, userA.id));
+    const original = saved.content;
+
+    try {
+      await db
+        .update(tenderDrafts)
+        .set({
+          content: {
+            ...original,
+            items: [
+              { supplyId: idsB.supplies, quantity: "1", specs: "", startingPrice: "50" },
+              { supplyId: "not-a-uuid", quantity: "1", specs: "detalle", startingPrice: "1" },
+            ],
+          },
+        })
+        .where(eq(tenderDrafts.ownerUserId, userA.id));
+
+      const rows = await asAnalyst(
+        userA.id,
+        sql`select id, supply_name, specs from analyst.tender_draft_items order by id`,
+      );
+
+      expect(rows).toEqual([{ id: idsB.supplies, supply_name: null, specs: null }]);
+
+      await db.execute(sql`
+        update public.tender_drafts
+        set content = jsonb_set(content, '{items}', '{"supplyId":"nope"}'::jsonb)
+        where owner_user_id = ${userA.id}
+      `);
+      const broken = await asAnalyst(userA.id, sql`select id from analyst.tender_draft_items`);
+
+      expect(broken).toEqual([]);
+    } finally {
+      await db
+        .update(tenderDrafts)
+        .set({ content: original satisfies TenderDraftContent })
+        .where(eq(tenderDrafts.ownerUserId, userA.id));
+    }
   });
 });
 

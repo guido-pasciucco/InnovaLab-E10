@@ -95,7 +95,13 @@ function QueryBlock({ query }: { query: QueryView }) {
         <details className={detailsClass}>
           <summary className={summaryClass}>Ver los datos</summary>
           <div className="space-y-2 pb-2">
-            <ResultTable caption="Datos de la consulta" columns={query.columns} rows={query.rows} format="number" />
+            <ResultTable
+              caption="Datos de la consulta"
+              columns={query.columns}
+              rows={query.rows}
+              format="number"
+              columnFormats={query.formats}
+            />
             {query.truncated && (
               <p className="text-fg-muted">Hay más filas que las que se muestran.</p>
             )}

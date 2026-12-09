@@ -68,6 +68,25 @@ describe("Answer", () => {
     expect(html).toContain("1234.50");
   });
 
+  it("formats the columns the tool declares and leaves the rest as they came", () => {
+    const html = render({
+      queries: [
+        {
+          columns: ["producto", "precio", "cuota", "ventas"],
+          rows: [{ producto: "Alfajor", precio: "663.00", cuota: "7", ventas: "4641.00" }],
+          truncated: false,
+          formats: { precio: "currency", cuota: "units", ventas: "currency" },
+        },
+      ],
+    });
+
+    expect(html).toContain("$ 663,00");
+    expect(html).toContain("7 u.");
+    expect(html).toContain("$ 4.641,00");
+    expect(html).toContain("Alfajor");
+    expect(html).toContain("Ver los datos");
+  });
+
   it("notes when the result was cut", () => {
     const html = render({ queries: [{ ...QUERY, truncated: true }] });
 

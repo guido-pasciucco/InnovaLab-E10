@@ -177,7 +177,7 @@ export function SuppliesForm({ kind, supply, onCancel, onSaved }: SuppliesFormPr
         }
       />
 
-      <FormGrid className="gap-3">
+      <FormGrid className="gap-x-3 gap-y-1 [&>div]:grid [&>div]:row-span-3 [&>div]:grid-rows-subgrid [&>div]:gap-1">
         <TextField
           label="Cantidad comprada"
           placeholder="25"
