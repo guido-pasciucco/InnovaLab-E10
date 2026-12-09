@@ -153,10 +153,17 @@ test("edita y borra un producto desde las acciones de la fila", async ({
     authedPage.getByRole("cell", { name: "Pan flauta", exact: true }),
   ).toHaveCount(0);
 
+  // Cerrar el detalle con backdrop devuelve el foco al disparador.
+  const viewRecipe = authedPage.getByRole("button", { name: "Ver receta de Pan de campo" });
+  await viewRecipe.click();
+  const recipeDialog = authedPage.getByRole("dialog", { name: "Pan de campo" });
+  await expect(recipeDialog).toBeVisible();
+  await recipeDialog.locator("..").click({ position: { x: 5, y: 5 } });
+  await expect(authedPage.getByRole("dialog")).toHaveCount(0);
+  await expect(viewRecipe).toBeFocused();
+
   // "Editar receta" desde el detalle pasa al formulario de edición.
-  await authedPage
-    .getByRole("button", { name: "Ver receta de Pan de campo" })
-    .click();
+  await viewRecipe.click();
   await authedPage.getByRole("button", { name: "Editar receta" }).click();
   const editFromDetail = authedPage.getByRole("dialog", {
     name: "Editar producto",

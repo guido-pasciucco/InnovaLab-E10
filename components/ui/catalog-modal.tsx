@@ -126,7 +126,11 @@ export function CatalogModal({
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target !== event.currentTarget) return;
+        // The browser moves focus on mousedown. Prevent it so the cleanup
+        // can restore focus to the element that opened the dialog.
+        event.preventDefault();
+        onClose();
       }}
     >
       <div
