@@ -28,7 +28,7 @@ lib/db/
 
 `getDrizzleClient()` se conecta por `DATABASE_URL`, el pooler de transacciones de Supabase (puerto 6543). Ese pooler no admite sentencias preparadas, por eso el cliente usa `prepare: false`. Las migraciones siguen usando una conexión directa (`DIRECT_URL`). El cliente se guarda en `globalThis` para que la recarga en caliente de `next dev` no abra un pool nuevo en cada cambio. Si falta `DATABASE_URL`, `getDrizzleClient()` lanza un error al primer uso, no al importar el módulo.
 
-El rol de `DATABASE_URL` es `postgres`: dueño de las tablas y con `BYPASSRLS`. **RLS no filtra las consultas de Drizzle.** Cada consulta de servicio filtra por el `userId` de la sesión (un `VerifiedUserId`); RLS sigue habilitado como defensa pasiva, inalcanzable por API: la Data API pública (PostgREST) está cerrada (roles `anon`/`authenticated` sin grants). No reemplaza el filtro por dueño en los servicios.
+El rol de `DATABASE_URL` es `postgres`: dueño de las tablas y con `BYPASSRLS`. **RLS no filtra las consultas de Drizzle.** Cada consulta de servicio filtra por el `userId` de la sesión (un `VerifiedUserId`). En `public` no hay RLS: no hay policies y queda deshabilitado. La barrera que sí se mantiene es la Data API pública (PostgREST) cerrada: los roles `anon`/`authenticated` no tienen grants. Una tabla nueva no habilita RLS.
 
 Las claves foráneas entre dominios se importan de `table.ts` a `table.ts`, en el orden `profile ← business ← calculation ← costs`, sin ciclos. Una tabla nueva va en la carpeta del dominio que le corresponde y, cuando se pueda, con el mismo nombre que el contrato de `lib/schemas` que la alimenta.
 
@@ -42,7 +42,7 @@ Las claves foráneas entre dominios se importan de `table.ts` a `table.ts`, en e
 6. Timestamps con `defaultNow()` y `updatedAt` con `$onUpdate`. `computed_at` sin valor por defecto (fila pendiente hasta finalizar el cálculo).
 7. Reglas de negocio desde `lib/schemas`: los refinamientos de drizzle-zod reutilizan los `*Field` del `fields.ts` de cada contrato (ver `lib/schemas/AGENTS.md`). No se definen reglas ni mensajes nuevos en `<dominio>/validation.ts`.
 8. Nombres de columna iguales a las claves del contrato del formulario y sin prefijos que repitan el nombre de la tabla (`costing_setup.unit`, no `costing_unit`). Así guardar no requiere renombrar campos.
-9. `source_business_cost_id` es anulable y `ON DELETE SET NULL`: borrar la fila de catálogo limpia el enlace y conserva el renglón del cálculo. `business_cost_lines.period` guarda el mes del gasto del período como `AAAA-MM`; el servicio lo completa con el mes actual de Argentina si el cliente no lo manda. `scenario_id` sigue pendiente (hoy `cascade`, que elimina en lugar de desvincular). RLS sigue habilitado con políticas de propietario y el `WITH CHECK` transitivo entre tablas, pero es inalcanzable por API desde la revocación de la Data API pública; no reemplaza el filtro por dueño en los servicios.
+9. `source_business_cost_id` es anulable y `ON DELETE SET NULL`: borrar la fila de catálogo limpia el enlace y conserva el renglón del cálculo. `business_cost_lines.period` guarda el mes del gasto del período como `AAAA-MM`; el servicio lo completa con el mes actual de Argentina si el cliente no lo manda. `scenario_id` sigue pendiente (hoy `cascade`, que elimina en lugar de desvincular). `public` no tiene RLS: no se agregan policies ni `ENABLE ROW LEVEL SECURITY` en tablas nuevas. La autorización es el filtro por dueño en los servicios, con la Data API pública cerrada.
 
 ## Flujo
 

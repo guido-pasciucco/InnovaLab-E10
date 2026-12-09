@@ -38,9 +38,7 @@ export const knowledgeChunks = pgTable(
       table.embedding.op("vector_cosine_ops"),
     ),
   ],
-  // Same passive defense as the rest of the schema: RLS on, no policies, so
-  // neither anon nor authenticated can read it even if a grant slips in.
-).enableRLS();
+);
 
 export type KnowledgeChunk = typeof knowledgeChunks.$inferSelect;
 export type NewKnowledgeChunk = typeof knowledgeChunks.$inferInsert;
