@@ -17,7 +17,7 @@ Prueba rápida: **¿la frase seguiría siendo verdad si el código se reescribie
 | --- | --- | --- |
 | [`flujos/`](flujos/) | Un archivo por flujo: recorrido, reglas y decisiones vigentes | Seguimiento de tareas |
 | [`decisiones-pendientes.md`](decisiones-pendientes.md) | Recolector único de todo lo que falta decidir | Decisiones ya tomadas |
-| [`producto/`](producto/) | Glosario de nombres y conceptos usados en el código, el esquema y las issues | Reglas de negocio: están en los flujos |
+| [`producto/`](producto/) | [`agente/`](producto/agente/) es el corpus que indexa el chat con datos. El resto, como [`01-definiciones.md`](producto/01-definiciones.md), es el glosario de nombres del código, el esquema y las issues | Reglas de negocio: están en los flujos. El catálogo de vistas del chat está en [Chat con datos](flujos/chat-con-datos.md) |
 | [`decisiones.md`](decisiones.md) | Decisiones de negocio y técnica, resumidas y con fecha | Reglas que ya viven en un flujo |
 | [`dependencias/`](dependencias/) | Guías de dependencias, precisión del motor y material de apoyo | Reglas de negocio |
 | [`duda/`](duda/) | Material a evaluar: capturas de QA y diagramas | Decisión de borrado ya tomada |
@@ -33,7 +33,7 @@ Prueba rápida: **¿la frase seguiría siendo verdad si el código se reescribie
 | [03 · Insumos](flujos/03-insumos.md) | Catálogo compartido de insumos y packaging, unidades de medida |
 | [04 · Productos](flujos/04-productos.md) | Recetas, rendimiento, CVU, capacidad y presentaciones |
 | [05 · Cálculo de costos](flujos/05-calculo-de-costos.md) | Indirectos, reparto, precio, margen, equilibrio, tablero e histórico |
-| [06 · Chat con datos](flujos/06-chat-con-datos.md) | Búsqueda sobre la documentación del producto |
+| [06 · Chat con datos](flujos/chat-con-datos.md) | Búsqueda sobre la documentación del producto y vistas de solo lectura |
 | [07 · Demo](flujos/07-demo.md) | Guía para presentar el producto |
 | [08 · Despliegue](flujos/08-despliegue.md) | Configuración y deploy en Vercel |
 | [09 · Licitaciones](flujos/09-licitaciones.md) | Flujo completo de licitaciones: proveedores, invitaciones, ofertas y órdenes |
