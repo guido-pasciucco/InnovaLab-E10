@@ -355,6 +355,13 @@
     {
       "idx": 50,
       "version": "7",
+      "when": 1796569598138,
+      "tag": "20261201213000_chat_datos_equilibrio_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
       "when": 1796752794437,
       "tag": "20261208175954_disable_public_rls",
       "breakpoints": true

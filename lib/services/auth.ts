@@ -130,7 +130,7 @@ export async function logoutService(
 // auth.getUser) is the only producer, and every owner-scoped service takes
 // this type instead of a plain string. A door therefore cannot pass an id read
 // from the input or any other string by accident; a deliberate cast still can,
-// so code review keeps covering `as VerifiedUserId` (#124, ADR 03).
+// so code review keeps covering `as VerifiedUserId` (#124).
 declare const verifiedUserIdBrand: unique symbol;
 export type VerifiedUserId = string & { readonly [verifiedUserIdBrand]: true };
 
