@@ -63,7 +63,7 @@ export default async function SupplierPanelPage() {
                     <div>
                       <Link
                         href={`/proveedor/licitaciones/${tender.id}`}
-                        className="rounded-md text-base font-semibold text-brand-green-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                        className="rounded-md text-base font-semibold text-brand-green-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                       >
                         Licitación N° {tender.number}
                       </Link>

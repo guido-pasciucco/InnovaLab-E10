@@ -53,7 +53,7 @@ export function SupplierRegistrationForm({ token, ownerName, mode }: SupplierReg
       />
       {mode === "signup" && (
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Mail" name="email" type="email" autoComplete="email" spellCheck={false} error={fieldErrors.email} required />
+          <TextField label="Correo electrónico" name="email" type="email" autoComplete="email" spellCheck={false} error={fieldErrors.email} required />
           <PasswordInput id="supplier-password" label="Contraseña" name="password" autoComplete="new-password" hint="Al menos 8 caracteres." error={fieldErrors.password} />
         </div>
       )}

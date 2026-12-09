@@ -30,7 +30,7 @@ test("un proveedor nuevo se registra con el enlace, confirma el mail y entra a s
   await page.getByLabel("Persona de contacto").fill("Ana Pérez");
   await page.getByLabel("Teléfono").fill("+54 11 5555-1234");
   await page.getByLabel("Rubros").fill("Harinas");
-  await page.getByLabel("Mail", { exact: true }).fill(supplier.email);
+  await page.getByLabel("Correo electrónico", { exact: true }).fill(supplier.email);
   await page.getByLabel("Contraseña", { exact: true }).fill(supplier.password);
   await page.getByRole("checkbox", { name: /Acepto los términos de uso/ }).check();
   await page.getByRole("button", { name: "Crear cuenta de proveedor" }).click();
