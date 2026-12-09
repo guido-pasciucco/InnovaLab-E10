@@ -153,6 +153,8 @@ function HelpWidgetSession({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const viewportContainerRef = useRef<HTMLDivElement>(null);
+  const chatPanelRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -183,12 +185,86 @@ function HelpWidgetSession({
     });
   }, [messages, open]);
 
+  // Keep the chat inside the visible viewport on mobile.
+  useEffect(() => {
+    if (!open) return;
+
+    const viewport = window.visualViewport;
+    const container = viewportContainerRef.current;
+    const panel = chatPanelRef.current;
+    const launcher = launcherRef.current;
+
+    if (!container || !panel) return;
+
+    const mobile = window.matchMedia(
+      "(max-width: 639px), (pointer: coarse)"
+    );
+
+    const initialHeight = viewport?.height ?? window.innerHeight;
+
+    function resetStyles() {
+      container?.style.removeProperty("bottom");
+      panel?.style.removeProperty("height");
+      panel?.style.removeProperty("max-height");
+      launcher?.style.removeProperty("display");
+    }
+
+    function updateViewport() {
+      if (!container || !panel) return;
+
+      const visibleHeight = viewport?.height ?? window.innerHeight;
+      const offsetTop = viewport?.offsetTop ?? 0;
+      const scale = viewport?.scale ?? 1;
+
+      const heightReduction = Math.max(
+        initialHeight - visibleHeight,
+        window.innerHeight - visibleHeight
+      );
+
+      const keyboardOpen = heightReduction > 100;
+
+      if (
+        !mobile.matches ||
+        Math.abs(scale - 1) > 0.01 ||
+        !keyboardOpen
+      ) {
+        resetStyles();
+        return;
+      }
+
+      const bottomOffset = Math.max(
+        12,
+        window.innerHeight - visibleHeight - offsetTop + 12
+      );
+
+      const availableHeight = Math.max(0, visibleHeight - 24);
+
+      container.style.bottom = `${bottomOffset}px`;
+      panel.style.height = `${Math.min(416, availableHeight)}px`;
+      panel.style.maxHeight = `${availableHeight}px`;
+
+      launcher?.style.setProperty("display", "none", "important");
+    }
+
+    updateViewport();
+
+    viewport?.addEventListener("resize", updateViewport);
+    viewport?.addEventListener("scroll", updateViewport);
+    window.addEventListener("resize", updateViewport);
+
+    return () => {
+      viewport?.removeEventListener("resize", updateViewport);
+      viewport?.removeEventListener("scroll", updateViewport);
+      window.removeEventListener("resize", updateViewport);
+      resetStyles();
+    };
+  }, [open]);
+
   // Foco inicial y cierre con Escape.
   useEffect(() => {
     if (!open) return;
 
-    if (preview) closeButtonRef.current?.focus();
-    else inputRef.current?.focus();
+    inputRef.current?.focus();
 
     function onEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -206,7 +282,7 @@ function HelpWidgetSession({
     return () => {
       window.removeEventListener("keydown", onEscape);
     };
-  }, [open, preview]);
+  }, [open]);
 
   async function send(suggestedQuestion?: string) {
     if (preview) return;
@@ -285,7 +361,7 @@ function HelpWidgetSession({
         setMessages(next);
         return;
       }
-    } catch (caught) {
+    } catch {
       if (isCurrent()) {
         setError("No pude obtener una respuesta. Probá de nuevo.");
       }
@@ -335,9 +411,10 @@ function HelpWidgetSession({
   }
 
   return (
-    <div className="pointer-events-none fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-[70] flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-3 sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:right-[max(1rem,env(safe-area-inset-right))] sm:max-w-[calc(100vw-2rem)]">
+    <div ref={viewportContainerRef} className="pointer-events-none fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-[70] flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-3 sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:right-[max(1rem,env(safe-area-inset-right))] sm:max-w-[calc(100vw-2rem)]">
       {open && (
         <section
+          ref={chatPanelRef}
           id="mora-chat"
           aria-label={`Mora, asistente de Numora${preview ? " (vista previa)" : ""}`}
           onKeyDown={handlePanelKeyDown}
@@ -402,7 +479,7 @@ function HelpWidgetSession({
           >
             {preview && (
               <p role="status" className="rounded-xl border border-border-default bg-surface-tint px-3 py-2 text-xs leading-5 text-fg-muted">
-                Vista previa visual. Las consultas están deshabilitadas y no se enviarán datos a servicios externos.
+                Vista previa visual. Podés escribir para probar el teclado; no se enviarán datos a servicios externos.
               </p>
             )}
             {messages.length === 0 && (
@@ -452,8 +529,8 @@ function HelpWidgetSession({
               onChange={(event) =>
                 setDraft(event.target.value)
               }
-              disabled={pending || preview}
-              placeholder={preview ? "Consultas deshabilitadas en vista previa" : "Escribí tu pregunta"}
+              disabled={pending}
+              placeholder="Escribí tu pregunta"
               className="
                 min-h-11 min-w-0 flex-1
                 rounded-[14px]
@@ -544,6 +621,7 @@ function HelpWidgetSession({
           focus-visible:outline-offset-2!
           focus-visible:outline-focus!
           motion-reduce:transform-none!
+          ${open ? "max-sm:hidden!" : ""}
         `}
       >
         {!open && greetingVisible && (

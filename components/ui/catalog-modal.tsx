@@ -36,6 +36,7 @@ export function CatalogModal({
   const closeRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const triggerRef = useRef<HTMLElement | null>(null);
 
@@ -122,9 +123,104 @@ export function CatalogModal({
     };
   }, []);
 
+  // Keep mobile dialogs inside the viewport visible above the keyboard.
+  useEffect(() => {
+    const container = viewportRef.current;
+    const dialog = dialogRef.current;
+    const viewport = window.visualViewport;
+
+    if (!container || !dialog) return;
+
+    const mobile = window.matchMedia(
+      "(max-width: 639px), (pointer: coarse)"
+    );
+
+    let frame = 0;
+
+    function resetStyles() {
+      container?.style.removeProperty("top");
+      container?.style.removeProperty("bottom");
+      container?.style.removeProperty("height");
+      dialog?.style.removeProperty("max-height");
+    }
+
+    function updateViewport() {
+      if (!container || !dialog) return;
+
+      if (
+        !mobile.matches ||
+        Math.abs((viewport?.scale ?? 1) - 1) > 0.01
+      ) {
+        resetStyles();
+        return;
+      }
+
+      const height = viewport?.height ?? window.innerHeight;
+      const top = viewport?.offsetTop ?? 0;
+
+      container.style.top = `${top}px`;
+      container.style.bottom = "auto";
+      container.style.height = `${height}px`;
+
+      const availableHeight = Math.max(0, height - 32);
+
+      dialog.style.maxHeight =
+        `${Math.min(height * 0.9, availableHeight)}px`;
+
+      window.cancelAnimationFrame(frame);
+
+      frame = window.requestAnimationFrame(() => {
+        const active = document.activeElement;
+
+        if (
+          !(active instanceof HTMLElement) ||
+          !dialog.contains(active) ||
+          !active.matches("input, textarea, select")
+        ) return;
+
+        const fieldBounds = active.getBoundingClientRect();
+        const dialogBounds = dialog.getBoundingClientRect();
+
+        if (
+          fieldBounds.bottom > dialogBounds.bottom - 16 ||
+          fieldBounds.top < dialogBounds.top + 16
+        ) {
+          active.scrollIntoView({
+            block: "nearest",
+            inline: "nearest",
+            behavior: "instant",
+          });
+        }
+      });
+    }
+
+    updateViewport();
+
+    viewport?.addEventListener("resize", updateViewport);
+    viewport?.addEventListener("scroll", updateViewport);
+    window.addEventListener("resize", updateViewport);
+    mobile.addEventListener("change", updateViewport);
+    dialog.addEventListener("focusin", updateViewport);
+
+    return () => {
+      viewport?.removeEventListener("resize", updateViewport);
+      viewport?.removeEventListener("scroll", updateViewport);
+      window.removeEventListener("resize", updateViewport);
+      mobile.removeEventListener("change", updateViewport);
+      dialog.removeEventListener("focusin", updateViewport);
+
+      window.cancelAnimationFrame(frame);
+      resetStyles();
+    };
+  }, []);
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+      ref={viewportRef}
+      // QA-377-09: must stack above the Mora launcher (help-widget uses
+      // z-[70] in the same stacking context) so Guardar/Cancelar are never
+      // intercepted while the dialog is open.
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 p-4 sm:items-center"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -134,7 +230,7 @@ export function CatalogModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`max-h-[90vh] w-full overflow-y-auto overscroll-contain rounded-[24px] bg-surface p-5 shadow-xl ${SIZE_CLASS[size]}`}
+        className={`max-h-[90dvh] min-w-0 w-full overflow-y-auto overscroll-contain rounded-[24px] bg-surface p-5 shadow-xl ${SIZE_CLASS[size]}`}
       >
         <div className="flex items-start justify-between gap-4 border-b border-border-default pb-3">
           <div className="min-w-0">
