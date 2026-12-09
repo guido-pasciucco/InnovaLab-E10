@@ -2,7 +2,7 @@
 
 Cada regla de validación y su mensaje se escriben **una sola vez**, en el `fields.ts` del contrato. El formulario (cliente) y los schemas de la base (`lib/db/<dominio>/validation.ts`) se arman a partir de esas mismas reglas, y usan las **mismas claves**, así que guardar no requiere renombrar campos.
 
-El contrato del formulario sirve solo al formulario. El servidor nunca valida con él: el servicio valida con `lib/db/<dominio>/validation.ts` (ver `lib/db/AGENTS.md`, sección "Flujo"). Excepción pendiente por ahora: `lib/services/auth.ts` valida con los contratos de `auth/`, porque auth no tiene tabla propia (usa Supabase Auth).
+El contrato del formulario sirve solo al formulario. El servidor nunca valida con él: el servicio valida con `lib/db/<dominio>/validation.ts` (ver `lib/db/AGENTS.md`, sección "Flujo"). Única excepción: un dominio sin tabla propia no tiene `validation.ts`, así que su servicio valida con el contrato del formulario de ese dominio.
 
 ## Quién toca este directorio
 

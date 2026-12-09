@@ -36,7 +36,7 @@ export type { Supplier };
 //   no second account, one more link.
 //
 // Owner scoping: emprendedor reads filter by the session user id
-// (VerifiedUserId, ADR 03). Services throw; doors translate.
+// (VerifiedUserId). Services throw; doors translate.
 
 export const SUPPLIER_INVITE_TTL_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
