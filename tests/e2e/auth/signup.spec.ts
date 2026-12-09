@@ -36,7 +36,6 @@ test("signup, confirm the email through Mailpit, log in and reach the home page"
   await expect(page.getByRole("heading", { name: /^Hola\b/, level: 1 })).toBeVisible();
   await expect(page.getByText(user.email, { exact: true })).toHaveCount(0);
 
-  const sidebar = page.getByRole("complementary");
-  await sidebar.getByRole("button", { name: "Mi perfil" }).click();
-  await expect(sidebar.getByRole("region", { name: "Mi perfil" })).toContainText(user.email);
+  await page.getByRole("button", { name: "Mi perfil" }).click();
+  await expect(page.getByRole("region", { name: "Mi perfil" })).toContainText(user.email);
 });

@@ -264,8 +264,7 @@ function HelpWidgetSession({
   useEffect(() => {
     if (!open) return;
 
-    if (preview) closeButtonRef.current?.focus();
-    else inputRef.current?.focus();
+    inputRef.current?.focus();
 
     function onEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -283,7 +282,7 @@ function HelpWidgetSession({
     return () => {
       window.removeEventListener("keydown", onEscape);
     };
-  }, [open, preview]);
+  }, [open]);
 
   async function send(suggestedQuestion?: string) {
     if (preview) return;
@@ -362,7 +361,7 @@ function HelpWidgetSession({
         setMessages(next);
         return;
       }
-    } catch (caught) {
+    } catch {
       if (isCurrent()) {
         setError("No pude obtener una respuesta. Probá de nuevo.");
       }
@@ -480,7 +479,7 @@ function HelpWidgetSession({
           >
             {preview && (
               <p role="status" className="rounded-xl border border-border-default bg-surface-tint px-3 py-2 text-xs leading-5 text-fg-muted">
-                Vista previa visual. Las consultas están deshabilitadas y no se enviarán datos a servicios externos.
+                Vista previa visual. Podés escribir para probar el teclado; no se enviarán datos a servicios externos.
               </p>
             )}
             {messages.length === 0 && (
@@ -530,8 +529,8 @@ function HelpWidgetSession({
               onChange={(event) =>
                 setDraft(event.target.value)
               }
-              disabled={pending || preview}
-              placeholder={preview ? "Consultas deshabilitadas en vista previa" : "Escribí tu pregunta"}
+              disabled={pending}
+              placeholder="Escribí tu pregunta"
               className="
                 min-h-11 min-w-0 flex-1
                 rounded-[14px]
@@ -622,6 +621,7 @@ function HelpWidgetSession({
           focus-visible:outline-offset-2!
           focus-visible:outline-focus!
           motion-reduce:transform-none!
+          ${open ? "max-sm:hidden!" : ""}
         `}
       >
         {!open && greetingVisible && (

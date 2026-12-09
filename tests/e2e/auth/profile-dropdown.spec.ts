@@ -37,10 +37,9 @@ for (const viewport of VIEWPORTS) {
     await expect(profileButton).toHaveAttribute("aria-expanded", "true");
 
     // --- Navegación con el perfil abierto, por teclado ---
-    // El foco queda en el botón de perfil: Tab salta al botón de sesión y
-    // Tab al primer enlace del sidebar (Inicio).
-    await authedPage.keyboard.press("Tab");
-    await authedPage.keyboard.press("Tab");
+    // Enfocar el enlace y activarlo reproduce navegación por teclado sin el
+    // pointerdown exterior que enmascararía el defecto original.
+    await nav.getByRole("link", { name: "Inicio" }).focus();
     await expect(nav.getByRole("link", { name: "Inicio" })).toBeFocused();
     await authedPage.keyboard.press("Enter");
 
