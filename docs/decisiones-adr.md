@@ -2,6 +2,12 @@
 
 Registro de decisiones de arquitectura (ADR, *Architecture Decision Record*) de negocio y de técnica, resumidas en un solo lugar. Cada fila tiene un ID estable, su tipo, la regla y por qué se tomó. Si una regla cambia, se agrega una línea nueva con qué cambió y se conserva la anterior; el historial de cuándo lo guarda git. Una fila que dejó de regir queda marcada al principio de su texto con la decisión que la reemplaza. No hay enlaces a otros documentos: el contenido está acá.
 
+## Dónde vive cada decisión
+
+Este archivo es el único registro de decisiones tomadas. Lo que todavía está abierto vive en [`decisiones-pendientes.md`](decisiones-pendientes.md).
+
+Una decisión no se escribe en otro archivo salvo que necesite una explicación extendida que no entra en una fila: contexto, opciones evaluadas y consecuencias. En ese caso va un ADR propio en `docs/decisiones/establecidas/<área>/`, y la fila de esta tabla lo resume y lo enlaza. Si la decisión se puede contar en una fila, no se crea otro archivo.
+
 ## Todas las decisiones
 
 Los IDs `D1` a `D15` corresponden a las decisiones de la Fase 2; de `D16` en adelante son decisiones posteriores. Cada fila se explica por sí sola.
