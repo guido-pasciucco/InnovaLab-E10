@@ -425,6 +425,16 @@ export async function deletePresentationService(
     const existing = await findOwnedPresentation(tx, userId, presentationId);
     if (!existing) return false;
 
+    // Serialize deletes of the same product: without this lock two concurrent
+    // requests both count the remaining presentations before either delete, so
+    // both succeed and the product ends with none (QA396-01). The lock is taken
+    // before the count so the second request sees the first delete.
+    await tx
+      .select({ id: products.id })
+      .from(products)
+      .where(eq(products.id, existing.productId))
+      .for("update");
+
     // Every product must keep one sellable presentation (#340). Deleting the
     // product is the explicit way to remove all of them.
     const [siblings] = await tx

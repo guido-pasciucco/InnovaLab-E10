@@ -342,6 +342,43 @@ describe("presentations service", () => {
     expect(view?.presentations[0]?.name).toBe("Unidad");
   });
 
+  it("keeps one presentation when two deletes race (QA396-01)", async () => {
+    const user = await makeUser();
+    const { box: boxRow, label: labelRow, product } = await arrange(user);
+    const created = await createPresentationService(
+      user.id,
+      product.id,
+      boxOfSix(boxRow.id, labelRow.id),
+      db,
+    );
+    const view = await getProductPresentationsService(user.id, product.id, db);
+    const defaultPresentation = view?.presentations.find(
+      (presentation) => presentation.name === "Unidad",
+    );
+
+    expect(created).not.toBeNull();
+    expect(defaultPresentation).toBeDefined();
+
+    const results = await Promise.allSettled([
+      deletePresentationService(user.id, created!.id, db),
+      deletePresentationService(user.id, defaultPresentation!.id, db),
+    ]);
+
+    const deleted = results.filter(
+      (result) => result.status === "fulfilled" && result.value === true,
+    );
+    const rejected = results.filter(
+      (result): result is PromiseRejectedResult => result.status === "rejected",
+    );
+
+    expect(deleted).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]?.reason).toMatchObject({ code: "PRODUCT_PRESENTATION_REQUIRED" });
+
+    const after = await getProductPresentationsService(user.id, product.id, db);
+    expect(after?.presentations).toHaveLength(1);
+  });
+
   it("lists presentation names by product", async () => {
     const user = await makeUser();
     const { product } = await arrange(user);

@@ -66,11 +66,16 @@ export function deriveVersionResults(
       presentations,
     );
     // The own markup lives on the presentation (#340), so the first one of the
-    // product is the one the pricing row would read.
-    const markupPresentation = state.presentations.find(
+    // product is the one the pricing row would read. Versions saved before that
+    // change have no presentations: replaying them with the product markup keeps
+    // the price the user saw at the time (QA396-03).
+    const productPresentations = state.presentations.filter(
       (presentation) => asText(presentation.fields.productId) === product.id,
     );
-    const markup = asText(markupPresentation?.fields.markupPercent) || defaultMarkup;
+    const markup =
+      productPresentations.length === 0
+        ? asText(product.fields.markupPercent) || defaultMarkup
+        : asText(productPresentations[0]?.fields.markupPercent) || defaultMarkup;
     const priced = derived.costs ? suggestPrice(derived.costs.unitCost, markup) : null;
 
     return {

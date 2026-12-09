@@ -215,14 +215,18 @@ function ProductBlock({
   supplyNames: Map<string, string>;
   result: VersionProductResult | undefined;
 }) {
-  const presentationNames = state.presentations
-    .filter((presentation) => text(presentation.fields.productId) === product.id)
-    .map((presentation) => text(presentation.fields.name))
-    .filter((name): name is string => name !== null);
-  const markupPresentation = state.presentations.find(
+  const productPresentations = state.presentations.filter(
     (presentation) => text(presentation.fields.productId) === product.id,
   );
-  const markup = text(markupPresentation?.fields.markupPercent);
+  const presentationNames = productPresentations
+    .map((presentation) => text(presentation.fields.name))
+    .filter((name): name is string => name !== null);
+  // Versions saved before #340 only have the product markup. Showing it keeps
+  // the note in sync with the suggested price of those versions (QA396-03).
+  const markup =
+    productPresentations.length === 0
+      ? text(product.fields.markupPercent)
+      : text(productPresentations[0]?.fields.markupPercent);
   const recipeCount = state.recipe.filter(
     (line) => line.productId === product.id,
   ).length;
