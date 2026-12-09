@@ -18,7 +18,7 @@ Funcionalidad complementaria de la Calculadora de Costos: el emprendedor publica
 | Término | Significado |
 | --- | --- |
 | Precio de partida | Techo inicial que publica el emprendedor. Ninguna oferta puede superarlo. |
-| Ronda | Intervalo (6, 12 o 24 hs; 6 hs por defecto) en el que rige un precio objetivo. |
+| Ronda | Intervalo de 1 a 24 hs (6 hs por defecto) en el que rige un precio objetivo. |
 | Precio objetivo | Referencia de la ronda: precio objetivo anterior × (1 − % de baja). No es obligatorio alcanzarlo. |
 | En carrera | Proveedores que pueden ofertar en la ronda. Desde #309 son todos los registrados, hasta el cierre. |
 
@@ -39,9 +39,9 @@ El registro del proveedor es público (RN-23, #309): no hace falta que ningún e
 
 ![Diagrama BPMN: compra de insumos por licitación abierta](../duda/assets/licitaciones/proceso-compra-insumos.png)
 
-1. El emprendedor elige entre 1 y 20 insumos del Maestro de Insumos (RN-01, N-17), ajusta cantidades y especificaciones y publica, o guarda un borrador (N-31).
+1. El emprendedor elige entre 1 y 20 insumos del Maestro de Insumos (RN-01, N-17), ajusta cantidades y especificaciones y publica, o guarda un borrador. Puede tener varios a la vez y desde Licitaciones elige cuál continuar (N-31).
 2. La aplicación sugiere el precio de partida de cada insumo desde el catálogo; es obligatorio y se puede cambiar (RN-02, ES-02).
-3. El emprendedor fija una sola vez el % de baja, la duración de cada ronda (6, 12 o 24 hs) y la cantidad de rondas (2 a 5). La duración total es el producto de ambos valores (RN-09, ES-01, ES-03).
+3. El emprendedor fija una sola vez el % de baja, la duración de cada ronda (de 1 a 24 hs; 6 hs por defecto) y la cantidad de rondas (de 2 a 5; 4 por defecto). La duración total es el producto de ambos valores (RN-09, ES-01, ES-03).
 4. No hay selección de proveedores: al publicar, la licitación queda visible para todos los registrados (RN-05, #309).
 5. La licitación recibe un número correlativo por emprendedor (N-20) y arranca al publicarse (N-12). Publicada, no se modifica: solo puede cancelarse antes del cierre (RN-03).
 
@@ -76,7 +76,7 @@ El precio acordado puede reemplazar al del insumo en el Maestro de Insumos y ali
 | ID | Regla |
 | --- | --- |
 | <a id="RN-01"></a>RN-01 | Solo se licitan insumos del Maestro de Insumos. Las cantidades se sugieren a partir de recetas y producción planificada si existen; si no, se cargan a mano. |
-| <a id="RN-02"></a>RN-02 | Por insumo (o canasta) se publican cantidad, especificaciones, precio de partida, duración de cada ronda (6, 12 o 24 hs; 6 hs por defecto) y cantidad de rondas (2 a 5; 4 por defecto). La duración total es rondas × duración de ronda. El precio de partida es obligatorio: se sugiere el precio actual del insumo y se puede dejar o cambiar. La canasta solo agrupa insumos: precio de partida, objetivo y ofertas van siempre por insumo. Cada licitación tiene número correlativo. |
+| <a id="RN-02"></a>RN-02 | Por insumo (o canasta) se publican cantidad, especificaciones, precio de partida, duración de cada ronda (de 1 a 24 hs; 6 hs por defecto) y cantidad de rondas (de 2 a 5; 4 por defecto). La duración total es rondas × duración de ronda. El precio de partida es obligatorio: se sugiere el precio actual del insumo y se puede dejar o cambiar. La canasta solo agrupa insumos: precio de partida, objetivo y ofertas van siempre por insumo. Cada licitación tiene número correlativo. |
 | <a id="RN-03"></a>RN-03 | Publicada, la licitación no se modifica: solo puede cancelarse antes del cierre. Un insumo no puede estar en dos licitaciones activas a la vez (en esta versión solo hay una licitación activa por vez). |
 | <a id="RN-04"></a>RN-04 | Los precios ofertados son finales, puestos en destino (impuestos y flete incluidos) y por unidad de medida: la misma base de la Calculadora de Costos. |
 
@@ -96,7 +96,7 @@ El precio acordado puede reemplazar al del insumo en el Maestro de Insumos y ali
 
 | ID | Regla |
 | --- | --- |
-| <a id="RN-09"></a>RN-09 | En cada ronda (6, 12 o 24 hs, según lo publicado) rige un nuevo precio objetivo. El % de baja se define una sola vez, al publicar, y la aplicación avanza las rondas y calcula el objetivo sin intervención. El objetivo es referencia, no obligación. |
+| <a id="RN-09"></a>RN-09 | En cada ronda (de 1 a 24 hs, según lo publicado) rige un nuevo precio objetivo. El % de baja se define una sola vez, al publicar, y la aplicación avanza las rondas y calcula el objetivo sin intervención. El objetivo es referencia, no obligación. |
 | <a id="RN-10"></a>RN-10 | En cada ronda el proveedor puede mejorar con precio menor al suyo anterior (llegue o no al objetivo) o ratificar. Nunca oferta por encima de su último precio; la primera oferta no supera el precio de partida. Sin respuesta, ratifica. |
 | <a id="RN-11"></a>RN-11 | Todos los proveedores registrados siguen en carrera hasta el cierre: el emprendedor no puede excluir a ninguno durante la licitación. |
 | <a id="RN-12"></a>RN-12 | La licitación cierra sola al vencer la duración y no se aceptan ofertas posteriores. Los horarios los fija el reloj del servidor (hora de Buenos Aires). |
@@ -151,7 +151,7 @@ Las 13 especificaciones están decididas; la sección "Abiertas" del documento d
 | --- | --- | --- | --- | --- |
 | <a id="ES-01"></a>ES-01 | Rondas en la primera versión | Rondas automáticas: el % de baja se fija una vez al publicar y la aplicación avanza sola. Sin rondas el proveedor no ve su posición (RN-06) y no bajaría su oferta; con rondas manuales el emprendedor tendría que entrar cada 6 hs. | 20 nov 2026 | RN-09 |
 | <a id="ES-02"></a>ES-02 | Precio de partida | Obligatorio, con sugerencia del precio actual del insumo. Las rondas necesitan un punto de partida y todo insumo licitado está en el Maestro (RN-01). | 20 nov 2026 | RN-02 |
-| <a id="ES-03"></a>ES-03 | Duración | Ronda de 6/12/24 h (6 por defecto) y 2 a 5 rondas (4 por defecto); total = producto, sin rondas cortadas. Mínimo 2 porque con una no hay rondas; máximo 5 porque con 10 % de baja el quinto objetivo ya es el 66 % del precio de partida. | 20 nov 2026 | Ronda, RN-02, RN-09 |
+| <a id="ES-03"></a>ES-03 | Duración | Ronda de 1 a 24 h (6 por defecto) y 2 a 5 rondas (4 por defecto); total = producto, sin rondas cortadas. El mínimo de 1 h permite probar el aviso sin ofertas y el cierre sin esperar. El mínimo de 2 rondas es porque con una no hay rondas; el máximo de 5, porque con 10 % de baja el quinto objetivo ya es el 66 % del precio de partida. | 26 nov 2026 | Ronda, RN-02, RN-09 |
 | <a id="ES-04"></a>ES-04 | Aviso cuando nadie oferta | Al terminar la primera ronda, aviso una vez; dejar seguir o cancelar; cerrar sin ofertas deja la licitación desierta. | 21 nov 2026 | Agrega RN-18 y RN-19 |
 | <a id="ES-05"></a>ES-05 | Canasta o ítem | La canasta solo agrupa; precio por insumo y el proveedor puede cotizar solo algunos. Un precio total rompería el cuadro, el reparto y CC-02. | 21 nov 2026 | RN-02; agrega RN-20 |
 | <a id="ES-06"></a>ES-06 | Qué habilita la negociación | El emprendedor ve datos y ofertas desde el inicio (RN-08); al negociar, la aplicación avisa al proveedor, le pasa el contacto y lo registra (RN-17). | 21 nov 2026 | Agrega RN-21 |
@@ -201,7 +201,7 @@ Tomadas el 21 de noviembre de 2026. Las que cambian lo que ve o puede hacer una 
 | <a id="N-28"></a>N-28 | Una orden por proveedor elegido, con subtotales redondeados a centavos y total que siempre cierra. Definitiva al generarse; botón de imprimir o guardar como PDF. |
 | <a id="N-29"></a>N-29 | Nota fija e idéntica, sin precios ni resultados; la ven todos los proveedores registrados sin insumo elegido, incluidos los que no ofertaron (#309). Se muestra una sola vez y no se retira. |
 | <a id="N-30"></a>N-30 | Historial completo para el emprendedor y solo lo propio para el proveedor, con fecha y hora (RN-17). |
-| <a id="N-31"></a>N-31 | Borrador por emprendedor que se reemplaza al guardar de nuevo: se puede preparar la licitación sin proveedores, Publicar queda deshabilitado hasta que los haya y se guardan los proveedores destildados. Publicar borra el borrador en la misma transacción. Alternativa descartada: varios borradores. |
+| <a id="N-31"></a>N-31 | Varios borradores por emprendedor, numerados en forma correlativa (Borrador N° 1, N° 2…). Guardar sobre un borrador abierto lo actualiza; abrir el formulario sin borrador y guardar crea el siguiente. Licitaciones lista cada borrador con su número y enlace para continuar el que se elija. Publicar o descartar afecta solo al borrador elegido, en la misma transacción de publicación. |
 
 ### 5.2 Base de datos
 
@@ -218,7 +218,7 @@ Tomadas el 21 de noviembre de 2026. Las que cambian lo que ve o puede hacer una 
 | D-09 | `tender_offers` guarda una fila por oferta, identificada por `supplier_user_id`, y nunca se modifica (RN-17); cada envío bloquea la fila del proveedor para evitar saltos de precio. La oferta vigente es la de menor precio, y ante empate la de ronda más reciente. Límite conocido: una oferta en el instante de la cancelación puede quedar un momento después; no cambia nada porque no hay cuadro ni compra. Alternativa diferida: trigger en la base que prohíba modificar o borrar ofertas. |
 | D-10 | Los avisos no se guardan: se calculan al abrir el panel desde el estado de las licitaciones (RN-24). Nada que sincronizar ni envíos externos. |
 | D-11 | `tender_awards` guarda cada elección sin modificarla; la vigente es la más reciente (RN-17). `purchase_orders` y `purchase_order_lines` copian ítems y precios; generar bloquea perfil y licitación. |
-| D-12 | El borrador es un documento `jsonb` en `tender_drafts`, una fila por emprendedor: está a medio cargar y las columnas tipadas obligarían a permitir nulos en todo o a validar como al publicar. Alternativa descartada: reutilizar `tenders` con estado "borrador", que rompería sus restricciones. |
+| D-12 | Cada borrador es un documento `jsonb` en `tender_drafts`, con `id` propio, `owner_user_id` y un `number` correlativo por emprendedor (único por dueño): está a medio cargar y las columnas tipadas obligarían a permitir nulos en todo o a validar como al publicar. Alternativa descartada: reutilizar `tenders` con estado "borrador", que rompería sus restricciones. Cambia con #308/D51: antes había una sola fila por emprendedor, con el usuario como clave primaria. |
 
 ### 5.3 Estructura de código
 
@@ -263,9 +263,9 @@ Los textos entre comillas son los que debe mostrar la aplicación. El detalle co
 | QA-14 | Emprendedor sin insumos abre nueva licitación | "Solo se licitan insumos de tu catálogo." |
 | QA-14b | Con insumo, sin proveedores | Formulario visible y se puede publicar; no hay selección de proveedores (#309). |
 | QA-14c | Guardar borrador incompleto | "Borrador guardado. Podés seguir cuando quieras desde Licitaciones." |
-| QA-14d | Volver a Licitaciones | Botón "Seguir con el borrador", con lo guardado aunque esté incompleto. |
-| QA-14e | Registrar proveedor y publicar | Publicación permitida sin seleccionar proveedores y borrador borrado (#309). |
-| QA-14f | Descartar borrador | Vuelve a `/licitaciones`, sin borrador. |
+| QA-14d | Volver a Licitaciones | Sección "Borradores" con "Continuar borrador N° 1", con lo guardado aunque esté incompleto. |
+| QA-14e | Guardar otro borrador y publicar | Dos borradores en la lista; se publica desde el segundo sin seleccionar proveedores (#309): solo ese se borra y el N° 1 sigue. |
+| QA-14f | Descartar un borrador | Vuelve a `/licitaciones`, sin ese borrador; los demás siguen. |
 | QA-14g | Borrar insumo del catálogo | Al abrir el borrador solo queda el insumo existente. |
 | QA-15 | Tildar insumo con 25 kg a $ 18.750 | Sugiere $ 750 por kg y avisa que los proveedores lo ven. |
 | QA-16 | 6 hs, 2 rondas, 10 %, partida 1000 | "$ 1.000,00 → $ 900,00" y duración de 12 horas. |

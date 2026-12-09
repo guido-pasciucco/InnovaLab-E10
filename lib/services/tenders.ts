@@ -38,6 +38,7 @@ import { formatARS } from "@/lib/money/format";
 import { offerAboveLastMessage, offerAboveStartingMessage } from "@/lib/schemas/tenders/fields";
 import type { VerifiedUserId } from "@/lib/services/auth";
 import { discardTenderDraftService, loadTenderDraft, type TenderDraft } from "@/lib/services/tender-drafts";
+import { suppliesOwnedBy } from "./supply-ownership";
 
 // Supply tenders, emprendedor and supplier sides (docs/flujos/09-licitaciones.md,
 // issue #309). Owner scoping: emprendedor reads and writes filter by
@@ -86,6 +87,7 @@ async function findActiveTender(userId: VerifiedUserId, db: Db | Tx, now: Date) 
 // selection any more: every registered supplier may participate (#309).
 export async function getTenderFormDataService(
   userId: VerifiedUserId,
+  draftId: string | null = null,
   db: Db = getDrizzleClient(),
   now: Date = new Date(),
 ): Promise<TenderFormData> {
@@ -93,12 +95,12 @@ export async function getTenderFormDataService(
     db
       .select()
       .from(supplies)
-      .where(eq(supplies.userId, userId))
+      .where(suppliesOwnedBy(userId))
       .orderBy(asc(supplies.name), asc(supplies.id)),
     findActiveTender(userId, db, now),
   ]);
 
-  const draft = await loadTenderDraft(userId, new Set(catalog.map((supply) => supply.id)), db);
+  const draft = await loadTenderDraft(userId, draftId, new Set(catalog.map((supply) => supply.id)), db);
 
   return {
     draft,
@@ -134,7 +136,7 @@ export async function publishTenderService(
     const catalog = await tx
       .select()
       .from(supplies)
-      .where(and(eq(supplies.userId, userId), inArray(supplies.id, supplyIds)));
+      .where(and(suppliesOwnedBy(userId), inArray(supplies.id, supplyIds)));
     if (catalog.length !== supplyIds.length) throw new AppError("TENDER_SUPPLY_NOT_FOUND");
     const supplyById = new Map(catalog.map((supply) => [supply.id, supply]));
 
@@ -178,8 +180,9 @@ export async function publishTenderService(
     );
 
     // No invitations: publishing makes the tender visible to every registered
-    // supplier (#309). The draft became this tender.
-    await discardTenderDraftService(userId, tx);
+    // supplier (#309). Only the draft being continued became this tender; any
+    // other draft stays available (N-31).
+    if (data.draftId) await discardTenderDraftService(userId, data.draftId, tx);
 
     return tender;
   });

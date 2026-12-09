@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 
+import Link from "next/link";
 import { startTransition, useActionState, useState, type FormEvent, type ReactNode } from "react";
 
 import { discardTenderDraft, publishTender, saveTenderDraft } from "@/app/(business)/licitaciones/actions";
@@ -11,14 +12,14 @@ import { targetPrices } from "@/lib/calc/tenderRounds";
 import {
   DEFAULT_ROUND_COUNT,
   DEFAULT_ROUND_HOURS,
-  MAX_ROUND_COUNT,
-  MIN_ROUND_COUNT,
-  ROUND_HOURS_OPTIONS,
+  roundCountField,
+  roundHoursField,
 } from "@/lib/schemas/tenders/fields";
 import {
   publishFormErrors,
-  type PublishTenderFormValues,
-  type TenderDraftFormValues,
+  type PublishTenderPayload,
+  type SaveTenderDraftPayload,
+  type TenderDraftFormState,
 } from "@/lib/schemas/tenders/publish";
 import { formatMoney } from "./format";
 
@@ -40,18 +41,25 @@ function FieldError({ message }: { message?: string }) {
 const secondaryButtonClass =
   "min-h-11! rounded-[14px]! px-5! text-base! font-semibold! text-brand-green-700! hover:bg-brand-green-50! focus-visible:outline-2! focus-visible:outline-focus! disabled:opacity-60!";
 
+function integerFieldMessage(field: typeof roundHoursField, value: string): string | undefined {
+  const result = field.safeParse(value);
+  return result.success ? undefined : result.error.issues[0]?.message;
+}
+
 // Publish form (RN-02). Supplies are picked from the catalog with the
 // starting price prefilled from it. There is no supplier selection: every
 // registered supplier may participate (#309). The form can be saved as a
-// draft at any time and reopens from it. `publishBlocked` explains why it
-// cannot be published yet, if so.
+// draft at any time and reopens from the one chosen in the tender list.
+// `publishBlocked` explains why it cannot be published yet, if so.
 export function PublishTenderForm({
   supplies,
   draft,
+  saved,
   publishBlocked,
 }: {
   supplies: FormSupply[];
-  draft: TenderDraftFormValues | null;
+  draft: TenderDraftFormState | null;
+  saved: boolean;
   publishBlocked: ReactNode;
 }) {
   const [state, dispatch, pending] = useActionState(publishTender, undefined);
@@ -98,11 +106,12 @@ export function PublishTenderForm({
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     // Items follow the catalog order, so item errors map to the visible rows.
-    const payload: PublishTenderFormValues = {
+    const payload: PublishTenderPayload = {
       roundHours,
       roundCount,
       decrementPercent,
       items: selectedSupplies.map((supply) => ({ supplyId: supply.id, ...drafts[supply.id] })),
+      draftId: draft?.id ?? null,
     };
     const found = publishFormErrors(payload);
     setErrors(found);
@@ -110,14 +119,27 @@ export function PublishTenderForm({
     startTransition(() => dispatch(payload));
   }
 
+  function onRoundFieldChange(key: "roundHours" | "roundCount", value: string) {
+    const message = integerFieldMessage(key === "roundHours" ? roundHoursField : roundCountField, value);
+    if (key === "roundHours") setRoundHours(value);
+    else setRoundCount(value);
+    setErrors((current) => ({ ...current, [key]: message ?? "" }));
+  }
+
   function onSaveDraft() {
-    const payload: TenderDraftFormValues = {
+    const payload: SaveTenderDraftPayload = {
       roundHours,
       roundCount,
       decrementPercent,
       items: selectedSupplies.map((supply) => ({ supplyId: supply.id, ...drafts[supply.id] })),
+      draftId: draft?.id ?? null,
     };
-    setErrors({});
+    setErrors((current) => {
+      const next: Record<string, string> = {};
+      if (current.roundHours) next.roundHours = current.roundHours;
+      if (current.roundCount) next.roundCount = current.roundCount;
+      return next;
+    });
     startTransition(() => saveDraft(payload));
   }
 
@@ -125,8 +147,11 @@ export function PublishTenderForm({
     (state && !state.ok ? state.message : null) ??
     (draftState && !draftState.ok ? draftState.message : null) ??
     (discardState && !discardState.ok ? discardState.message : null);
-  const draftSaved = draftState?.ok ? "Borrador guardado. Podés seguir cuando quieras desde Licitaciones." : null;
-  const totalHours = Number(roundHours) * Number(roundCount);
+  const draftSaved = saved ? "Borrador guardado. Podés seguir cuando quieras desde Licitaciones." : null;
+  const hours = Number(roundHours);
+  const rounds = Number(roundCount);
+  const totalHours =
+    Number.isInteger(hours) && Number.isInteger(rounds) && hours > 0 && rounds > 0 ? hours * rounds : null;
 
   return (
     <form onSubmit={onSubmit} className="space-y-6" noValidate>
@@ -136,25 +161,27 @@ export function PublishTenderForm({
         </h2>
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="flex flex-col gap-1 text-base font-semibold text-fg">
-            Duración de cada ronda
-            <select className={inputClass} value={roundHours} onChange={(e) => setRoundHours(e.target.value)}>
-              {ROUND_HOURS_OPTIONS.map((hours) => (
-                <option key={hours} value={hours}>
-                  {hours} horas
-                </option>
-              ))}
-            </select>
+            Duración de licitación
+            <input
+              className={inputClass}
+              inputMode="numeric"
+              placeholder="Ej: 6"
+              value={roundHours}
+              aria-invalid={errors.roundHours ? true : undefined}
+              onChange={(e) => onRoundFieldChange("roundHours", e.target.value)}
+            />
             <FieldError message={errors.roundHours} />
           </label>
           <label className="flex flex-col gap-1 text-base font-semibold text-fg">
             Cantidad de rondas
-            <select className={inputClass} value={roundCount} onChange={(e) => setRoundCount(e.target.value)}>
-              {Array.from({ length: MAX_ROUND_COUNT - MIN_ROUND_COUNT + 1 }, (_, i) => MIN_ROUND_COUNT + i).map((n) => (
-                <option key={n} value={n}>
-                  {n} rondas
-                </option>
-              ))}
-            </select>
+            <input
+              className={inputClass}
+              inputMode="numeric"
+              placeholder="Ej: 4"
+              value={roundCount}
+              aria-invalid={errors.roundCount ? true : undefined}
+              onChange={(e) => onRoundFieldChange("roundCount", e.target.value)}
+            />
             <FieldError message={errors.roundCount} />
           </label>
           <label className="flex flex-col gap-1 text-base font-semibold text-fg">
@@ -171,8 +198,9 @@ export function PublishTenderForm({
           </label>
         </div>
         <p className="text-sm text-fg-muted">
-          La licitación dura {totalHours} horas desde que la publicás y cierra sola. En cada ronda el precio objetivo
-          baja ese porcentaje: es una referencia para los proveedores, no una obligación.
+          {totalHours !== null ? `La licitación dura ${totalHours} horas desde que la publicás y cierra sola. ` : null}
+          En cada ronda el precio objetivo baja ese porcentaje: es una referencia para los proveedores, no una
+          obligación.
         </p>
       </section>
 
@@ -258,6 +286,14 @@ export function PublishTenderForm({
           Una vez publicada, la licitación no se puede modificar: solo cancelar antes del cierre.
         </p>
       )}
+      {draft && (
+        <p className="text-sm text-fg-muted">
+          Estás editando el borrador N° {draft.number}.{" "}
+          <Link href="/licitaciones/nueva" className="font-semibold text-brand-green-700 underline">
+            Empezar otro borrador
+          </Link>
+        </p>
+      )}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <PrimaryButton type="submit" disabled={pending || Boolean(publishBlocked)}>
           {pending ? "Publicando…" : "Publicar licitación"}
@@ -273,7 +309,11 @@ export function PublishTenderForm({
         {draft && (
           <Button variant="ghost" size="md"
             type="button"
-            onClick={() => startTransition(() => discard())}
+            onClick={() => {
+              const data = new FormData();
+              data.set("draftId", draft.id);
+              startTransition(() => discard(data));
+            }}
             disabled={discarding}
             className={secondaryButtonClass}
           >

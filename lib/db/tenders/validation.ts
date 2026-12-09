@@ -22,6 +22,9 @@ import {
 // the input.
 
 const uuid = z.uuid({ error: "Elegí un valor de la lista." });
+// The draft being continued, when the form came from one. Its ownership is
+// checked in the service, not here.
+const draftId = uuid.nullable().optional();
 
 export const publishTenderItemInputSchema = z.object({
   supplyId: uuid,
@@ -41,6 +44,7 @@ export const publishTenderInputSchema = z.object({
     .refine((items) => new Set(items.map((item) => item.supplyId)).size === items.length, {
       error: tenderDuplicateItemMessage,
     }),
+  draftId,
 });
 
 export type PublishTenderInput = z.infer<typeof publishTenderInputSchema>;
@@ -68,6 +72,7 @@ export const tenderDraftInputSchema = z.object({
     .refine((items) => new Set(items.map((item) => item.supplyId)).size === items.length, {
       error: tenderDuplicateItemMessage,
     }),
+  draftId,
 });
 
 export type TenderDraftInput = z.infer<typeof tenderDraftInputSchema>;

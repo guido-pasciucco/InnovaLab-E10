@@ -12,6 +12,14 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import {
+  MAX_ROUND_COUNT,
+  MAX_ROUND_HOURS,
+  MIN_ROUND_COUNT,
+  MIN_ROUND_HOURS,
+} from "@/lib/schemas/tenders/fields";
+import type { TenderDraftItem } from "@/lib/schemas/tenders/publish";
+
 import { profiles } from "../profile/table";
 import { suppliers } from "../suppliers/table";
 import { supplies } from "../supplies/table";
@@ -52,8 +60,14 @@ export const tenders = pgTable(
   },
   (table) => [
     unique("tenders_owner_number_uq").on(table.ownerUserId, table.number),
-    check("tenders_round_hours_valid", sql`${table.roundHours} in (6, 12, 24)`),
-    check("tenders_round_count_valid", sql`${table.roundCount} between 2 and 5`),
+    check(
+      "tenders_round_hours_valid",
+      sql`${table.roundHours} between ${sql.raw(String(MIN_ROUND_HOURS))} and ${sql.raw(String(MAX_ROUND_HOURS))}`,
+    ),
+    check(
+      "tenders_round_count_valid",
+      sql`${table.roundCount} between ${sql.raw(String(MIN_ROUND_COUNT))} and ${sql.raw(String(MAX_ROUND_COUNT))}`,
+    ),
     check(
       "tenders_decrement_percent_valid",
       sql`${table.decrementPercent} > 0 and ${table.decrementPercent} <= 50`,
@@ -213,24 +227,35 @@ export const purchaseOrderLines = pgTable(
   (table) => [index("purchase_order_lines_order_idx").on(table.orderId)],
 );
 
-// Unpublished tender form of an emprendedor: one per emprendedor, saved
-// before publishing. The content is the half-filled form, validated loosely
-// on save and fully on publish, so it is stored as one JSON document. Supplies
-// deleted from the catalog are dropped when the draft is loaded.
+// Unpublished tender forms of an emprendedor: several at once (N-31), saved
+// before publishing. Each one has a correlative number to tell them apart in
+// the tender list. The content is the half-filled form, validated loosely on
+// save and fully on publish, so it is stored as one JSON document. Supplies
+// deleted from the catalog are dropped when the draft is loaded or listed.
 export type TenderDraftContent = {
   roundHours: string;
   roundCount: string;
   decrementPercent: string;
-  items: { supplyId: string; quantity: string; specs: string; startingPrice: string }[];
+  items: TenderDraftItem[];
 };
 
-export const tenderDrafts = pgTable("tender_drafts", {
-  ownerUserId: uuid("owner_user_id")
-    .primaryKey()
-    .references(() => profiles.id, { onDelete: "cascade" }),
-  content: jsonb("content").$type<TenderDraftContent>().notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const tenderDrafts = pgTable(
+  "tender_drafts",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerUserId: uuid("owner_user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    // Correlative per emprendedor, like tender numbers (N-20).
+    number: integer("number").notNull(),
+    content: jsonb("content").$type<TenderDraftContent>().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("tender_drafts_owner_number_uq").on(table.ownerUserId, table.number),
+    index("tender_drafts_owner_idx").on(table.ownerUserId),
+  ],
+);
 
 export type Tender = typeof tenders.$inferSelect;
 export type TenderOffer = typeof tenderOffers.$inferSelect;

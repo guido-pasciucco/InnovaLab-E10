@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import type { RecipeSupplyOption } from "./products";
-import { createProductFormSchema, toRecipeSupplyOptions } from "./products";
+import {
+  createIngredientFormSchema,
+  createProductFormSchema,
+  toCatalogSupplies,
+  toRecipeSupplyOptions,
+} from "./products";
 
 // Messages are defined once in the schema and shown by RHF in the client.
 // The server reuses the same field rules when persistence lands.
 const supplyOptions: RecipeSupplyOption[] = [
-  { id: "supply-harina", name: "Harina 000", family: "mass", defaultUnit: "g" },
-  { id: "supply-sal", name: "Sal", family: "mass", defaultUnit: "g" },
+  { id: "supply-harina", name: "Harina 000", family: "mass", defaultUnit: "g", purchasePrice: "100.00", purchaseQuantity: "1", purchaseUnit: "kg" },
+  { id: "supply-sal", name: "Sal", family: "mass", defaultUnit: "g", purchasePrice: "10.00", purchaseQuantity: "1", purchaseUnit: "kg" },
 ];
 const schema = createProductFormSchema(supplyOptions);
 
@@ -157,7 +162,7 @@ describe("createProductFormSchema", () => {
 
   it("rejects any unit for a supply without a catalog family", () => {
     const options: RecipeSupplyOption[] = [
-      { id: "supply-legacy", name: "Harina", family: null, defaultUnit: "" },
+      { id: "supply-legacy", name: "Harina", family: null, defaultUnit: "", purchasePrice: "10.00", purchaseQuantity: "1", purchaseUnit: "bolsa" },
     ];
 
     expect(
@@ -303,6 +308,42 @@ describe("createProductFormSchema", () => {
   );
 });
 
+describe("createIngredientFormSchema", () => {
+  const schema = createIngredientFormSchema(supplyOptions);
+
+  it("accepts a catalog supply in its family unit", () => {
+    expect(
+      schema.safeParse({ supplyId: "supply-harina", quantity: "250", unit: "g" }).success,
+    ).toBe(true);
+  });
+
+  it("rejects a supply outside the catalog snapshot", () => {
+    expect(
+      schema.safeParse({ supplyId: "missing", quantity: "250", unit: "g" }).success,
+    ).toBe(false);
+  });
+
+  it("rejects a unit from another family", () => {
+    expect(
+      schema.safeParse({ supplyId: "supply-harina", quantity: "250", unit: "L" }).success,
+    ).toBe(false);
+  });
+});
+
+describe("toCatalogSupplies", () => {
+  it("maps the snapshot to the cost engine catalog without server imports", () => {
+    expect(toCatalogSupplies([supplyOptions[0]])).toEqual([
+      {
+        id: "supply-harina",
+        kind: "supply",
+        purchasePrice: "100.00",
+        purchaseQuantity: "1",
+        purchaseUnit: "kg",
+      },
+    ]);
+  });
+});
+
 describe("toRecipeSupplyOptions", () => {
   it("only offers supplies, never packaging", () => {
     expect(
@@ -311,18 +352,24 @@ describe("toRecipeSupplyOptions", () => {
           id: "supply-harina",
           name: "Harina 000",
           kind: "supply",
+          purchasePrice: "100.00",
+          purchaseQuantity: "1",
           purchaseUnit: "kg",
         },
         {
           id: "packaging-caja",
           name: "Caja de 6",
           kind: "packaging",
+          purchasePrice: "50.00",
+          purchaseQuantity: "1",
           purchaseUnit: "caja",
         },
         {
           id: "supply-sal",
           name: "Sal",
           kind: "supply",
+          purchasePrice: "10.00",
+          purchaseQuantity: "1",
           purchaseUnit: "kg",
         },
       ]),
@@ -332,8 +379,19 @@ describe("toRecipeSupplyOptions", () => {
         name: "Harina 000",
         family: "mass",
         defaultUnit: "g",
+        purchasePrice: "100.00",
+        purchaseQuantity: "1",
+        purchaseUnit: "kg",
       },
-      { id: "supply-sal", name: "Sal", family: "mass", defaultUnit: "g" },
+      {
+        id: "supply-sal",
+        name: "Sal",
+        family: "mass",
+        defaultUnit: "g",
+        purchasePrice: "10.00",
+        purchaseQuantity: "1",
+        purchaseUnit: "kg",
+      },
     ]);
   });
 
@@ -344,6 +402,8 @@ describe("toRecipeSupplyOptions", () => {
           id: "packaging-caja",
           name: "Caja de 6",
           kind: "packaging",
+          purchasePrice: "50.00",
+          purchaseQuantity: "1",
           purchaseUnit: "caja",
         },
       ]),
@@ -357,6 +417,8 @@ describe("toRecipeSupplyOptions", () => {
           id: "supply-legacy",
           name: "Harina",
           kind: "supply",
+          purchasePrice: "10.00",
+          purchaseQuantity: "1",
           purchaseUnit: "bolsa",
         },
       ]),
@@ -366,6 +428,9 @@ describe("toRecipeSupplyOptions", () => {
         name: "Harina",
         family: null,
         defaultUnit: "",
+        purchasePrice: "10.00",
+        purchaseQuantity: "1",
+        purchaseUnit: "bolsa",
       },
     ]);
   });

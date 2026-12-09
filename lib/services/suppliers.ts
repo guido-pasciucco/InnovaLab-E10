@@ -14,6 +14,7 @@ import {
 } from "@/lib/db/suppliers/validation";
 import { AppError } from "@/lib/errors/app-error";
 import { signupService, type VerifiedUserId } from "@/lib/services/auth";
+import { suppliesOwnedBy } from "./supply-ownership";
 
 export type { Supplier };
 
@@ -224,7 +225,7 @@ export async function isSupplierOnlyService(
   if (!supplier) return false;
   const [[business], [supply]] = await Promise.all([
     db.select({ id: businesses.id }).from(businesses).where(eq(businesses.ownerUserId, userId)).limit(1),
-    db.select({ id: supplies.id }).from(supplies).where(eq(supplies.userId, userId)).limit(1),
+    db.select({ id: supplies.id }).from(supplies).where(suppliesOwnedBy(userId)).limit(1),
   ]);
   return !business && !supply;
 }

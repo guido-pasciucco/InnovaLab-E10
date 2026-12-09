@@ -41,6 +41,7 @@ const supplyInputShape = {
 const supplyInputObjectSchema = createInsertSchema(supplies, supplyInputShape).omit({
   id: true,
   userId: true,
+  businessId: true,
   createdAt: true,
   updatedAt: true,
 });

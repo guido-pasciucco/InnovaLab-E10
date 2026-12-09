@@ -121,7 +121,6 @@ export function SupplyInUseDialog({
                   : `presentation:${usage.presentationId}`;
               const isOnlyIngredient =
                 usage.kind === "recipe" && usage.ingredientCount === 1;
-              const isInactive = !usage.isActive;
 
               return (
                 <li
@@ -143,12 +142,6 @@ export function SupplyInUseDialog({
                             sacarlo, o borrá el producto.
                           </p>
                         )}
-                        {isInactive && (
-                          <p className="mt-1 font-medium text-danger">
-                            Este producto está dado de baja y no se puede editar
-                            desde acá.
-                          </p>
-                        )}
                       </>
                     ) : (
                       <>
@@ -160,19 +153,13 @@ export function SupplyInUseDialog({
                           presentación se calcula solo con la receta, sin este
                           empaque.
                         </p>
-                        {isInactive && (
-                          <p className="mt-1 font-medium text-danger">
-                            Este producto está dado de baja y no se puede editar
-                            desde acá.
-                          </p>
-                        )}
                       </>
                     )}
                   </div>
                   <Button variant="outline" size="sm"
                     type="button"
                     onClick={() => handleRemove(usage)}
-                    disabled={isPending || isOnlyIngredient || isInactive}
+                    disabled={isPending || isOnlyIngredient}
                     className="min-h-9! shrink-0! rounded-[10px]! border! border-border-control! px-3! py-1! text-sm! font-semibold! text-brand-green-700! hover:bg-brand-green-50! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-focus! disabled:opacity-50!"
                   >
                     {usage.kind === "recipe"

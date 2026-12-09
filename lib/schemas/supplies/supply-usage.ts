@@ -7,7 +7,6 @@ export type RecipeSupplyUsage = {
   productId: string;
   productName: string;
   ingredientCount: number;
-  isActive: boolean;
 };
 
 export type PresentationSupplyUsage = {
@@ -16,7 +15,6 @@ export type PresentationSupplyUsage = {
   productName: string;
   presentationId: string;
   presentationName: string;
-  isActive: boolean;
 };
 
 export type SupplyUsage = RecipeSupplyUsage | PresentationSupplyUsage;
@@ -39,8 +37,7 @@ function isRecipeUsage(value: unknown): value is RecipeSupplyUsage {
     isNonEmptyString(value.productName) &&
     typeof value.ingredientCount === "number" &&
     Number.isInteger(value.ingredientCount) &&
-    value.ingredientCount > 0 &&
-    typeof value.isActive === "boolean"
+    value.ingredientCount > 0
   );
 }
 
@@ -51,8 +48,7 @@ function isPresentationUsage(value: unknown): value is PresentationSupplyUsage {
     isNonEmptyString(value.productId) &&
     isNonEmptyString(value.productName) &&
     isNonEmptyString(value.presentationId) &&
-    isNonEmptyString(value.presentationName) &&
-    typeof value.isActive === "boolean"
+    isNonEmptyString(value.presentationName)
   );
 }
 

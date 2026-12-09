@@ -4,12 +4,12 @@ import { formatARS } from "@/lib/money/format";
 type VariableCostResultProps = {
   costs: ProductItem["variableCosts"];
   unavailableCode?: ProductItem["variableCostsUnavailableCode"];
-  // A new product has no saved calculation yet: explain the empty state instead
-  // of showing a zero that would look like a real result.
-  pending?: boolean;
-  // While editing, the client only owns the previously saved calculation. If
-  // the form changed, say so instead of presenting the old amount as current
-  // (#288 QA). The engine is deliberately not re-run on the client.
+  // The amount was derived live from the current draft, not read from the
+  // saved product. Both the preview and the server use the same calc engine.
+  preview?: boolean;
+  // Amount kept as a reference while a preview is shown.
+  savedCosts?: ProductItem["variableCosts"];
+  // The draft changed but cannot be derived yet, so the saved amount is shown.
   stale?: boolean;
 };
 
@@ -25,11 +25,14 @@ function money(value: string): string {
 export function VariableCostResult({
   costs,
   unavailableCode = null,
-  pending = false,
+  preview = false,
+  savedCosts = null,
   stale = false,
 }: VariableCostResultProps) {
   const hasCosts = costs !== null && costs !== undefined;
-  const isStale = stale && hasCosts;
+  const isPreview = preview && hasCosts;
+  const isStale = !isPreview && stale && hasCosts;
+  const highlighted = isPreview || isStale;
 
   return (
     <section
@@ -38,38 +41,43 @@ export function VariableCostResult({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-default bg-surface-tint px-4 py-2">
         <p className="text-xs font-bold tracking-[0.12em] text-fg-muted uppercase">
-          {isStale ? "Último resultado guardado" : "Resultado calculado"}
+          {isPreview ? "Vista previa" : isStale ? "Último resultado guardado" : "Resultado calculado"}
         </p>
         <span
           className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
-            isStale
+            highlighted
               ? "border-warning/40 bg-warning-subtle text-warning"
               : "border-border-default bg-surface text-fg-muted"
           }`}
         >
-          {isStale ? "Cambios sin guardar" : "Solo lectura"}
+          {isPreview ? "Sin guardar" : isStale ? "Cambios sin guardar" : "Solo lectura"}
         </span>
       </div>
 
       <div className="flex flex-wrap items-end justify-between gap-3 px-4 py-3">
         <div className="min-w-0 space-y-0.5">
           <p className="text-sm font-semibold text-fg">Costo variable por unidad</p>
-          <p role={isStale ? "status" : undefined} className="text-xs text-fg-muted">
+          <p role={highlighted ? "status" : undefined} className="text-xs text-fg-muted">
             {isStale
-              ? "Los cambios en ingredientes, cantidades o rendimiento se calculan al guardar."
+              ? "Completá la receta para ver la vista previa."
               : hasCosts
                 ? `Costo de ingredientes: ${money(costs.ingredientsCost)}`
-                : pending
-                  ? "Se calculará cuando guardes la receta y el rendimiento."
-                  : "Completá la receta y el rendimiento para calcularlo."}
+                : "Completá la receta y el rendimiento para ver el cálculo."}
           </p>
         </div>
-        <p className="text-2xl font-bold tabular-nums text-fg">
-          {hasCosts ? money(costs.unitCost) : "—"}
-        </p>
+        <div className="shrink-0 text-right">
+          <p className="text-2xl font-bold tabular-nums text-fg">
+            {hasCosts ? money(costs.unitCost) : "—"}
+          </p>
+          {isPreview && savedCosts?.unitCost && (
+            <p className="mt-0.5 text-xs text-fg-muted">
+              Guardado: {money(savedCosts.unitCost)}
+            </p>
+          )}
+        </div>
       </div>
 
-      {!hasCosts && unavailableCode !== null && !pending && (
+      {!hasCosts && unavailableCode !== null && (
         <p className="border-t border-border-default px-4 py-2 text-sm text-fg-muted">
           No se puede calcular el costo variable con los datos actuales de la receta.
         </p>

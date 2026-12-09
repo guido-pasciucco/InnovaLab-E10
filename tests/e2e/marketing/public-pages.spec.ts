@@ -1,5 +1,35 @@
+import type { Locator } from "@playwright/test";
+import { destinationHref, headerCta } from "@/components/home/navigation";
 import { expect, test } from "../fixtures";
 import { LoginPage } from "../pages/login.page";
+
+async function boundingBoxes(locators: Locator[]) {
+  return Promise.all(locators.map((locator) => locator.boundingBox()));
+}
+
+function expectSingleRowWithoutOverlap(
+  boxes: Awaited<ReturnType<typeof boundingBoxes>>,
+  viewportWidth: number,
+) {
+  const presentBoxes = boxes.map((box) => {
+    expect(box).not.toBeNull();
+    if (!box) throw new Error("Expected a visible header control");
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth);
+    return box;
+  });
+
+  const firstCenter = presentBoxes[0].y + presentBoxes[0].height / 2;
+  for (const [index, box] of presentBoxes.entries()) {
+    expect(Math.abs(box.y + box.height / 2 - firstCenter)).toBeLessThanOrEqual(1);
+    if (index > 0) {
+      const previous = presentBoxes[index - 1];
+      expect(previous.x + previous.width).toBeLessThanOrEqual(box.x);
+    }
+  }
+
+  return presentBoxes;
+}
 
 const publicPages = [
   "/",
@@ -100,6 +130,104 @@ test("the mobile menu opens an accordion and navigates to a section", async ({ p
   await expect(page).toHaveURL(/\/licitaciones-de-insumos#que-es$/);
   await expect(page.locator("#que-es h2")).toBeVisible();
 });
+
+for (const width of [320, 360, 375, 390, 430]) {
+  test(`the landing header fits all controls at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+
+    const header = page.getByRole("banner");
+    const logo = header.getByRole("link", { name: "Numora, ir al inicio" });
+    const cta = header.getByRole("link", { name: "Empezar", exact: true });
+    const menu = header.getByRole("button", { name: "Menú" });
+
+    await expect(logo).toBeVisible();
+    await expect(cta).toBeVisible();
+    await expect(menu).toBeVisible();
+
+    const controls = expectSingleRowWithoutOverlap(
+      await boundingBoxes([logo, cta, menu]),
+      width,
+    );
+    const metrics = await header.evaluate((element) => {
+      const logoImage = element.querySelector<HTMLImageElement>(
+        'a[aria-label="Numora, ir al inicio"] img',
+      );
+
+      return {
+        documentWidth: document.documentElement.scrollWidth,
+        viewportWidth: document.documentElement.clientWidth,
+        logoComplete: logoImage?.complete ?? false,
+        logoNaturalWidth: logoImage?.naturalWidth ?? 0,
+        logoNaturalHeight: logoImage?.naturalHeight ?? 0,
+        logoObjectFit: logoImage ? getComputedStyle(logoImage).objectFit : null,
+      };
+    });
+
+    for (const button of controls.slice(1)) {
+      expect(button.width).toBeGreaterThanOrEqual(44);
+      expect(button.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(controls[0].width).toBeCloseTo(
+      Math.min(144, Math.max(96, width * 0.32)),
+      0,
+    );
+    expect(metrics.documentWidth).toBe(metrics.viewportWidth);
+    expect(metrics.logoComplete).toBe(true);
+    expect(metrics.logoNaturalWidth).toBeGreaterThan(0);
+    expect(metrics.logoNaturalHeight).toBeGreaterThan(0);
+    expect(metrics.logoNaturalWidth / metrics.logoNaturalHeight).toBeCloseTo(1696 / 356, 1);
+    expect(metrics.logoObjectFit).toBe("contain");
+
+    await menu.click();
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("navigation", { name: "Navegación de secciones" })).toBeVisible();
+    await expect(cta).toHaveAttribute(
+      "href",
+      destinationHref(headerCta("/").destination, false),
+    );
+  });
+}
+
+for (const width of [639, 640, 767, 768, 1023, 1024, 1440]) {
+  test(`the landing header keeps its responsive layout at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+
+    const header = page.getByRole("banner");
+    const logo = header.getByRole("link", { name: "Numora, ir al inicio" });
+    const cta = header.getByRole("link", {
+      name: width >= 1024 ? headerCta("/").label : "Empezar",
+    });
+    const controls: Locator[] = [logo];
+
+    if (width < 1024) {
+      const menu = header.getByRole("button", { name: "Menú" });
+      await expect(menu).toBeVisible();
+      controls.push(cta, menu);
+    } else {
+      await expect(header.getByRole("button", { name: "Menú" })).toBeHidden();
+      for (const name of ["Calculadora de costos", "Licitaciones", "Asistente IA"]) {
+        controls.push(header.getByRole("button", { name }));
+      }
+      controls.push(header.getByRole("link", { name: "Iniciar sesión" }), cta);
+    }
+
+    for (const control of controls) await expect(control).toBeVisible();
+    const boxes = expectSingleRowWithoutOverlap(await boundingBoxes(controls), width);
+    for (const control of boxes.slice(1)) {
+      expect(control.width).toBeGreaterThanOrEqual(44);
+      expect(control.height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(cta).toHaveAttribute(
+      "href",
+      destinationHref(headerCta("/").destination, false),
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+  });
+}
 
 test("a public CTA sends an anonymous visitor through login and back to the destination", async ({
   page,
