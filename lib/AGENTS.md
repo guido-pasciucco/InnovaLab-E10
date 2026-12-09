@@ -80,7 +80,7 @@ Tres aclaraciones que evitan las confusiones más comunes:
 
 ## Paginación de listados
 
-Convención vigente (ADR D51). Aplica a toda vista que muestre una lista; la implementación de referencia es `/insumos` (`listSuppliesService`), el resto se migra en tickets separados.
+Convención vigente. Aplica a toda vista que muestre una lista; la implementación de referencia es `/insumos` (`listSuppliesService`), el resto se migra en tickets separados.
 
 - **URL como fuente de verdad.** `?page=1&pageSize=20`, más los filtros de cada lista (`?kind=packaging&q=kraft`). `searchParams` es una `Promise` en Server Components (Next 16): la página la espera, normaliza y llama al servicio. No hay estado de paginación ni de filtros en el cliente; los links hacen que la página sea compartible y sobreviva a back/forward.
 - **Un solo helper.** `lib/pagination.ts` define `parsePaginationParams`, `paginationSchema`, `toPaginated`, `paginationHref` (prev/next, conserva filtros) y `filterHref` (cambia un filtro y vuelve a la página 1). `page` empieza en 1, `pageSize` va de 1 a 100 (default 20). Los valores ausentes, inválidos, negativos, fraccionarios, repetidos de forma ambigua o fuera de rango se normalizan al default: una URL rara nunca rompe la consulta y `pageSize` jamás queda sin límite.

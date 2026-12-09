@@ -36,15 +36,30 @@ export const publishTenderFormSchema = z.object({
 
 export type PublishTenderFormValues = z.input<typeof publishTenderFormSchema>;
 
+// One tender line as the form holds it: a catalog supply plus the purchase
+// data the emprendedor typed (quantity, specs, starting price).
+export type TenderDraftItem = {
+  supplyId: string;
+  quantity: string;
+  specs: string;
+  startingPrice: string;
+};
+
 // What "Guardar borrador" sends: the form as it is, valid or not, with the
 // suppliers the emprendedor unticked (server gate: tenderDraftInputSchema).
 export type TenderDraftFormValues = {
   roundHours: string;
   roundCount: string;
   decrementPercent: string;
-  items: { supplyId: string; quantity: string; specs: string; startingPrice: string }[];
+  items: TenderDraftItem[];
   excludedSupplierIds: string[];
 };
+
+// The draft loaded into the form (id + correlative number) and the payloads
+// sent to the actions: `draftId` is null when the form started from scratch.
+export type TenderDraftFormState = TenderDraftFormValues & { id: string; number: number };
+export type SaveTenderDraftPayload = TenderDraftFormValues & { draftId: string | null };
+export type PublishTenderPayload = PublishTenderFormValues & { draftId: string | null };
 
 // Issue path → "items.0.quantity", the key the form uses for each input.
 export function publishFormErrors(values: unknown): Record<string, string> {
