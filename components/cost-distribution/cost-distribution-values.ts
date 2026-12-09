@@ -68,6 +68,9 @@ export type CostDistributionView = {
   totalExpenses: string;
   banner: DistributionBanner | null;
   rows: DistributionRowView[];
+  // Sum of the capacities loaded for the period, whether or not the spread can
+  // be computed yet (for example, before any expense is loaded).
+  capacitySum: string;
   // Present only when there is a spread to explain.
   explanation: DistributionExplanation | null;
   // A product was left out or has no total while the rest are shown.
@@ -155,15 +158,19 @@ function toRowView(row: CostDistributionRow): DistributionRowView {
   };
 }
 
+// Capacity is a fact of the catalog, not a result of the spread: it is known
+// even when there are no expenses to distribute yet.
+function registeredCapacitySum(distribution: CostDistribution): number {
+  return distribution.rows.reduce((sum, row) => sum + (row.capacity ?? 0), 0);
+}
+
 function toExplanation(distribution: CostDistribution): DistributionExplanation | null {
   const absorbing = distribution.rows.filter((row) => row.absorbsExpenses);
   if (absorbing.length === 0) return null;
 
-  const capacitySum = absorbing.reduce((sum, row) => sum + (row.capacity ?? 0), 0);
-
   return {
     totalExpenses: money(distribution.totalExpenses),
-    capacitySum: formatCapacity(capacitySum),
+    capacitySum: formatCapacity(registeredCapacitySum(distribution)),
     indirectUnit: money(absorbing[0].indirectUnit),
   };
 }
@@ -177,6 +184,7 @@ export function toCostDistributionView(distribution: CostDistribution): CostDist
     totalExpenses: money(distribution.totalExpenses),
     banner: message,
     rows,
+    capacitySum: formatCapacity(registeredCapacitySum(distribution)),
     explanation: distribution.status === "ready" || distribution.status === "unavailable"
       ? toExplanation(distribution)
       : null,

@@ -150,8 +150,8 @@ export function CostDistributionScreen({ view, hasProducts }: CostDistributionSc
           />
           <SummaryCard
             label="Capacidad mensual total"
-            value={explanation?.capacitySum ?? NOT_AVAILABLE}
-            detail="Unidades que pensás fabricar"
+            value={view.capacitySum}
+            detail="Unidades o presentaciones con capacidad cargada"
           />
           <SummaryCard
             label="Gasto indirecto por unidad"

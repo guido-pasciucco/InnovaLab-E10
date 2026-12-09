@@ -56,6 +56,7 @@ describe("toCostDistributionView", () => {
     expect(view.periodLabel).toBe("noviembre de 2026");
     expect(view.totalExpenses).toBe("$ 330.000,00");
     expect(view.banner).toBeNull();
+    expect(view.capacitySum).toBe("200 u./mes");
     expect(view.rows[0]).toEqual({
       id: "p1",
       name: "Pan",
@@ -73,6 +74,40 @@ describe("toCostDistributionView", () => {
       capacitySum: "200 u./mes",
       indirectUnit: "$ 1.650,00",
     });
+  });
+
+  it("keeps the loaded capacity available when there are no expenses to spread", () => {
+    const view = toCostDistributionView(
+      distribution({
+        status: "no_expenses",
+        totalExpenses: "0.00",
+        rows: [
+          row({
+            capacity: 200,
+            absorbsExpenses: false,
+            share: null,
+            indirectUnit: null,
+            fixedShare: null,
+            unitCost: null,
+          }),
+          row({
+            rowId: "p2",
+            productId: "p2",
+            name: "Facturas",
+            capacity: 300,
+            absorbsExpenses: false,
+            share: null,
+            indirectUnit: null,
+            fixedShare: null,
+            unitCost: null,
+          }),
+        ],
+      }),
+    );
+
+    expect(view.capacitySum).toBe("500 u./mes");
+    expect(view.explanation).toBeNull();
+    expect(view.banner).toMatchObject({ title: "Faltan los gastos del período" });
   });
 
   it("shows No disponible with the reason, never $ 0, when a product has no variable cost", () => {
