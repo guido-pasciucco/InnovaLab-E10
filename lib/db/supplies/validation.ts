@@ -14,7 +14,7 @@ import { getSupplyUnit } from "@/lib/schemas/supplies/units";
 import { supplies } from "./table";
 
 // ---------------------------------------------------------------------------
-// Zod schemas derived from the Drizzle tables (server-side persistence, ADR 02).
+// Zod schemas derived from the Drizzle tables (server-side persistence).
 // Rule: the client sends a public input (no ids, no server-owned FKs, no
 // timestamps). The server injects server-controlled fields (ownerUserId from
 // the session, ids/timestamps from the database) before insert.
