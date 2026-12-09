@@ -20,7 +20,7 @@ La columna **Dueño** indica qué rol del equipo es responsable del módulo (ver
 | Módulo | Rol | Estado | Dueño |
 | --- | --- | --- | --- |
 | `auth/` | Guards de sesión para Server Components (`requireUser`) — solo servidor | Activa | Backend |
-| `calc/` | Motor de cálculo: funciones puras (entra config + costos, salen resultados) | Esqueleto (ver #14) | **Backend** |
+| `calc/` | Motor de cálculo: funciones puras (entra config + costos, salen resultados) | Activa | **Backend** |
 | `money/` | Aritmética decimal exacta con `decimal.js` | Esqueleto | **Backend** |
 | `schemas/` | Reglas de campo en `<contrato>/fields.ts` (las consumen el formulario y la base) y contratos Zod del formulario; el servidor valida con `db/<dominio>/validation.ts` (ver `schemas/AGENTS.md`) | Activa (`auth/`, `calculator-setup/`) | **Backend** (`fields.ts`, Frontend propone) / **Frontend** (contratos) |
 | `store/` | Estado de interfaz en el cliente. **No** persiste el cálculo: el borrador vive en servidor | Esqueleto | **Frontend** (nota 4) |
@@ -28,8 +28,8 @@ La columna **Dueño** indica qué rol del equipo es responsable del módulo (ver
 | `db.ts` | Placeholder `server-only` | Temporal | Backend |
 | `db/` | Persistencia en servidor (Drizzle): tablas, migraciones y cliente `getDrizzleClient()`; la consumen los servicios de `services/` | Activa | Backend |
 | `services/` | Lógica de negocio del servidor compartida por Server Actions y Route Handlers (transport-agnostic: recibe valores, devuelve datos planos) | Nueva (acuerdo vigente) | Backend |
-| `knowledge/` | Fragmentado puro de la documentación para la búsqueda del agente (#279). No toca la base ni la red | Activa | Backend |
-| `analyst/` | Validador del SQL que escribe el agente (#279) y lista de vistas permitidas del esquema `analyst`. Función pura sobre el parser real de PostgreSQL: no toca la base | Activa | Backend |
+| `knowledge/` | Fragmentado puro de la documentación para la búsqueda del agente. No toca la base ni la red | Activa | Backend |
+| `analyst/` | Validador del SQL que escribe el agente y lista de vistas permitidas del esquema `analyst`. Función pura sobre el parser real de PostgreSQL: no toca la base | Activa | Backend |
 | `supabase/` | Clientes Supabase por runtime (`proxy`, `rsc`) — solo servidor | Activa | Backend |
 | `types/` | Tipos compartidos (p. ej. `FormState` del estado de forms) | Activa | **Backend** (si son del dominio) |
 | `help/` | Asistente de ayuda: configuración, texto de apoyo y pedido al modelo. No lee el cálculo | Activa | **Backend** |
@@ -58,7 +58,7 @@ Tres aclaraciones que evitan las confusiones más comunes:
 
    Lo que ya se verificó con evidencia, por si la pregunta se reabre:
 
-   - `zustand` **no está en `package.json`** y tiene cero apariciones en el repo: adoptarla es una dependencia nueva, no un default del proyecto.
+   - `zustand` **no es una dependencia declarada del proyecto** y tiene cero apariciones en el repo: adoptarla es una dependencia nueva, no un default del proyecto.
    - Su middleware `persist` tiene **el mismo problema de hidratación** que cualquier estado persistido en el cliente; usarlo exigiría `skipHydration: true` + `rehydrate()` en un efecto, o sea reimplementar a mano un `hasHydrated`, pero con dependencia permanente.
    - El repo tiene **cero** `createContext`, `useContext`, `Provider` y `localStorage`: no hay precedente que empuje en ninguna dirección.
 
@@ -84,10 +84,6 @@ Tres aclaraciones que evitan las confusiones más comunes:
 - [ ] Los montos usan `decimal.js`, no `number` con decimales.
 - [ ] Si el cambio toca persistencia, respeta `db/AGENTS.md`.
 
-## Siguiente paso
-
-Ver issues #12 (tipos), #13 (librerías) y #14 (motor). La persistencia del cálculo está decidida (cierra lo que abría #15).
-
 ## Tests
 
 Reglas compartidas en [`../TEST.md`](../TEST.md). Errores: [`errors/AGENTS.md`](errors/AGENTS.md#tests); schemas: [`schemas/AGENTS.md`](schemas/AGENTS.md#tests).
@@ -104,5 +100,5 @@ Reglas compartidas en [`../TEST.md`](../TEST.md). Errores: [`errors/AGENTS.md`](
 - La factory de usuarios y `loadTestEnv` se importan desde `tests/support/`. Cada test crea su usuario, filtra por su `id` y lo borra en `afterEach`.
 - El aislamiento por dueño se prueba con **dos usuarios**: B no lee ni pisa lo de A.
 - Un `redirect()` se afirma por el `digest` del error de Next (`NEXT_REDIRECT;...;<destino>`).
-- `server-only` se resuelve en Vitest con el alias de `vitest.config.mts`; no lo esquives en el módulo.
+- `server-only` se resuelve en Vitest con un alias de configuración; no lo esquives en el módulo.
 - Contraseñas de prueba con `faker.internet.password(...)` en runtime, nunca un literal.
