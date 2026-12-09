@@ -1,6 +1,8 @@
 import Decimal from "decimal.js";
 
+import { suggestPrice } from "@/lib/calc/suggestPrice";
 import { formatARS } from "@/lib/money/format";
+import { markupPercentField } from "@/lib/schemas/pricing/fields";
 import type { CostDistributionStatus } from "@/lib/services/cost-distribution";
 import type { Pricing, PricingRow } from "@/lib/types/pricing";
 
@@ -103,28 +105,24 @@ export type MarkupFormula = {
   price: string;
 };
 
-// Live preview for the markup input (#390): cost + markup = price. It mirrors
-// the pricing rule (price = unitCost × (1 + markup / 100)) only to preview what
-// the user is typing; the saved figure always comes from the server. Returns
-// null while the input is empty or outside the same range the schema accepts.
+// Live preview for the markup input (#390): cost + markup = price. It only
+// previews what the user is typing; the saved figure always comes from the
+// server. Validation reuses the form/server rule and the price comes from the
+// same engine as the service, so the preview can never accept a markup the
+// form rejects. Returns null while the input is empty or invalid.
 export function markupFormula(unitCost: string | null, markupInput: string): MarkupFormula | null {
   if (unitCost === null) return null;
 
-  const normalized = markupInput.trim().replace(",", ".");
-  if (!/^\d+(\.\d+)?$/.test(normalized)) return null;
+  const parsed = markupPercentField.safeParse(markupInput);
+  if (!parsed.success) return null;
 
-  const percent = new Decimal(normalized);
-  if (!percent.isFinite() || percent.lte(0) || percent.gt(1000)) return null;
-
-  const cost = new Decimal(unitCost);
-  if (!cost.isFinite()) return null;
-
-  const price = cost.times(percent.div(100).plus(1)).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+  const priced = suggestPrice(unitCost, parsed.data);
+  if (!priced.ok) return null;
 
   return {
     cost: money(unitCost),
-    markup: `${normalized.replace(".", ",")} %`,
-    price: money(price.toFixed(2)),
+    markup: `${parsed.data.replace(".", ",")} %`,
+    price: money(priced.suggestedPrice),
   };
 }
 

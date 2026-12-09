@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { markupFormSchema } from "@/lib/schemas/pricing/pricing";
 import type { Pricing, PricingRow } from "@/lib/types/pricing";
 import {
   formatMarkup,
@@ -158,6 +159,19 @@ describe("pricing values", () => {
     expect(markupFormula("7000", "0")).toBeNull();
     expect(markupFormula("7000", "1000.01")).toBeNull();
     expect(markupFormula(null, "30")).toBeNull();
+  });
+
+  it("only previews markups the form can save", () => {
+    // Regression QA402-01: the preview used to accept unlimited decimals.
+    for (const markup of ["0,001", "30,123", "0", "-5", "1000,01", "abc"]) {
+      expect(markupFormSchema.safeParse({ markupPercent: markup }).success).toBe(false);
+      expect(markupFormula("7000", markup)).toBeNull();
+    }
+
+    for (const markup of ["0,01", "30", "30,5", "1000"]) {
+      expect(markupFormSchema.safeParse({ markupPercent: markup }).success).toBe(true);
+      expect(markupFormula("7000", markup)).not.toBeNull();
+    }
   });
 
   it("names an own markup and an inherited one differently", () => {

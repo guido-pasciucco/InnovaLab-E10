@@ -22,13 +22,13 @@ function ProductRow({ row }: { row: BreakEvenViewRow }) {
           {row.hasNegativeContribution && (
             <span className="inline-flex items-center gap-1 rounded-full bg-danger px-2 py-0.5 text-[11px] font-semibold text-on-action-primary">
               <span aria-hidden="true">▲</span>
-              Contribución negativa
+              Contribución cero o negativa
             </span>
           )}
         </span>
         {row.hasNegativeContribution && (
           <span className="mt-1 block text-xs font-normal text-danger">
-            El precio no cubre el costo variable.
+            El precio no supera el costo variable.
           </span>
         )}
       </th>
