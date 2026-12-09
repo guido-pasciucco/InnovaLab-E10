@@ -105,7 +105,7 @@ export default function SignupForm() {
       className="flex flex-col gap-3 lg:gap-3"
     >
       <TextField {...register("displayName")} id="displayName" type="text" label="Nombre y apellido" autoComplete="name" placeholder="Tu nombre y apellido" error={errors.displayName?.message} disabled={pending} />
-      <TextField {...register("email")} id="email" type="email" label="Correo electrónico" autoComplete="email" placeholder="nombre@correo.com" spellCheck={false} error={errors.email?.message} disabled={pending} />
+      <TextField {...register("email")} id="email" type="email" label="Correo electrónico" autoComplete="email" placeholder="nombre@correo.com" error={errors.email?.message} disabled={pending} />
 
       <PasswordInput {...register("password")} id="password" label="Contraseña" autoComplete="new-password" hint="Mínimo 8 caracteres." error={errors.password?.message} disabled={pending} />
       <PasswordInput {...register("confirmPassword")} id="confirmPassword" label="Confirmar contraseña" autoComplete="new-password" error={errors.confirmPassword?.message} disabled={pending} />
