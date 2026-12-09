@@ -6,7 +6,11 @@ Registro de decisiones de arquitectura (ADR, *Architecture Decision Record*) de 
 
 Este archivo es el único registro de decisiones tomadas. Lo que todavía está abierto vive en [`decisiones-pendientes.md`](decisiones-pendientes.md).
 
-Una decisión no se escribe en otro archivo salvo que necesite una explicación extendida que no entra en una fila: contexto, opciones evaluadas y consecuencias. En ese caso va un ADR propio en `docs/decisiones/establecidas/<área>/`, y la fila de esta tabla lo resume y lo enlaza. Si la decisión se puede contar en una fila, no se crea otro archivo.
+Una decisión que necesita una explicación extendida —contexto, opciones evaluadas y consecuencias— va en un archivo propio dentro de [`decisiones-adr/`](decisiones-adr/), que es el único directorio para decisiones extendidas. Que una decisión entre ahí lo define el dueño del producto; si se puede contar en una fila, no se crea archivo. Acá se resume y se enlaza.
+
+| ADR extendido | Decisión |
+| --- | --- |
+| [04 · Un Route Handler con streaming](decisiones-adr/04-route-handler-con-streaming.md) | `POST /api/chat-datos` es la única excepción a D17. Los ADR 02 y 03 se absorbieron en esta tabla como D17 y D22. |
 
 ## Todas las decisiones
 
