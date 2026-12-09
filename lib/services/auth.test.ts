@@ -4,12 +4,14 @@ import { AppError } from "@/lib/errors/app-error";
 import { fakerES as faker } from "@faker-js/faker";
 import {
   confirmAuthLinkService,
+  exchangeOAuthCodeService,
   getEmailVerificationStatusService,
   getSessionUserService,
   loginService,
   logoutService,
   requestPasswordResetService,
   resendSignupConfirmationService,
+  signInWithGoogleService,
   signupService,
   updatePasswordService,
 } from "./auth";
@@ -53,6 +55,7 @@ describe("loginService", () => {
   it.each([
     ["HTTP 429", { message: "Too many", status: 429 }],
     ["over_request_rate_limit", { message: "Too many", code: "over_request_rate_limit", status: 400 }],
+    ["over_sms_send_rate_limit", { message: "Too many", code: "over_sms_send_rate_limit", status: 429 }],
   ])("throws AUTH_RATE_LIMITED on a rate limit (%s)", async (_label, error) => {
     const client = clientWith(async () => ({ error }));
     await expect(loginService(client, valid)).rejects.toMatchObject({ code: "AUTH_RATE_LIMITED" });
@@ -106,6 +109,36 @@ describe("signupService", () => {
     await expect(signupService(client, input, REDIRECT_TO)).rejects.toMatchObject({ code: "AUTH_EMAIL_TAKEN" });
   });
 
+  // With Confirm email on, Supabase answers 200 with a fake user whose
+  // identities list is empty instead of rejecting an existing email
+  // (#375, account enumeration protection).
+  it("throws AUTH_EMAIL_TAKEN when the provider answers with an obfuscated user", async () => {
+    const client = authClient({
+      signUp: async () => ({ data: { user: { identities: [] }, session: null }, error: null }),
+    });
+
+    await expect(signupService(client, input, REDIRECT_TO)).rejects.toMatchObject({ code: "AUTH_EMAIL_TAKEN" });
+  });
+
+  // The discriminator is the empty list, never the absence of the field:
+  // a real new signup carries its email identity.
+  it("resolves when the new user carries an email identity", async () => {
+    const client = authClient({
+      signUp: async () => ({
+        data: { user: { identities: [{ id: "i1", provider: "email" }] }, session: null },
+        error: null,
+      }),
+    });
+
+    await expect(signupService(client, input, REDIRECT_TO)).resolves.toEqual({});
+  });
+
+  it("resolves when the provider omits identities altogether", async () => {
+    const client = authClient({ signUp: async () => ({ data: { user: {} }, error: null }) });
+
+    await expect(signupService(client, input, REDIRECT_TO)).resolves.toEqual({});
+  });
+
   it("throws AUTH_SIGNUP_FAILED for any other rejection", async () => {
     const client = authClient({
       signUp: async () => ({ error: { message: "Weak password", code: "weak_password", status: 422 } }),
@@ -113,11 +146,11 @@ describe("signupService", () => {
     await expect(signupService(client, input, REDIRECT_TO)).rejects.toEqual(new AppError("AUTH_SIGNUP_FAILED"));
   });
 
-  it("throws AUTH_RATE_LIMITED when too many confirmation emails were sent", async () => {
+  it("throws AUTH_EMAIL_RATE_LIMITED when Supabase caps the confirmation emails", async () => {
     const client = authClient({
       signUp: async () => ({ error: { message: "Rate limit", code: "over_email_send_rate_limit", status: 429 } }),
     });
-    await expect(signupService(client, input, REDIRECT_TO)).rejects.toMatchObject({ code: "AUTH_RATE_LIMITED" });
+    await expect(signupService(client, input, REDIRECT_TO)).rejects.toMatchObject({ code: "AUTH_EMAIL_RATE_LIMITED" });
   });
 
   it("throws AUTH_UNAVAILABLE when Supabase is down", async () => {
@@ -184,12 +217,12 @@ describe("resendSignupConfirmationService", () => {
     });
   });
 
-  it("throws AUTH_RATE_LIMITED when Supabase limits the sends", async () => {
+  it("throws AUTH_EMAIL_RATE_LIMITED when Supabase limits the sends", async () => {
     const client = authClient({
       resend: async () => ({ error: { message: "Rate limit", code: "over_email_send_rate_limit", status: 429 } }),
     });
     await expect(resendSignupConfirmationService(client, { email: "a@b.com" }, REDIRECT_TO)).rejects.toMatchObject({
-      code: "AUTH_RATE_LIMITED",
+      code: "AUTH_EMAIL_RATE_LIMITED",
     });
   });
 
@@ -329,15 +362,31 @@ describe("requestPasswordResetService", () => {
     await expect(requestPasswordResetService(client, { email: "a@b.com" }, "/x")).resolves.toEqual({});
   });
 
-  it("logs the swallowed Supabase error on the server without the email", async () => {
+  it("throws AUTH_UNAVAILABLE and logs it without the email when Supabase is down", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const supabaseError = { message: "Service unavailable", status: 503 };
     const client = authClient({ resetPasswordForEmail: async () => ({ error: supabaseError }) });
-    await requestPasswordResetService(client, { email: "a@b.com" }, "/x");
+
+    await expect(requestPasswordResetService(client, { email: "a@b.com" }, "/x")).rejects.toMatchObject({
+      code: "AUTH_UNAVAILABLE",
+    });
+
     const calls = [...error.mock.calls, ...warn.mock.calls];
     expect(calls).toContainEqual([expect.stringContaining("AUTH_UNAVAILABLE"), supabaseError]);
     expect(JSON.stringify(calls)).not.toContain("a@b.com");
+  });
+
+  it("throws AUTH_EMAIL_RATE_LIMITED when the email service is rate limited", async () => {
+    const client = authClient({
+      resetPasswordForEmail: async () => ({
+        error: { message: "email rate limit exceeded", code: "over_email_send_rate_limit", status: 429 },
+      }),
+    });
+
+    await expect(requestPasswordResetService(client, { email: "a@b.com" }, "/x")).rejects.toMatchObject({
+      code: "AUTH_EMAIL_RATE_LIMITED",
+    });
   });
 
   it("throws a ZodError for an invalid email", async () => {
@@ -437,6 +486,95 @@ describe("confirmAuthLinkService", () => {
   it("throws AUTH_UNAVAILABLE when Supabase is down", async () => {
     const error = { message: "Bad gateway", status: 502 };
     await expect(confirmAuthLinkService(linkClient({ error }), { code: "c" })).rejects.toMatchObject({
+      code: "AUTH_UNAVAILABLE",
+    });
+  });
+});
+
+describe("signInWithGoogleService", () => {
+  const REDIRECT_TO = "http://127.0.0.1:3000/auth/callback?next=%2Finicio";
+  const GOOGLE_URL = "https://example.supabase.co/auth/v1/authorize?provider=google";
+
+  function oauthClient(result: unknown) {
+    return authClient({ signInWithOAuth: async () => result });
+  }
+
+  it("returns the provider URL when Supabase starts the flow", async () => {
+    const client = oauthClient({ data: { provider: "google", url: GOOGLE_URL }, error: null });
+
+    const result = await signInWithGoogleService(client, REDIRECT_TO);
+
+    expect(result).toEqual({ url: GOOGLE_URL });
+  });
+
+  it("asks Supabase for the Google provider with the callback URL", async () => {
+    const client = oauthClient({ data: { provider: "google", url: GOOGLE_URL }, error: null });
+
+    await signInWithGoogleService(client, REDIRECT_TO);
+
+    expect(client.auth.signInWithOAuth).toHaveBeenCalledWith({
+      provider: "google",
+      options: { redirectTo: REDIRECT_TO },
+    });
+  });
+
+  it("throws AUTH_OAUTH_FAILED when Supabase rejects the request", async () => {
+    const error = { message: "Unsupported provider", code: "validation_failed", status: 400 };
+    const client = oauthClient({ data: { provider: "google", url: null }, error });
+
+    await expect(signInWithGoogleService(client, REDIRECT_TO)).rejects.toMatchObject({ code: "AUTH_OAUTH_FAILED" });
+  });
+
+  it("throws AUTH_OAUTH_FAILED when Supabase returns no URL", async () => {
+    const client = oauthClient({ data: { provider: "google", url: null }, error: null });
+
+    await expect(signInWithGoogleService(client, REDIRECT_TO)).rejects.toMatchObject({ code: "AUTH_OAUTH_FAILED" });
+  });
+
+  it("throws AUTH_UNAVAILABLE when Supabase is down", async () => {
+    const error = { message: "Bad gateway", status: 502 };
+    const client = oauthClient({ data: { provider: "google", url: null }, error });
+
+    await expect(signInWithGoogleService(client, REDIRECT_TO)).rejects.toMatchObject({ code: "AUTH_UNAVAILABLE" });
+  });
+});
+
+describe("exchangeOAuthCodeService", () => {
+  function exchangeClient(result: { error: unknown } = { error: null }) {
+    return authClient({ exchangeCodeForSession: async () => result });
+  }
+
+  it("exchanges the provider code for a session", async () => {
+    const client = exchangeClient();
+
+    await expect(exchangeOAuthCodeService(client, "pkce-code")).resolves.toEqual({});
+
+    expect(client.auth.exchangeCodeForSession).toHaveBeenCalledWith("pkce-code");
+  });
+
+  it.each([
+    ["a missing code", null],
+    ["an empty code", ""],
+  ])("throws AUTH_OAUTH_FAILED for %s without calling Supabase", async (_label, code) => {
+    const client = exchangeClient();
+
+    await expect(exchangeOAuthCodeService(client, code)).rejects.toMatchObject({ code: "AUTH_OAUTH_FAILED" });
+
+    expect(client.auth.exchangeCodeForSession).not.toHaveBeenCalled();
+  });
+
+  it("throws AUTH_OAUTH_FAILED when Supabase rejects the code", async () => {
+    const error = { message: "code verifier", code: "bad_code_verifier", status: 400 };
+
+    await expect(exchangeOAuthCodeService(exchangeClient({ error }), "c")).rejects.toMatchObject({
+      code: "AUTH_OAUTH_FAILED",
+    });
+  });
+
+  it("throws AUTH_UNAVAILABLE when Supabase is down", async () => {
+    const error = { message: "Bad gateway", status: 502 };
+
+    await expect(exchangeOAuthCodeService(exchangeClient({ error }), "c")).rejects.toMatchObject({
       code: "AUTH_UNAVAILABLE",
     });
   });

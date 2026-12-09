@@ -146,6 +146,7 @@ export async function seedAnalystData(db: Db, userId: string, label: string): Pr
     .returning({ id: purchaseOrderLines.id });
   await db.insert(tenderDrafts).values({
     ownerUserId: userId,
+    number: 1,
     content: {
       roundHours: "6",
       roundCount: "2",

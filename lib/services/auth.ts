@@ -21,13 +21,18 @@ type SupabaseAuthFailure = { name?: string; code?: string; status?: number };
 
 const RATE_LIMIT_CODES = new Set([
   "over_request_rate_limit",
-  "over_email_send_rate_limit",
   "over_sms_send_rate_limit",
 ]);
+
+// Sending email is its own limit (the per-address cooldown plus the built-in
+// provider's 2/hour cap) and the person needs a different message: wait or
+// sign in with Google. Every other 429 keeps the generic code.
+const EMAIL_RATE_LIMIT_CODE = "over_email_send_rate_limit";
 
 // Failures that are not about the user's input: every service reports
 // them the same way. Returns null for ordinary 4xx rejections.
 function classifyInfrastructureFailure(error: SupabaseAuthFailure): ErrorCode | null {
+  if (error.code === EMAIL_RATE_LIMIT_CODE) return "AUTH_EMAIL_RATE_LIMITED";
   if (error.status === 429 || (error.code && RATE_LIMIT_CODES.has(error.code))) {
     return "AUTH_RATE_LIMITED";
   }
@@ -78,7 +83,7 @@ export async function signupService(
 ): Promise<Record<string, never>> {
   const { email, password, displayName } = signupSchema.parse(input);
 
-  const { error } = await client.auth.signUp({
+  const { data, error } = await client.auth.signUp({
     email,
     password,
     options: {
@@ -94,6 +99,15 @@ export async function signupService(
     throw toAuthAppError(error, "AUTH_SIGNUP_FAILED", {
       user_already_exists: "AUTH_EMAIL_TAKEN",
     });
+  }
+
+  // With "Confirm email" on, Supabase protects against account enumeration by
+  // answering 200 with a fake user whose identities list is empty instead of
+  // the user_already_exists error, and it sends no email. Same outcome for
+  // the person: the email already has an account, so it is reported the same
+  // way instead of pretending a confirmation email was sent (#375).
+  if (data?.user?.identities?.length === 0) {
+    throw new AppError("AUTH_EMAIL_TAKEN");
   }
 
   return {};
@@ -205,16 +219,26 @@ export async function requestPasswordResetService(
 ): Promise<Record<string, never>> {
   const { email } = passwordResetRequestSchema.parse(input);
 
-  // The Supabase error never reaches the user: always answering success
-  // prevents account enumeration. It is logged (without the email) so
-  // outages and rate limits stay visible. Infrastructure throws still bubble up.
+  // Ordinary 4xx rejections are swallowed: answering success keeps this
+  // endpoint from confirming whether an account exists, and they are logged
+  // (never with the email) so outages stay visible. Infrastructure failures
+  // bubble up because staying silent would claim an email was sent that never
+  // left. AUTH_EMAIL_RATE_LIMITED is the one accepted exception: GoTrue only
+  // reaches its mail limit after the account lookup (recover.go), so that 429
+  // can tell an existing address apart. Accepted because signup already
+  // reports an existing email by design (#375), and the alternative is the
+  // false success this branch exists to avoid.
   const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
 
   if (error) {
     const code = classifyInfrastructureFailure(error);
-    const label = `[${code ?? "AUTH_PASSWORD_RESET_REJECTED"}] Password reset email not sent`;
-    if (code && ERROR_CATALOG[code].logLevel === "error") console.error(label, error);
-    else console.warn(label, error);
+    if (code) {
+      const label = `[${code}] Password reset email not sent`;
+      if (ERROR_CATALOG[code].logLevel === "error") console.error(label, error);
+      else console.warn(label, error);
+      throw new AppError(code, undefined, { cause: error });
+    }
+    console.warn("[AUTH_PASSWORD_RESET_REJECTED] Password reset email not sent", error);
   }
 
   return {};
@@ -270,6 +294,40 @@ export async function confirmAuthLinkService(
   if (result.error) {
     throw toAuthAppError(result.error, "AUTH_LINK_INVALID");
   }
+
+  return {};
+}
+
+// Starts the Google sign in. Returns the provider URL the browser must go to;
+// the PKCE code verifier is written through the client's cookie adapter, so
+// the caller has to be a door that can set cookies (Server Action or Route
+// Handler). Google sends the user back to Supabase, which then redirects to
+// `redirectTo` with a `code` for exchangeOAuthCodeService.
+export async function signInWithGoogleService(
+  client: SupabaseClient,
+  redirectTo: string,
+): Promise<{ url: string }> {
+  const { data, error } = await client.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo },
+  });
+
+  if (error) throw toAuthAppError(error, "AUTH_OAUTH_FAILED");
+  if (!data?.url) throw new AppError("AUTH_OAUTH_FAILED");
+
+  return { url: data.url };
+}
+
+// Turns the `code` the OAuth callback receives into a session. A missing code
+// means the provider sent the user back without one (e.g. they cancelled).
+export async function exchangeOAuthCodeService(
+  client: SupabaseClient,
+  code: string | null,
+): Promise<Record<string, never>> {
+  if (!code) throw new AppError("AUTH_OAUTH_FAILED");
+
+  const { error } = await client.auth.exchangeCodeForSession(code);
+  if (error) throw toAuthAppError(error, "AUTH_OAUTH_FAILED");
 
   return {};
 }
