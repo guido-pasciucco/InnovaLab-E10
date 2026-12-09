@@ -77,7 +77,7 @@ function nameMap(records: EntityRecord[]): Map<string, string> {
 
 const thClass =
   "px-3 py-2.5 whitespace-nowrap text-xs font-semibold tracking-wide text-fg-muted uppercase";
-const tdClass = "px-3 py-2.5 whitespace-nowrap text-fg";
+const tdClass = "px-3 py-2.5 whitespace-nowrap tabular-nums text-fg";
 
 function CatalogTable({ supplies }: { supplies: EntityRecord[] }) {
   if (supplies.length === 0) {
@@ -88,7 +88,7 @@ function CatalogTable({ supplies }: { supplies: EntityRecord[] }) {
     <div className="max-w-full overflow-x-auto rounded-2xl border border-border-default bg-surface shadow-sm">
       <table className="w-full min-w-160 text-left text-sm">
         <thead>
-          <tr className="border-b border-border-control">
+          <tr className="border-b border-border-control bg-surface-tint">
             <th scope="col" className={`${thClass} min-w-40`}>
               Nombre
             </th>
@@ -168,7 +168,7 @@ function RecipeTable({
   }
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border-default">
+    <div className="overflow-x-auto rounded-2xl border border-border-default bg-surface shadow-sm">
       <table className="w-full text-left text-sm">
         <thead className="bg-surface-tint">
           <tr className="border-b border-border-default">
@@ -188,7 +188,7 @@ function RecipeTable({
         </thead>
         <tbody className="divide-y divide-border-default">
           {lines.map((line) => (
-            <tr key={`${line.productId}:${line.supplyId}`}>
+            <tr key={`${line.productId}:${line.supplyId}`} className="transition-colors hover:bg-surface-tint/70">
               <td className="px-3 py-3 text-fg">
                 {supplyNames.get(line.supplyId) ?? "Insumo no disponible"}
               </td>
@@ -230,7 +230,7 @@ function ProductBlock({
         <h3 className="text-base font-semibold text-fg">
           {display(product.fields.name)}
         </h3>
-        <p className="text-sm text-fg-muted">
+        <p className="text-sm tabular-nums text-fg-muted">
           {recipeCount === 1 ? "1 insumo" : `${recipeCount} insumos`} ·{" "}
           {presentationNames.length > 0
             ? presentationNames.join(", ")
@@ -239,21 +239,21 @@ function ProductBlock({
       </div>
 
       <dl className="grid gap-2 sm:grid-cols-3">
-        <div className="rounded-[14px] border border-border-default bg-surface px-3 py-2.5 text-sm">
+        <div className="rounded-2xl border border-border-default bg-surface px-3 py-2.5 text-sm">
           <dt className="text-xs font-semibold text-fg-muted">Rendimiento</dt>
-          <dd className="mt-0.5 font-semibold text-fg">
+          <dd className="mt-0.5 font-semibold tabular-nums text-fg">
             {yieldLabel(product.fields.yieldQuantity)}
           </dd>
         </div>
-        <div className="rounded-[14px] border border-border-default bg-surface px-3 py-2.5 text-sm">
+        <div className="rounded-2xl border border-border-default bg-surface px-3 py-2.5 text-sm">
           <dt className="text-xs font-semibold text-fg-muted">Capacidad mensual</dt>
-          <dd className="mt-0.5 font-semibold text-fg">
+          <dd className="mt-0.5 font-semibold tabular-nums text-fg">
             {capacityLabel(product.fields.monthlyCapacity)}
           </dd>
         </div>
-        <div className="rounded-[14px] border border-border-default bg-surface px-3 py-2.5 text-sm">
+        <div className="rounded-2xl border border-border-default bg-surface px-3 py-2.5 text-sm">
           <dt className="text-xs font-semibold text-fg-muted">Markup propio</dt>
-          <dd className="mt-0.5 font-semibold text-fg">
+          <dd className="mt-0.5 font-semibold tabular-nums text-fg">
             {markup !== null ? `${markup} %` : "—"}
           </dd>
         </div>
@@ -265,7 +265,7 @@ function ProductBlock({
         supplyNames={supplyNames}
       />
 
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-[14px] border border-border-default bg-surface px-3 py-2.5 text-sm">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-2xl border border-border-default bg-surface px-3 py-2.5 text-sm tabular-nums">
         <span className="text-fg-muted">Costo unitario:</span>
         <span className="font-semibold text-fg">
           {result?.unitCost ? formatARS(result.unitCost) : "—"}
@@ -322,13 +322,13 @@ function PeriodCostsCard({ lines }: { lines: EntityRecord[] }) {
               <div className="max-w-full overflow-x-auto rounded-2xl border border-border-default bg-surface shadow-sm">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-border-control">
-                      <th scope="col" className="min-w-48 px-3 py-3 font-semibold text-fg-muted">
+                    <tr className="border-b border-border-control bg-surface-tint">
+                      <th scope="col" className="min-w-48 px-3 py-2.5 text-xs font-semibold tracking-wide text-fg-muted uppercase">
                         Concepto
                       </th>
                       <th
                         scope="col"
-                        className="px-3 py-3 whitespace-nowrap text-right font-semibold text-fg-muted"
+                        className="px-3 py-2.5 whitespace-nowrap text-right text-xs font-semibold tracking-wide text-fg-muted uppercase"
                       >
                         Importe del mes
                       </th>
@@ -338,12 +338,12 @@ function PeriodCostsCard({ lines }: { lines: EntityRecord[] }) {
                     {periodLines.map((line) => (
                       <tr
                         key={line.id}
-                        className="border-b border-border-control last:border-0"
+                        className="border-b border-border-default transition-colors last:border-0 hover:bg-surface-tint/70"
                       >
-                        <td className="min-w-48 px-3 py-3 text-fg">
+                        <td className="min-w-48 px-3 py-2.5 text-fg">
                           {display(line.fields.concept)}
                         </td>
-                        <td className="px-3 py-3 whitespace-nowrap text-right text-fg">
+                        <td className="px-3 py-2.5 whitespace-nowrap text-right tabular-nums text-fg">
                           {money(line.fields.amountPeriod)}
                         </td>
                       </tr>
@@ -353,11 +353,11 @@ function PeriodCostsCard({ lines }: { lines: EntityRecord[] }) {
                     <tr className="border-t border-border-default bg-surface-tint">
                       <th
                         scope="row"
-                        className="px-3 py-3 text-left font-semibold text-fg"
+                        className="px-3 py-2.5 text-left font-semibold text-fg"
                       >
                         Total de gastos del período
                       </th>
-                      <td className="px-3 py-3 whitespace-nowrap text-right text-lg font-bold text-brand-green-600">
+                      <td className="px-3 py-2.5 whitespace-nowrap text-right text-lg font-bold tabular-nums text-brand-green-600">
                         {formatARS(total) || "—"}
                       </td>
                     </tr>
@@ -469,7 +469,7 @@ export function VersionStateView({
                     <h3 className="text-base font-semibold text-fg">
                       {display(presentation.fields.name)}
                     </h3>
-                    <p className="text-sm text-fg-muted">
+                    <p className="text-sm tabular-nums text-fg-muted">
                       {display(presentation.fields.unitsPerPresentation)}{" "}
                       {text(presentation.fields.unitsPerPresentation) === "1"
                         ? "unidad por presentación"
@@ -478,11 +478,11 @@ export function VersionStateView({
                     </p>
                   </div>
                   <dl className="grid gap-2 sm:grid-cols-2">
-                    <div className="rounded-[14px] border border-border-default bg-surface px-3 py-2.5 text-sm">
+                    <div className="rounded-2xl border border-border-default bg-surface px-3 py-2.5 text-sm">
                       <dt className="text-xs font-semibold text-fg-muted">
                         Capacidad mensual
                       </dt>
-                      <dd className="mt-0.5 font-semibold text-fg">
+                      <dd className="mt-0.5 font-semibold tabular-nums text-fg">
                         {capacityLabel(presentation.fields.monthlyCapacity)}
                       </dd>
                     </div>
@@ -492,7 +492,7 @@ export function VersionStateView({
                       Sin packaging asociado.
                     </p>
                   ) : (
-                    <div className="overflow-x-auto rounded-2xl border border-border-default">
+                    <div className="overflow-x-auto rounded-2xl border border-border-default bg-surface shadow-sm">
                       <table className="w-full text-left text-sm">
                         <thead className="bg-surface-tint">
                           <tr className="border-b border-border-default">
@@ -519,7 +519,7 @@ export function VersionStateView({
                         <tbody className="divide-y divide-border-default">
                           {lines.map((line) => (
                             <tr
-                              key={`${line.presentationId}:${line.supplyId}`}
+                              key={`${line.presentationId}:${line.supplyId}`} className="transition-colors hover:bg-surface-tint/70"
                             >
                               <td className="px-3 py-3 text-fg">
                                 {supplyNames.get(line.supplyId) ??
