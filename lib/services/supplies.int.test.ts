@@ -16,14 +16,16 @@ import {
 } from "./products";
 import { removeSupplyFromProductService } from "./product-ingredients";
 import {
-  countSuppliesByKindService,
-  countSuppliesService,
   createSupplyService,
   deleteSupplyService,
-  listAllSuppliesService,
-  listSuppliesService,
   updateSupplyService,
 } from "./supplies";
+import {
+  countSuppliesByKindService,
+  countSuppliesService,
+  listAllSuppliesService,
+  listSuppliesService,
+} from "./supply-list";
 
 // Integration tests against the local Supabase stack (.env.test URLs are
 // local-only; loadTestEnv throws otherwise). One db client (one postgres-js
@@ -311,6 +313,84 @@ describe("supplies service", () => {
     await expect(countSuppliesService(user.id, { q: query }, db)).resolves.toBe(1);
   });
 
+  it.each([
+    { name: "Pañal", query: "panal" },
+    { name: "Pañal", query: "PAÑAL" },
+    { name: "Ácido cítrico", query: "acido" },
+    { name: "Ñandú", query: "nandu" },
+    { name: "Óleo", query: "oleo" },
+  ])("finds $name ignoring accents and case when searching $query", async ({ name, query }) => {
+    const user = await makeUser();
+    await createSupplyService(user.id, { ...validInput, name }, db);
+    await createSupplyService(user.id, validInput, db);
+
+    const result = await listSuppliesService(user.id, { ...firstPage, q: query }, db);
+
+    expect(result.items.map((row) => row.name)).toEqual([name]);
+    await expect(countSuppliesService(user.id, { q: query }, db)).resolves.toBe(1);
+  });
+
+  it.each([
+    { query: "%", expected: "Mezcla 50%" },
+    { query: "_", expected: "Sal_fina" },
+  ])("treats $query as a literal character, not a LIKE wildcard", async ({ query, expected }) => {
+    const user = await makeUser();
+    await createSupplyService(user.id, { ...validInput, name: "Mezcla 50%" }, db);
+    await createSupplyService(user.id, { ...validInput, name: "Sal_fina" }, db);
+    await createSupplyService(user.id, validInput, db);
+
+    const result = await listSuppliesService(user.id, { ...firstPage, q: query }, db);
+
+    expect(result.items.map((row) => row.name)).toEqual([expected]);
+    await expect(countSuppliesService(user.id, { q: query }, db)).resolves.toBe(1);
+  });
+
+  it("caps an overlong search instead of failing", async () => {
+    const user = await makeUser();
+    await createSupplyService(user.id, validInput, db);
+
+    const result = await listSuppliesService(
+      user.id,
+      { ...firstPage, q: "harina".repeat(1000) },
+      db,
+    );
+
+    expect(result.items).toEqual([]);
+  });
+
+  it("counts the matches of the selected tab only", async () => {
+    const user = await makeUser();
+    await createSupplyService(user.id, validInput, db);
+    await createSupplyService(
+      user.id,
+      { ...validInput, kind: "packaging", name: "Bolsa kraft", purchaseUnit: "docena" },
+      db,
+    );
+    await createSupplyService(
+      user.id,
+      { ...validInput, kind: "packaging", name: "Caja kraft", purchaseUnit: "docena" },
+      db,
+    );
+
+    await expect(countSuppliesService(user.id, { kind: "packaging" }, db)).resolves.toBe(2);
+    await expect(
+      countSuppliesService(user.id, { kind: "packaging", q: "caja" }, db),
+    ).resolves.toBe(1);
+    await expect(countSuppliesService(user.id, {}, db)).resolves.toBe(1);
+  });
+
+  it("rejects an unknown tab at the service boundary", async () => {
+    const user = await makeUser();
+
+    await expect(
+      listSuppliesService(
+        user.id,
+        { ...firstPage, kind: "bogus" as unknown as "supply" },
+        db,
+      ),
+    ).rejects.toBeInstanceOf(ZodError);
+  });
+
   it("finds a legacy unit alias by its derived minimum unit", async () => {
     const user = await makeUser();
     await insertLegacySupply(user.id, { name: "Aceite viejo", purchaseUnit: "litros" });
@@ -366,6 +446,14 @@ describe("supplies service", () => {
 
     await expect(
       listSuppliesService(user.id, { page: 1, pageSize: 101 }, db),
+    ).rejects.toBeInstanceOf(ZodError);
+  });
+
+  it("rejects a page above the bound at the service boundary", async () => {
+    const user = await makeUser();
+
+    await expect(
+      listSuppliesService(user.id, { page: 10_001, pageSize: 20 }, db),
     ).rejects.toBeInstanceOf(ZodError);
   });
 

@@ -10,7 +10,7 @@ import { listPeriodCostsService } from "@/lib/services/business-cost";
 import { getPricingService } from "@/lib/services/pricing";
 import { listProductsService } from "@/lib/services/products";
 import { isSupplierOnlyService } from "@/lib/services/suppliers";
-import { listAllSuppliesService } from "@/lib/services/supplies";
+import { listAllSuppliesService } from "@/lib/services/supply-list";
 
 import { getShellIdentity } from "../shell-identity";
 

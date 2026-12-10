@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, eq, inArray, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import {
   businesses,
@@ -10,7 +10,6 @@ import {
   products,
 } from "@/lib/db/business/table";
 import { supplies } from "@/lib/db/supplies/table";
-import type { SupplyKind } from "@/lib/schemas/supplies/fields";
 import type { SupplyUsage } from "@/lib/schemas/supplies/supply-usage";
 import {
   createSupplyInputSchema,
@@ -19,17 +18,9 @@ import {
 } from "@/lib/db/supplies/validation";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 import { AppError } from "@/lib/errors/app-error";
-import { z } from "zod";
-import {
-  paginationSchema,
-  toPaginated,
-  type Paginated,
-  type PaginationParams,
-} from "@/lib/pagination";
 import {
   getSupplyUnit,
   getSupplyUnitFamily,
-  supplyUnitsMatchingMinimumUnit,
 } from "@/lib/schemas/supplies/units";
 import type { VerifiedUserId } from "@/lib/services/auth";
 import { recordChanges } from "./change-log";
@@ -47,127 +38,6 @@ import { suppliesOwnedBy } from "./supply-ownership";
 // canonical spelling ("kilo" → "kg").
 function canonicalPurchaseUnit(purchaseUnit: string): string {
   return getSupplyUnit(purchaseUnit)?.value ?? purchaseUnit;
-}
-
-// Search and the Insumos/Packaging tabs also live in the URL. They are applied
-// BEFORE the limit so they see the whole catalog, not just the current page.
-export const supplyListKindSchema = z.enum(["supply", "packaging"]);
-export type SupplyListParams = PaginationParams & {
-  kind?: string;
-  q?: string;
-};
-
-// Same accent/case-insensitive normalization as the catalog search box. Postgres
-// `translate` handles the Spanish accents without needing the unaccent extension.
-function normalizeSearch(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
-function matchesSearch(column: AnyColumn, query: string) {
-  const escaped = query.replace(/[\\%_]/g, "\\$&");
-  return sql`lower(translate(${column}, 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouuanAEIOUAN')) like ${`%${escaped}%`}`;
-}
-
-// One filter definition for both the page query and its count: owner, tab and
-// search (name, purchase unit and the minimum unit derived from the catalog).
-// Keeping them identical is what lets the page detect a page outside the
-// filtered result set after a deletion.
-function supplyListConditions(
-  userId: VerifiedUserId,
-  params: Pick<SupplyListParams, "kind" | "q">,
-): SQL[] {
-  const kind = supplyListKindSchema.catch("supply").parse(params.kind);
-  const query = normalizeSearch(params.q ?? "");
-  const conditions: SQL[] = [suppliesOwnedBy(userId), eq(supplies.kind, kind)];
-
-  if (query) {
-    const search: SQL[] = [
-      matchesSearch(supplies.name, query),
-      matchesSearch(supplies.purchaseUnit, query),
-    ];
-    // L → ml, cm → mm, docena → unidad, etc. The catalog is the source of truth
-    // both here and in the table's "Unidad mínima" column.
-    const derived = supplyUnitsMatchingMinimumUnit(query);
-    if (derived.length > 0) search.push(inArray(supplies.purchaseUnit, derived));
-
-    const match = or(...search);
-    if (match) conditions.push(match);
-  }
-
-  return conditions;
-}
-
-export async function listSuppliesService(
-  userId: VerifiedUserId,
-  params: SupplyListParams,
-  db: Db = getDrizzleClient(),
-): Promise<Paginated<SupplyRow>> {
-  // Re-validate at the service boundary: the page normalizes the URL, but a
-  // service can also be called directly and pageSize must stay bounded.
-  const { page, pageSize } = paginationSchema.parse(params);
-
-  const rows = await db
-    .select()
-    .from(supplies)
-    .where(and(...supplyListConditions(userId, params)))
-    .orderBy(supplies.createdAt, supplies.id)
-    .limit(pageSize + 1)
-    .offset((page - 1) * pageSize);
-  // Owner filter and deterministic order are unchanged: no row from another
-  // user can enter a page, and pages do not overlap on equal timestamps.
-  return toPaginated(rows, { page, pageSize });
-}
-
-// Total rows matching the URL filters, for detecting pages that fall out of
-// range after a delete. It respects the same owner/kind/q filters as the page
-// query, so a search never points the redirect at a page with no results.
-export async function countSuppliesService(
-  userId: VerifiedUserId,
-  params: Pick<SupplyListParams, "kind" | "q">,
-  db: Db = getDrizzleClient(),
-): Promise<number> {
-  const [row] = await db
-    .select({ total: count() })
-    .from(supplies)
-    .where(and(...supplyListConditions(userId, params)));
-
-  return Number(row?.total ?? 0);
-}
-
-// Full-catalog counters for the tabs. They ignore `q` on purpose: the labels
-// say how many items the user owns of each kind, not how many are on a page.
-export async function countSuppliesByKindService(
-  userId: VerifiedUserId,
-  db: Db = getDrizzleClient(),
-): Promise<Record<SupplyKind, number>> {
-  const rows = await db
-    .select({ kind: supplies.kind, total: count() })
-    .from(supplies)
-    .where(suppliesOwnedBy(userId))
-    .groupBy(supplies.kind);
-
-  const totals: Record<SupplyKind, number> = { supply: 0, packaging: 0 };
-  for (const row of rows) totals[row.kind] = Number(row.total);
-  return totals;
-}
-
-// For non-list-view consumers (home summary) that need the whole catalog.
-// Owner-scoped and ordered like the paginated reader, but explicitly NOT a
-// list view: do not use it to render a catalog. Those pages move to their own
-// pagination in the rollout tickets.
-export async function listAllSuppliesService(
-  userId: VerifiedUserId,
-  db: Db = getDrizzleClient(),
-): Promise<SupplyRow[]> {
-  return db
-    .select()
-    .from(supplies)
-    .where(suppliesOwnedBy(userId))
-    .orderBy(supplies.createdAt, supplies.id);
 }
 
 export async function createSupplyService(

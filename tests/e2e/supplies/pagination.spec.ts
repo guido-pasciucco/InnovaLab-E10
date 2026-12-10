@@ -266,36 +266,88 @@ test("las pestañas navegan con flechas, Home y End", async ({ authedPage }) => 
 });
 
 // QA-382-01: una búsqueda pendiente no debe ganarle al cambio de pestaña.
-// Se espera siempre el URL de Packaging, incluso después del debounce.
-const QA_TAB_URL = "/supplies?kind=packaging&page=1&pageSize=20";
-const AFTER_DEBOUNCE_MS = 350;
+// Sin esperas fijas: después del cambio se busca en Packaging y se espera su
+// URL exacta. El debounce viejo vence antes que el nuevo, así que si siguiera
+// vivo la URL final perdería `kind=packaging` o traería `q=Harina`.
+const QA_SEARCH_URL = "/supplies?kind=packaging&q=Bolsa&page=1&pageSize=20";
+
+async function searchPackagingAfterTabChange(page: Page): Promise<void> {
+  await expect(page).toHaveURL("/supplies?kind=packaging&page=1&pageSize=20");
+  const search = page.getByLabel("Buscar", { exact: true });
+  await expect(search).toHaveValue("");
+  await search.fill("Bolsa");
+  await expect(page).toHaveURL(QA_SEARCH_URL);
+  await expect(search).toHaveValue("Bolsa");
+  await expect(page.getByRole("tab", { name: /Packaging/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByRole("cell", { name: "Bolsa kraft", exact: true })).toBeVisible();
+}
 
 test("QA-382-01A: cambiar de pestaña con clic cancela la búsqueda pendiente", async ({
   authedPage,
 }) => {
+  await authedPage.goto("/supplies?kind=packaging");
+  await createPackaging(authedPage, "Bolsa kraft");
   await authedPage.goto("/supplies");
   await createSupply(authedPage, "Harina 000");
   await authedPage.getByLabel("Buscar", { exact: true }).fill("Harina");
 
   await authedPage.getByRole("tab", { name: /Packaging/ }).click();
-  await expect(authedPage).toHaveURL(QA_TAB_URL);
-  await authedPage.waitForTimeout(AFTER_DEBOUNCE_MS);
-  await expect(authedPage).toHaveURL(QA_TAB_URL);
-  await expect(
-    authedPage.getByRole("tab", { name: /Packaging/ }),
-  ).toHaveAttribute("aria-selected", "true");
+  await searchPackagingAfterTabChange(authedPage);
 });
 
 test("QA-382-01B: cambiar de pestaña con teclado cancela la búsqueda pendiente", async ({
   authedPage,
 }) => {
+  await authedPage.goto("/supplies?kind=packaging");
+  await createPackaging(authedPage, "Bolsa kraft");
   await authedPage.goto("/supplies");
   await createSupply(authedPage, "Harina 000");
   await authedPage.getByLabel("Buscar", { exact: true }).fill("Harina");
 
   await authedPage.getByRole("tab", { name: /Insumos/ }).focus();
   await authedPage.keyboard.press("ArrowRight");
-  await expect(authedPage).toHaveURL(QA_TAB_URL);
-  await authedPage.waitForTimeout(AFTER_DEBOUNCE_MS);
-  await expect(authedPage).toHaveURL(QA_TAB_URL);
+  await searchPackagingAfterTabChange(authedPage);
+});
+
+test("un clic en la pestaña activa limpia la búsqueda y la lista", async ({ authedPage }) => {
+  await authedPage.goto("/supplies");
+  await createSupply(authedPage, "Harina 000");
+  await createSupply(authedPage, "Azúcar");
+  const search = authedPage.getByLabel("Buscar", { exact: true });
+  await search.fill("Harina");
+  await expect(authedPage).toHaveURL("/supplies?q=Harina&page=1&pageSize=20");
+  await expect(authedPage.getByRole("cell", { name: "Azúcar", exact: true })).toHaveCount(0);
+
+  await authedPage.getByRole("tab", { name: /Insumos/ }).click();
+
+  await expect(authedPage).toHaveURL("/supplies?page=1&pageSize=20");
+  await expect(search).toHaveValue("");
+  await expect(authedPage.getByRole("cell", { name: "Azúcar", exact: true })).toBeVisible();
+});
+
+test("una página fuera de rango con búsqueda vuelve a la última página con resultados", async ({
+  authedPage,
+}) => {
+  await authedPage.goto("/supplies");
+  await createSupply(authedPage, "Sal fina");
+  await createSupply(authedPage, "Sal gruesa");
+  await createSupply(authedPage, "Harina 000");
+
+  await authedPage.goto("/supplies?q=sal&page=9&pageSize=1");
+
+  await expect(authedPage).toHaveURL("/supplies?q=sal&page=2&pageSize=1");
+  await expect(authedPage.getByRole("cell", { name: "Sal gruesa", exact: true })).toBeVisible();
+  await expect(authedPage.getByLabel("Buscar", { exact: true })).toHaveValue("sal");
+});
+
+test("una página sin resultados para la búsqueda vuelve a la primera", async ({ authedPage }) => {
+  await authedPage.goto("/supplies");
+  await createSupply(authedPage, "Harina 000");
+
+  await authedPage.goto("/supplies?q=inexistente&page=3&pageSize=1");
+
+  await expect(authedPage).toHaveURL("/supplies?q=inexistente&page=1&pageSize=1");
 });

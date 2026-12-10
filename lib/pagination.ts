@@ -12,6 +12,9 @@ import { z } from "zod";
 export const DEFAULT_PAGE = 1;
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 100;
+// Deepest page a list serves. Keeps `offset` far below the database integer
+// limit, so a hand-edited `?page=` can never turn into a failing query.
+export const MAX_PAGE = 10_000;
 
 // Next.js hands `searchParams` as `Promise<Record<string, string | string[] | undefined>>`.
 export type SearchParamsRecord = Record<string, string | string[] | undefined>;
@@ -20,7 +23,7 @@ export type SearchParamsRecord = Record<string, string | string[] | undefined>;
 // parser is not the only door into a service (tests and future callers pass
 // values directly), and `pageSize` must never reach the query unbounded.
 export const paginationSchema = z.object({
-  page: z.number().int().min(1),
+  page: z.number().int().min(1).max(MAX_PAGE),
   pageSize: z.number().int().min(1).max(MAX_PAGE_SIZE),
 });
 export type PaginationParams = z.infer<typeof paginationSchema>;
@@ -33,9 +36,6 @@ export type Paginated<T> = {
   page: number;
   pageSize: number;
   hasMore: boolean;
-  // Optional: only when the UI needs a total. Requires a separate count(*).
-  total?: number;
-  totalPages?: number;
 };
 
 // A repeated key (`?page=1&page=2`) is ambiguous: drop it and fall back to the
@@ -47,9 +47,10 @@ export function searchParamValue(value: string | string[] | undefined): string |
 
 // Untrusted URL values are normalized, not thrown: an odd URL must not break
 // the page. Invalid, missing, negative, fractional and out-of-range values all
-// fall back to the defaults, so `pageSize` is always between 1 and 100.
+// fall back to the defaults, so `page` stays between 1 and MAX_PAGE and
+// `pageSize` between 1 and 100.
 export const paginationSearchParamsSchema = z.object({
-  page: z.coerce.number().int().min(1).catch(DEFAULT_PAGE),
+  page: z.coerce.number().int().min(1).max(MAX_PAGE).catch(DEFAULT_PAGE),
   pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).catch(DEFAULT_PAGE_SIZE),
 });
 
@@ -71,6 +72,12 @@ export function toPaginated<T>(rows: T[], params: PaginationParams): Paginated<T
     pageSize: params.pageSize,
     hasMore: rows.length > params.pageSize,
   };
+}
+
+// Last page that holds rows for `total` matching rows; 1 when there are none.
+// A list whose page past the first comes back empty redirects here.
+export function lastPageFor(total: number, pageSize: number): number {
+  return Math.min(MAX_PAGE, Math.max(1, Math.ceil(total / pageSize)));
 }
 
 // Builds a same-page prev/next href that keeps every other query param. `page`

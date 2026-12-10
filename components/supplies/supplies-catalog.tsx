@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 
 import { Button, buttonClassName } from "@/components/ui/button";
 import { CatalogModal } from "@/components/ui/catalog-modal";
@@ -12,12 +12,14 @@ import type { SupplyItem } from "@/lib/schemas/supplies/supplies";
 import { nextSupplyTab } from "./tab-navigation";
 import { SuppliesForm } from "./supplies-form";
 import { SuppliesTable } from "./supplies-table";
+import { useUrlSearchInput } from "./use-url-search-input";
 
 type SuppliesCatalogProps = {
   supplies: SupplyItem[];
   counts: Record<SupplyKind, number>;
   kind: SupplyKind;
   q: string;
+  page: number;
   searchParams: SearchParamsRecord;
   basePath: string;
 };
@@ -25,7 +27,6 @@ type SuppliesCatalogProps = {
 const TAB_BASE =
   "min-h-10! rounded-xl! px-4! py-1.5! text-sm! font-semibold! transition! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-focus!";
 const PANEL_ID = "supplies-panel";
-const SEARCH_DEBOUNCE_MS = 250;
 const tabId = (tab: SupplyKind) => `supplies-tab-${tab}`;
 
 // Client wrapper for the modal only. The list, the tabs and the search are
@@ -36,6 +37,7 @@ export function SuppliesCatalog({
   counts,
   kind,
   q,
+  page,
   searchParams,
   basePath,
 }: SuppliesCatalogProps) {
@@ -47,80 +49,13 @@ export function SuppliesCatalog({
     packaging: null,
   });
 
-  // The input owns the text the user typed; the URL still owns the filter that
-  // is actually applied. Without local state, an in-flight navigation can echo
-  // an older `q` into the input and eat characters typed since then.
-  const [searchText, setSearchText] = useState(q);
-  // Values pushed by this box that have not been echoed back by the server yet.
-  // Consuming a value on its echo tells stale responses apart from real URL
-  // changes (back/forward, links): only the latter may replace local text.
-  const pendingSearch = useRef(new Set<string>());
-  const latestParams = useRef(searchParams);
-  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastKind = useRef(kind);
-  // Incremented every time a search is superseded (new keystroke or a tab
-  // change). A timer checks it before writing to the URL, so a callback that
-  // was already queued cannot resurrect the old query after a navigation.
-  const searchRun = useRef(0);
-
-  useEffect(() => {
-    latestParams.current = searchParams;
-  }, [searchParams]);
-
-  // A tab change (or any newer navigation) wins over any search still waiting
-  // for its debounce or its echo: discard the pending value, stop the timer and
-  // invalidate the queued run, so a stale navigation can never resurrect an old
-  // query. Called synchronously from the tab's click/keydown, before the
-  // navigation starts, and from the effect that observes an external URL change.
-  const cancelPendingSearch = () => {
-    searchRun.current += 1;
-    if (debounceTimer.current !== null) {
-      clearTimeout(debounceTimer.current);
-      debounceTimer.current = null;
-    }
-    pendingSearch.current.clear();
-  };
-
-  useEffect(() => {
-    if (lastKind.current !== kind) {
-      lastKind.current = kind;
-      // Tabs clear `q`; the box follows the URL after a tab switch.
-      cancelPendingSearch();
-      setSearchText(q);
-      return;
-    }
-    if (pendingSearch.current.delete(q)) return; // our own navigation, maybe stale
-    // External URL change (back/forward, shared link): the pending search is
-    // superseded, so it must not fire its queued debounce anymore.
-    cancelPendingSearch();
-    setSearchText(q); // external URL change
-  }, [q, kind]);
-
-  useEffect(
-    () => () => {
-      if (debounceTimer.current !== null) clearTimeout(debounceTimer.current);
-    },
-    [],
-  );
-
-  // One navigation per pause: sequential typing neither floods the router nor
-  // leaves several responses racing to write an older query into the input.
-  const handleSearchChange = (value: string) => {
-    setSearchText(value);
-    pendingSearch.current.add(value);
-    if (debounceTimer.current !== null) clearTimeout(debounceTimer.current);
-    const run = (searchRun.current += 1);
-    const scheduledKind = kind;
-    debounceTimer.current = setTimeout(() => {
-      debounceTimer.current = null;
-      // A newer keystroke or a tab switch superseded this search.
-      if (run !== searchRun.current || scheduledKind !== lastKind.current) return;
-      router.replace(
-        filterHref(basePath, latestParams.current, { q: value || undefined }),
-        { scroll: false },
-      );
-    }, SEARCH_DEBOUNCE_MS);
-  };
+  const { searchText, onSearchChange, clearSearch } = useUrlSearchInput({
+    q,
+    filterKey: kind,
+    page,
+    searchParams,
+    basePath,
+  });
 
   // Switching tabs clears the search, as it did before pagination: the label
   // and the rows always belong to the same kind. Both reset to page 1.
@@ -141,9 +76,19 @@ export function SuppliesCatalog({
     event.preventDefault();
     tabRefs.current[target]?.focus();
     if (target !== tab) {
-      cancelPendingSearch();
+      clearSearch();
       router.push(tabHref(target), { scroll: false });
     }
+  };
+
+  // A plain click follows the tab link, which drops `q`: the box empties with
+  // it, even on the active tab. A modified click opens a new browser tab and
+  // leaves this page, and its pending search, untouched.
+  const handleTabClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    clearSearch();
   };
 
   const handleNew = () => {
@@ -200,7 +145,7 @@ export function SuppliesCatalog({
             aria-selected={kind === "supply"}
             aria-controls={PANEL_ID}
             tabIndex={kind === "supply" ? 0 : -1}
-            onClick={cancelPendingSearch}
+            onClick={handleTabClick}
             onKeyDown={(event) => handleTabKeyDown(event, "supply")}
             className={tabClass("supply")}
           >
@@ -216,7 +161,7 @@ export function SuppliesCatalog({
             aria-selected={kind === "packaging"}
             aria-controls={PANEL_ID}
             tabIndex={kind === "packaging" ? 0 : -1}
-            onClick={cancelPendingSearch}
+            onClick={handleTabClick}
             onKeyDown={(event) => handleTabKeyDown(event, "packaging")}
             className={tabClass("packaging")}
           >
@@ -258,7 +203,7 @@ export function SuppliesCatalog({
               id="supplies-search"
               type="search"
               value={searchText}
-              onChange={(event) => handleSearchChange(event.target.value)}
+              onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Nombre, unidad de compra o unidad mínima…"
               className="min-h-10 w-full rounded-xl border border-border-control bg-surface px-3.5 py-2 text-sm text-fg placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             />

@@ -4,18 +4,20 @@ import { requireUser } from "@/lib/auth/require-user";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SuppliesCatalog } from "@/components/supplies/supplies-catalog";
 import {
+  lastPageFor,
   paginationHref,
   parsePaginationParams,
   searchParamValue,
   type SearchParamsRecord,
 } from "@/lib/pagination";
+import { MAX_SEARCH_LENGTH } from "@/lib/search";
+import { supplyKindField } from "@/lib/schemas/supplies/fields";
 import type { SupplyItem } from "@/lib/schemas/supplies/supplies";
 import {
   countSuppliesByKindService,
   countSuppliesService,
   listSuppliesService,
-  supplyListKindSchema,
-} from "@/lib/services/supplies";
+} from "@/lib/services/supply-list";
 
 // Protected page: session validated server-side, data filtered by user id.
 // Reference implementation of the list-view pagination pattern: the URL owns
@@ -29,25 +31,31 @@ export default async function SuppliesPage({ searchParams }: SuppliesPageProps) 
   const user = await requireUser();
   const params = await searchParams;
   const pagination = parsePaginationParams(params);
-  const kind = supplyListKindSchema.catch("supply").parse(searchParamValue(params.kind));
-  const q = searchParamValue(params.q) ?? "";
+  // Lenient URL reading: an unknown tab falls back to Insumos and an overlong
+  // search is cut. The service validates the clean values again.
+  const kind = supplyKindField.catch("supply").parse(searchParamValue(params.kind));
+  const q = (searchParamValue(params.q) ?? "").slice(0, MAX_SEARCH_LENGTH);
 
-  const [result, counts, filteredTotal] = await Promise.all([
-    listSuppliesService(
-      user.id,
-      { page: pagination.page, pageSize: pagination.pageSize, kind, q },
-    ),
+  const [result, counts] = await Promise.all([
+    listSuppliesService(user.id, {
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+      kind,
+      q,
+    }),
     countSuppliesByKindService(user.id),
-    countSuppliesService(user.id, { kind, q }),
   ]);
 
-  // Deleting the last row of a page leaves the URL pointing past the end of
-  // the filtered catalog. Redirect to the last real page instead of rendering
-  // an empty table with the "no supplies yet" message. `paginationHref` keeps
-  // the tabs, the search and the page size intact.
-  const lastPage = Math.max(1, Math.ceil(filteredTotal / pagination.pageSize));
-  if (pagination.page > lastPage) {
-    redirect(paginationHref("/supplies", params, lastPage));
+  // A page past the first that comes back empty points beyond the filtered
+  // catalog: its last row was deleted, or the URL was edited. Only then count
+  // the matches and redirect to the last page with rows, instead of rendering
+  // the "no supplies yet" message. The target is always lower than the current
+  // page, so a delete that races this count cannot cause a redirect loop.
+  // `paginationHref` keeps the tab, the search and the page size.
+  if (result.items.length === 0 && pagination.page > 1) {
+    const total = await countSuppliesService(user.id, { kind, q });
+    const target = Math.min(lastPageFor(total, pagination.pageSize), pagination.page - 1);
+    redirect(paginationHref("/supplies", params, target));
   }
 
   // Only the fields the client needs cross the RSC boundary: no owner id or
@@ -79,6 +87,7 @@ export default async function SuppliesPage({ searchParams }: SuppliesPageProps) 
           counts={counts}
           kind={kind}
           q={q}
+          page={result.page}
           searchParams={params}
           basePath="/supplies"
         />

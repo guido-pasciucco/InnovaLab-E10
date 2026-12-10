@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/require-user";
 import { toPackagingOptions } from "@/lib/schemas/presentations/presentations";
 import { getProductPresentationsService } from "@/lib/services/presentations";
-import { listAllSuppliesService } from "@/lib/services/supplies";
+import { listAllSuppliesService } from "@/lib/services/supply-list";
 import { PresentationsManager } from "@/components/presentations/presentations-manager";
 
 // P12 "Presentaciones y costo variable" (#298): one product's presentations and
