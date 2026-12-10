@@ -24,6 +24,7 @@ const productLinks: readonly FooterLink[] = [
 const accountLinks: readonly FooterLink[] = [
   { href: "/login", label: "Iniciar sesión" },
   { href: "/signup", label: "Crear cuenta" },
+  { href: "/proveedores/registro", label: "Registrarme como proveedor" },
   { href: "/inicio", label: "Ir a mi negocio" },
 ];
 
