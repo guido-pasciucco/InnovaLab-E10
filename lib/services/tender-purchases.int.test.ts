@@ -119,6 +119,23 @@ async function closedTender({ withSilentSupplier = false } = {}) {
   };
 }
 
+describe("unregistered supplier (#309)", () => {
+  it("refuses to award, negotiate or order with an id that is not a registered supplier", async () => {
+    const t = await closedTender();
+    const ghost = "00000000-0000-4000-8000-000000000000";
+
+    expect(
+      (await failure(awardItemService(t.owner.id, t.tenderId, { itemId: t.flourId, supplierUserId: ghost, unitPrice: "700" }, db, at(25)))).code,
+    ).toBe("TENDER_SUPPLIER_NOT_FOUND");
+    expect(
+      (await failure(requestNegotiationService(t.owner.id, t.tenderId, { supplierUserId: ghost, contact: "ana@panaderia.test" }, db, at(25)))).code,
+    ).toBe("TENDER_SUPPLIER_NOT_FOUND");
+    expect(
+      (await failure(issuePurchaseOrderService(t.owner.id, t.tenderId, { supplierUserId: ghost, deliveryTerms: "Local", paymentTerms: "Contado" }, db, at(25)))).code,
+    ).toBe("TENDER_SUPPLIER_NOT_FOUND");
+  });
+});
+
 describe("awardItemService (RN-14)", () => {
   it("chooses a supplier per item, splitting the purchase, and allows changing the choice", async () => {
     const t = await closedTender();

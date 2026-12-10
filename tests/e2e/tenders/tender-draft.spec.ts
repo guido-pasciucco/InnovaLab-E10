@@ -20,8 +20,9 @@ test("se guardan varios borradores y se continúa y descarta el elegido", async 
 
   // First draft: Harina, 1 h per round, 3 rounds and 5%.
   await authedPage.goto("/licitaciones/nueva");
-  await expect(authedPage.getByRole("heading", { name: "Proveedores invitados" })).toHaveCount(0);
   await authedPage.getByLabel("Duración de licitación").fill("1");
+  // Checked once the form is rendered, so the absence is not a race.
+  await expect(authedPage.getByRole("heading", { name: "Proveedores invitados" })).toHaveCount(0);
   await authedPage.getByLabel("Cantidad de rondas").fill("3");
   await authedPage.getByLabel("% de baja por ronda").fill("5");
   await authedPage.getByRole("checkbox", { name: /Harina 000/ }).check();

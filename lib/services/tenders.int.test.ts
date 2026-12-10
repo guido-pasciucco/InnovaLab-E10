@@ -16,6 +16,7 @@ import {
   listSupplierTendersService,
   listTendersService,
   publishTenderService,
+  submitOffersService,
 } from "./tenders";
 
 // Integration tests for publishing tenders (docs/flujos/09-licitaciones.md RN-01 to RN-07,
@@ -87,6 +88,12 @@ function publishInput(s: Awaited<ReturnType<typeof scenario>>, overrides: Record
     ],
     ...overrides,
   };
+}
+
+// listSupplierTendersService spans every owner's tenders, so other rows in a
+// shared database (seed data, parallel files) must not leak into assertions.
+async function supplierTendersOf(s: Awaited<ReturnType<typeof scenario>>, supplier: CreatedUser, now?: Date) {
+  return (await listSupplierTendersService(supplier.id, db, now)).filter((t) => t.ownerUserId === s.owner.id);
 }
 
 describe("getTenderFormDataService", () => {
@@ -165,7 +172,7 @@ describe("publishTenderService", () => {
     const outsider = await createRegisteredSupplier(db, track, "Ajeno SRL");
 
     const { id } = await publishTenderService(s.owner.id, publishInput(s), db);
-    const list = await listSupplierTendersService(outsider.id, db);
+    const list = await supplierTendersOf(s, outsider);
     expect(list.map((tender) => tender.id)).toEqual([id]);
   });
 
@@ -252,7 +259,7 @@ describe("supplier view (RN-06, RN-07, RN-22)", () => {
     const now = new Date("2026-11-21T12:00:00Z");
     const { id } = await publishTenderService(s.owner.id, publishInput(s), db, now);
 
-    const list = await listSupplierTendersService(s.molino.id, db, now);
+    const list = await supplierTendersOf(s, s.molino, now);
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ id, number: 1, ownerName: s.owner.displayName, phase: "active" });
 
@@ -277,8 +284,21 @@ describe("supplier view (RN-06, RN-07, RN-22)", () => {
     const { id } = await publishTenderService(s.owner.id, publishInput(s), db, now);
     const afterClose = new Date(now.getTime() + 25 * HOUR);
 
-    await expect(listSupplierTendersService(s.dulce.id, db, afterClose)).resolves.toEqual([]);
+    await expect(supplierTendersOf(s, s.dulce, afterClose)).resolves.toEqual([]);
     await expectAppError(getSupplierTenderService(s.dulce.id, id, db, afterClose), "TENDER_NOT_FOUND");
+  });
+
+  it("keeps a closed tender in the list of a supplier that quoted (RN-17)", async () => {
+    const s = await scenario();
+    const now = new Date("2026-11-21T12:00:00Z");
+    const { id } = await publishTenderService(s.owner.id, publishInput(s), db, now);
+    const detail = await getTenderDetailService(s.owner.id, id, db, now);
+    await submitOffersService(s.molino.id, id, { offers: [{ itemId: detail.items[0]!.id, unitPrice: "700" }] }, db, now);
+    const afterClose = new Date(now.getTime() + 25 * HOUR);
+
+    expect((await supplierTendersOf(s, s.molino, afterClose)).map((t) => t.id)).toEqual([id]);
+    await expect(getSupplierTenderService(s.molino.id, id, db, afterClose)).resolves.toMatchObject({ id });
+    await expect(supplierTendersOf(s, s.dulce, afterClose)).resolves.toEqual([]);
   });
 });
 
@@ -286,13 +306,21 @@ describe("listTendersService", () => {
   it("lists the emprendedor's tenders, newest first, with their phase", async () => {
     const s = await scenario();
     const now = new Date();
-    await publishTenderService(s.owner.id, publishInput(s), db, new Date(now.getTime() - 30 * HOUR));
-    await publishTenderService(s.owner.id, publishInput(s), db, now);
+    const earlier = new Date(now.getTime() - 30 * HOUR);
+    const first = await publishTenderService(s.owner.id, publishInput(s), db, earlier);
+    const second = await publishTenderService(s.owner.id, publishInput(s), db, now);
+    // supplierCount counts the suppliers that quoted: two in the first, one in the second.
+    const flourOf = async (id: string, at: Date) => (await getTenderDetailService(s.owner.id, id, db, at)).items[0]!.id;
+    const firstFlour = await flourOf(first.id, earlier);
+    for (const supplier of [s.molino, s.dulce]) {
+      await submitOffersService(supplier.id, first.id, { offers: [{ itemId: firstFlour, unitPrice: "700" }] }, db, earlier);
+    }
+    await submitOffersService(s.molino.id, second.id, { offers: [{ itemId: await flourOf(second.id, now), unitPrice: "700" }] }, db, now);
 
     const list = await listTendersService(s.owner.id, db, now);
     expect(list.map((t) => [t.number, t.phase, t.itemCount, t.supplierCount])).toEqual([
-      [2, "active", 2, 0],
-      [1, "closed", 2, 0],
+      [2, "active", 2, 1],
+      [1, "closed", 2, 2],
     ]);
   });
 });
