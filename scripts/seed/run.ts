@@ -7,11 +7,7 @@ import { closeDb } from "@/lib/services/db";
 import { createPresentationService } from "@/lib/services/presentations";
 import { createProductService } from "@/lib/services/products";
 import { saveDefaultMarkupPercentService } from "@/lib/services/pricing";
-import {
-  acceptSupplierInviteService,
-  createSupplierInviteService,
-  registerSupplierService,
-} from "@/lib/services/suppliers";
+import { registerSupplierService } from "@/lib/services/suppliers";
 import { createSupplyService, getUserDefaultBusiness } from "@/lib/services/supplies";
 import { createVersionService } from "@/lib/services/versions";
 
@@ -103,19 +99,13 @@ function supplierCuit(cuitBase: string): string {
   return `${cuitBase}${digit}`;
 }
 
-// Registered through the first emprendedor's invite (creating the supplier row
-// and its first link), then linked to the rest with acceptSupplierInvite.
-async function seedProveedor(
-  admin: SupabaseClient,
-  spec: SeedProveedorSpec,
-  ownerIds: VerifiedUserId[],
-): Promise<void> {
+// Registered through the public sign-up (#309): no invite is needed and every
+// registered supplier sees every active tender.
+async function seedProveedor(admin: SupabaseClient, spec: SeedProveedorSpec): Promise<void> {
   const supplierId = await createUser(admin, spec.email, spec.displayName);
   const { profile } = spec;
 
-  const [first, ...rest] = ownerIds;
-  const firstInvite = await createSupplierInviteService(first, { label: profile.businessName });
-  await registerSupplierService(supplierId, spec.email, firstInvite.token, {
+  await registerSupplierService(supplierId, spec.email, {
     businessName: profile.businessName,
     cuit: supplierCuit(profile.cuitBase),
     contactName: profile.contactName,
@@ -123,11 +113,6 @@ async function seedProveedor(
     categories: profile.categories,
     acceptTerms: true,
   });
-
-  for (const ownerId of rest) {
-    const invite = await createSupplierInviteService(ownerId, { label: profile.businessName });
-    await acceptSupplierInviteService(supplierId, invite.token);
-  }
 }
 
 async function seedDemo(admin: SupabaseClient, spec: SeedDemoSpec): Promise<void> {
@@ -157,9 +142,8 @@ async function seed(): Promise<void> {
   try {
     for (const spec of SEED_USERS) await deleteSeedUser(admin, spec.email);
 
-    const ownerIds: VerifiedUserId[] = [];
-    for (const spec of emprendedores) ownerIds.push(await seedEmprendedor(admin, spec));
-    for (const spec of proveedores) await seedProveedor(admin, spec, ownerIds);
+    for (const spec of emprendedores) await seedEmprendedor(admin, spec);
+    for (const spec of proveedores) await seedProveedor(admin, spec);
     for (const spec of demos) await seedDemo(admin, spec);
 
     const demoSummary = demos
@@ -172,7 +156,7 @@ async function seed(): Promise<void> {
     console.log(
       `Seeded ${emprendedores.length} emprendedores (${emprendedores.map((s) => s.email).join(", ")}) ` +
         `and ${proveedores.length} proveedores (${proveedores.map((s) => s.email).join(", ")}), ` +
-        `each supplier linked to every emprendedor. Demo: ${demoSummary}.`,
+        `every supplier registered publicly. Demo: ${demoSummary}.`,
     );
   } finally {
     await closeDb();

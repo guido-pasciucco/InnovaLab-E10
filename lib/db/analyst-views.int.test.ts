@@ -136,7 +136,7 @@ describe("analyst views", () => {
   // for user A. A broken join returns NULL or the wrong row and fails here.
   it.each([
     ["tender_items", "tender_number, supply_name", { tender_number: 1, supply_name: "Insumo A" }],
-    ["tender_invitations", "tender_number, supplier_name", { tender_number: 1, supplier_name: "Proveedor A" }],
+    ["tender_negotiations", "tender_number, supplier_name", { tender_number: 1, supplier_name: "Proveedor A" }],
     [
       "tender_offers",
       "tender_number, supply_name, supplier_name",

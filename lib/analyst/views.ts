@@ -12,7 +12,7 @@ export const ANALYST_VIEWS = [
   "business",
   "tenders",
   "tender_items",
-  "tender_invitations",
+  "tender_negotiations",
   "tender_offers",
   "tender_awards",
   "purchase_orders",

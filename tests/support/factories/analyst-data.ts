@@ -11,8 +11,8 @@ import {
   purchaseOrders,
   tenderAwards,
   tenderDrafts,
-  tenderInvitations,
   tenderItems,
+  tenderNegotiations,
   tenderOffers,
   tenders,
 } from "@/lib/db/tenders/table";
@@ -106,24 +106,29 @@ export async function seedAnalystData(db: Db, userId: string, label: string): Pr
       referencePrice: "90.00",
     })
     .returning({ id: tenderItems.id });
-  const [invitation] = await db
-    .insert(tenderInvitations)
-    .values({ tenderId: tender.id, supplierUserId: supplier.id })
-    .returning({ id: tenderInvitations.id });
+  const [negotiation] = await db
+    .insert(tenderNegotiations)
+    .values({
+      tenderId: tender.id,
+      supplierUserId: supplier.id,
+      negotiationRequestedAt: startsAt,
+      negotiationContact: "Llamar por la mañana",
+    })
+    .returning({ id: tenderNegotiations.id });
   const [offer] = await db
     .insert(tenderOffers)
-    .values({ tenderItemId: item.id, invitationId: invitation.id, round: 1, unitPrice: "80.00" })
+    .values({ tenderItemId: item.id, supplierUserId: supplier.id, round: 1, unitPrice: "80.00" })
     .returning({ id: tenderOffers.id });
   const [award] = await db
     .insert(tenderAwards)
-    .values({ tenderItemId: item.id, invitationId: invitation.id, unitPrice: "80.00" })
+    .values({ tenderItemId: item.id, supplierUserId: supplier.id, unitPrice: "80.00" })
     .returning({ id: tenderAwards.id });
   const [order] = await db
     .insert(purchaseOrders)
     .values({
       ownerUserId: userId,
       tenderId: tender.id,
-      invitationId: invitation.id,
+      supplierUserId: supplier.id,
       number: 1,
       deliveryTerms: "Retiro en el local",
       paymentTerms: "Contra entrega",
@@ -152,7 +157,6 @@ export async function seedAnalystData(db: Db, userId: string, label: string): Pr
       roundCount: "2",
       decrementPercent: "10",
       items: [{ supplyId: supply.id, quantity: "2", specs: "", startingPrice: "100" }],
-      excludedSupplierIds: [],
     },
   });
 
@@ -169,7 +173,7 @@ export async function seedAnalystData(db: Db, userId: string, label: string): Pr
       business: business.id,
       tenders: tender.id,
       tender_items: item.id,
-      tender_invitations: invitation.id,
+      tender_negotiations: negotiation.id,
       tender_offers: offer.id,
       tender_awards: award.id,
       purchase_orders: order.id,
