@@ -73,10 +73,15 @@ export function SupplierNotices({ notices }: { notices: SupplierNotice[] }) {
     <NoticeList title="Avisos">
       {notices.map((notice) => (
         <li key={`${notice.kind}-${notice.tenderId}`} className={itemClass}>
-          <strong>{notice.ownerName}</strong> {supplierText(notice)}{" "}
-          <Link href={`/proveedor/licitaciones/${notice.tenderId}`} className={linkClass}>
-            Ver licitación
-          </Link>
+          <strong>{notice.ownerName}</strong> {supplierText(notice)}
+          {notice.canOpen ? (
+            <>
+              {" "}
+              <Link href={`/proveedor/licitaciones/${notice.tenderId}`} className={linkClass}>
+                Ver licitación
+              </Link>
+            </>
+          ) : null}
         </li>
       ))}
     </NoticeList>

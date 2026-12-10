@@ -9,6 +9,7 @@ import { loadTestEnv } from "../../tests/support/test-env";
 import {
   acknowledgeNoOfferWarningService,
   cancelTenderService,
+  getSupplierTenderService,
   getTenderDetailService,
   listSupplierNoticesService,
   listTenderNoticesService,
@@ -186,7 +187,7 @@ describe("emprendedor notices (RN-24)", () => {
 describe("supplier notices (RN-24)", () => {
   it("announces the new rounds and the close, with no invitation notice (#309)", async () => {
     const t = await publishedTender();
-    const base = { tenderId: t.tenderId, number: 1, ownerName: t.owner.displayName };
+    const base = { tenderId: t.tenderId, number: 1, ownerName: t.owner.displayName, canOpen: true };
 
     // In round 1 there is no notice: invitations no longer exist.
     expect(await listSupplierNoticesService(t.molino.id, db, at(1))).toEqual([]);
@@ -201,10 +202,14 @@ describe("supplier notices (RN-24)", () => {
 
   it("tells suppliers when a tender is cancelled", async () => {
     const t = await publishedTender();
+    await submitOffersService(t.molino.id, t.tenderId, { offers: [{ itemId: t.flourId, unitPrice: "790" }] }, db, at(1));
     await cancelTenderService(t.owner.id, t.tenderId, db, at(2));
+    const base = { tenderId: t.tenderId, number: 1, ownerName: t.owner.displayName, kind: "cancelled" };
 
-    expect(await listSupplierNoticesService(t.dulce.id, db, at(3))).toEqual([
-      { tenderId: t.tenderId, number: 1, ownerName: t.owner.displayName, kind: "cancelled" },
-    ]);
+    expect(await listSupplierNoticesService(t.molino.id, db, at(3))).toEqual([{ ...base, canOpen: true }]);
+    // A supplier that never quoted gets the notice but no link: the tender page
+    // answers TENDER_NOT_FOUND to it once the tender is no longer active.
+    expect(await listSupplierNoticesService(t.dulce.id, db, at(3))).toEqual([{ ...base, canOpen: false }]);
+    expect((await failure(getSupplierTenderService(t.dulce.id, t.tenderId, db, at(3)))).code).toBe("TENDER_NOT_FOUND");
   });
 });

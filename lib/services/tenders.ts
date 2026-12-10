@@ -881,7 +881,11 @@ export async function listTenderNoticesService(
   return notices;
 }
 
-type SupplierNoticeBase = { tenderId: string; number: number; ownerName: string };
+// canOpen: whether the supplier may open the tender page. Matches
+// getTenderForSupplier: an active tender, or one it quoted or was awarded in.
+// A closed tender reaches every registered supplier as a notice, so the link
+// is only offered when the page will not answer TENDER_NOT_FOUND.
+type SupplierNoticeBase = { tenderId: string; number: number; ownerName: string; canOpen: boolean };
 
 export type SupplierNotice =
   | (SupplierNoticeBase & { kind: "round"; round: number; roundCount: number })
@@ -905,7 +909,7 @@ export async function listSupplierNoticesService(
     .orderBy(desc(tenders.startsAt));
   if (rows.length === 0) return [];
 
-  const [negotiations, awards] = await Promise.all([
+  const [negotiations, awards, quoted] = await Promise.all([
     db
       .select()
       .from(tenderNegotiations)
@@ -915,14 +919,25 @@ export async function listSupplierNoticesService(
       .from(tenderAwards)
       .innerJoin(tenderItems, eq(tenderItems.id, tenderAwards.tenderItemId))
       .where(eq(tenderAwards.supplierUserId, supplierUserId)),
+    db
+      .selectDistinct({ tenderId: tenderItems.tenderId })
+      .from(tenderOffers)
+      .innerJoin(tenderItems, eq(tenderItems.id, tenderOffers.tenderItemId))
+      .where(eq(tenderOffers.supplierUserId, supplierUserId)),
   ]);
   const negotiationBy = new Map(negotiations.map((row) => [row.tenderId, row]));
   const awardedTenders = new Set(awards.map((row) => row.tenderId));
+  const quotedTenders = new Set(quoted.map((row) => row.tenderId));
 
   const notices: SupplierNotice[] = [];
   for (const { tender, ownerName } of rows) {
-    const base = { tenderId: tender.id, number: tender.number, ownerName: ownerName ?? UNNAMED_OWNER };
     const phase = tenderPhase(tender, now);
+    const base = {
+      tenderId: tender.id,
+      number: tender.number,
+      ownerName: ownerName ?? UNNAMED_OWNER,
+      canOpen: phase === "active" || quotedTenders.has(tender.id) || awardedTenders.has(tender.id),
+    };
     const negotiation = negotiationBy.get(tender.id);
     if (
       negotiation?.negotiationRequestedAt &&

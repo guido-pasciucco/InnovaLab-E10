@@ -175,6 +175,7 @@ describe("requestNegotiationService (RN-21)", () => {
       tenderId: t.tenderId,
       number: 1,
       ownerName: t.owner.displayName,
+      canOpen: true,
       kind: "negotiation",
       contact: "ana@panaderia.test / 11 5555-0000",
     });
