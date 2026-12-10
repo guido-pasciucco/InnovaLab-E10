@@ -79,7 +79,7 @@ export function HelpMessageItem({
 
   return (
     <div className="flex justify-start">
-      <div className="min-w-0 max-w-[88%] break-words rounded-[18px] bg-surface-tint px-3 py-2 text-sm leading-6 text-fg">
+      <div className="min-w-0 max-w-[88%] break-words rounded-[18px] bg-surface-tint px-3 py-2 text-sm leading-6 tabular-nums text-fg">
         {message.content ? (
           <HelpMarkdown content={message.content} chatDatosEnabled={chatDatosEnabled} />
         ) : (
@@ -628,7 +628,7 @@ function HelpWidgetSession({
           <span
             role="status"
             aria-live="polite"
-            className="pointer-events-none absolute bottom-full right-0 mb-2 whitespace-nowrap rounded-xl border border-[#D6B7EB] bg-white px-3 py-1.5 text-sm font-medium text-[#4C2562] shadow-[0_8px_20px_rgba(76,37,98,0.12)]"
+            className="pointer-events-none absolute bottom-full right-0 mb-2 whitespace-nowrap rounded-xl border border-mora-border bg-surface px-3 py-1.5 text-sm font-medium text-fg shadow-[0_8px_20px_var(--mora-shadow)]"
           >
             ¡Hola! Soy Mora 👋
             <svg
@@ -641,8 +641,7 @@ function HelpWidgetSession({
             >
               <path
                 d="M0 0 L6 9 L12 0"
-                fill="white"
-                stroke="#D6B7EB"
+                className="fill-surface stroke-mora-border"
                 strokeWidth="1"
                 strokeLinejoin="round"
               />

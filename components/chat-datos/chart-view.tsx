@@ -75,7 +75,7 @@ export function ChartView({ chart }: { chart: ResolvedChart }) {
   );
 
   return (
-    <div role="img" aria-label={`Gráfico: ${chart.title}`} className="h-[260px] w-full sm:h-[300px]">
+    <div role="img" aria-label={`Gráfico: ${chart.title}`} className="h-[260px] w-full tabular-nums sm:h-[300px]">
       <ResponsiveContainer width="100%" height="100%">
         {chart.type === "line" ? (
           <LineChart data={data} margin={{ top: 8, right: 16, bottom: 4, left: 8 }} accessibilityLayer={false}>

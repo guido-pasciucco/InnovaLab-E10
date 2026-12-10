@@ -34,7 +34,7 @@ export function ResultTable({ caption, columns, rows, format, columnFormats }: R
                 const value = row[column] as ChartRow[string];
                 const columnFormat = columnFormats?.[column];
                 return (
-                  <td key={column} className="px-3 py-2 text-fg">
+                  <td key={column} className="px-3 py-2 tabular-nums text-fg">
                     {columnFormat ? formatTableValue(value, columnFormat) : formatChartValue(value, format)}
                   </td>
                 );

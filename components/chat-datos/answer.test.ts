@@ -14,9 +14,13 @@ const QUERY: QueryView = {
   truncated: false,
 };
 
-function render(view: Partial<AnswerView>, finished = true): string {
+function render(
+  view: Partial<AnswerView>,
+  finished = true,
+  extra: { suggestions?: readonly string[]; onSelectSuggestion?: (question: string) => void } = {},
+): string {
   const full: AnswerView = { text: "", sources: [], queries: [], working: false, ...view };
-  return renderToStaticMarkup(createElement(Answer, { view: full, finished }));
+  return renderToStaticMarkup(createElement(Answer, { view: full, finished, ...extra }));
 }
 
 describe("Answer", () => {
@@ -143,6 +147,26 @@ describe("Answer", () => {
 
     expect(html).toContain('aria-label="Gráfico: Precio por insumo"');
     expect(html).toContain("Ver los datos");
+  });
+
+  it("labels results as an estimate and uses tabular numbers", () => {
+    const html = render({ queries: [QUERY] });
+
+    expect(html).toContain("Estimación");
+    expect(html).toContain("tabular-nums");
+    expect(render({ text: "Solo texto" })).not.toContain("Estimación");
+  });
+
+  it("offers follow-up suggestions only when the answer is finished", () => {
+    const suggestions = ["¿Cuántos productos tengo?", "¿Cuáles son mis gastos?"] as const;
+    const onSelectSuggestion = () => {};
+
+    const finished = render({ text: "Listo." }, true, { suggestions, onSelectSuggestion });
+    expect(finished).toContain("Preguntas sugeridas");
+    for (const suggestion of suggestions) expect(finished).toContain(suggestion);
+
+    const streaming = render({ text: "Listo." }, false, { suggestions, onSelectSuggestion });
+    expect(streaming).not.toContain("Preguntas sugeridas");
   });
 
   it("lists the documents the answer relied on", () => {
