@@ -362,26 +362,12 @@
     {
       "idx": 51,
       "version": "7",
-      "when": 1796698737199,
-      "tag": "20261208025857_products_capacity_moves_to_presentations",
-      "breakpoints": true
-    },
-    {
-      "idx": 52,
-      "version": "7",
       "when": 1796752794437,
       "tag": "20261208175954_disable_public_rls",
       "breakpoints": true
     },
     {
-      "idx": 53,
-      "version": "7",
-      "when": 1796754236208,
-      "tag": "20261208182356_late_tiger_shark",
-      "breakpoints": true
-    },
-    {
-      "idx": 54,
+      "idx": 52,
       "version": "7",
       "when": 1796910444435,
       "tag": "20261210134724_supplies_pagination_index",
@@ -413,6 +399,20 @@
       "version": "7",
       "when": 1796914980000,
       "tag": "20261210150300_analyst_supplier_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796920305005,
+      "tag": "20261210163144_products_capacity_moves_to_presentations",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796920310569,
+      "tag": "20261210163150_products_drop_monthly_capacity",
       "breakpoints": true
     }
   ]

@@ -1,6 +1,6 @@
 {
   "id": "49915152-d3df-4ba1-800e-ac88fcc483b0",
-  "prevId": "45aa8d01-7149-469b-87a5-c06534bc3c8a",
+  "prevId": "11969d21-d036-4f53-b533-4b6fe384e5a3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -473,6 +473,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "monthly_capacity": {
+          "name": "monthly_capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "markup_percent": {
           "name": "markup_percent",
           "type": "numeric(7, 2)",
@@ -520,6 +526,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "products_monthly_capacity_non_negative": {
+          "name": "products_monthly_capacity_non_negative",
+          "value": "\"products\".\"monthly_capacity\" >= 0"
+        },
         "products_yield_quantity_positive": {
           "name": "products_yield_quantity_positive",
           "value": "\"products\".\"yield_quantity\" IS NULL OR \"products\".\"yield_quantity\" > 0"
