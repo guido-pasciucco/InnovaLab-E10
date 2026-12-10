@@ -273,6 +273,12 @@ export const ERROR_CATALOG = {
     message: "Esta sección es solo para proveedores.",
     logLevel: "silent",
   },
+  SUPPLIER_DIRECTORY_FORBIDDEN: {
+    // Suppliers never see their competitors' contact data.
+    status: 403,
+    message: "El listado de proveedores es solo para emprendedores.",
+    logLevel: "silent",
+  },
 
   // Supply tenders (docs/flujos/09-licitaciones.md)
   TENDER_NOT_FOUND: {

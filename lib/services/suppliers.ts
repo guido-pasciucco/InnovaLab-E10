@@ -33,8 +33,9 @@ export type { Supplier };
 // - An account that already exists (emprendedor that also sells) only needs to
 //   type its supplier data and accept the terms (registerSupplierService).
 //
-// Services throw; doors translate. Reads that are not owner-scoped (the public
-// registry) are only called from pages behind requireUser().
+// Services throw; doors translate. The public registry is not owner-scoped: it
+// is for emprendedores only, so a supplier-only account never reads its
+// competitors' contact data (listPublicSuppliersService).
 // ---------------------------------------------------------------------------
 
 // Postgres unique violation, unwrapped from Drizzle's query error.
@@ -53,10 +54,13 @@ export type PublicSupplier = Pick<
 > & { registeredAt: Date };
 
 // The public registry shown to emprendedores: every registered supplier, with
-// its rubros. It is not a private list per emprendedor (#309).
+// its rubros and contact data. It is not a private list per emprendedor (#309).
+// A supplier-only account is refused: suppliers do not see each other.
 export async function listPublicSuppliersService(
+  viewerUserId: VerifiedUserId,
   db: Db = getDrizzleClient(),
 ): Promise<PublicSupplier[]> {
+  if (await isSupplierOnlyService(viewerUserId, db)) throw new AppError("SUPPLIER_DIRECTORY_FORBIDDEN");
   return db
     .select({
       userId: suppliers.userId,

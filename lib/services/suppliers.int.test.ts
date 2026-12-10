@@ -131,13 +131,29 @@ describe("listPublicSuppliersService", () => {
   it("lists every registered supplier, with rubros, for the public registry", async () => {
     const first = await registeredSupplier("Molino");
     const second = await registeredSupplier("Lácteos del Sur");
+    const emprendedor = await makeUser();
 
-    const rows = await listPublicSuppliersService(db);
+    const rows = await listPublicSuppliersService(emprendedor.id, db);
     const ids = rows.map((row) => row.userId);
     expect(ids).toContain(first.supplier.id);
     expect(ids).toContain(second.supplier.id);
     const molino = rows.find((row) => row.userId === first.supplier.id);
     expect(molino).toMatchObject({ businessName: "Molino", categories: ["Harinas", "Azúcares"] });
+  });
+
+  it("refuses a supplier-only account: suppliers never see their competitors", async () => {
+    const { supplier } = await registeredSupplier("Molino");
+    await registeredSupplier("Lácteos del Sur");
+
+    await expectAppError(listPublicSuppliersService(supplier.id, db), "SUPPLIER_DIRECTORY_FORBIDDEN");
+  });
+
+  it("still lists them for a supplier that is also an emprendedor", async () => {
+    const { supplier } = await registeredSupplier("Molino");
+    await db.insert(businesses).values({ ownerUserId: supplier.id, name: "También compro" });
+
+    const rows = await listPublicSuppliersService(supplier.id, db);
+    expect(rows.map((row) => row.userId)).toContain(supplier.id);
   });
 });
 

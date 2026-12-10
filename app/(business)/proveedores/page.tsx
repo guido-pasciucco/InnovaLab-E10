@@ -1,16 +1,19 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { Card, PageShell } from "@/components/ui/page-shell";
 import { requireUser } from "@/lib/auth/require-user";
 import { formatCuit } from "@/lib/schemas/suppliers/cuit";
-import { listPublicSuppliersService } from "@/lib/services/suppliers";
+import { isSupplierOnlyService, listPublicSuppliersService } from "@/lib/services/suppliers";
 
 // Public supplier registry (issue #309): every registered supplier can see
 // every active tender, so the emprendedor no longer keeps a private list,
-// generates invite links or selects who to invite when publishing.
+// generates invite links or selects who to invite when publishing. Only
+// emprendedores see it: a supplier-only account goes back to its own panel.
 export default async function SuppliersPage() {
-  await requireUser();
-  const suppliers = await listPublicSuppliersService();
+  const user = await requireUser();
+  if (await isSupplierOnlyService(user.id)) redirect("/proveedor");
+  const suppliers = await listPublicSuppliersService(user.id);
 
   return (
     <PageShell
