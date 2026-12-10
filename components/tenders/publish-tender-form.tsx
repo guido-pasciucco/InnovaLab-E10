@@ -78,6 +78,7 @@ export function PublishTenderForm({
     ),
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
   const selectedSupplies = supplies.filter((supply) => selected.includes(supply.id));
 
@@ -306,21 +307,50 @@ export function PublishTenderForm({
         >
           {savingDraft ? "Guardando…" : "Guardar borrador"}
         </Button>
-        {draft && (
+        {draft && !confirmingDiscard && (
           <Button variant="ghost" size="md"
             type="button"
-            onClick={() => {
-              const data = new FormData();
-              data.set("draftId", draft.id);
-              startTransition(() => discard(data));
-            }}
+            onClick={() => setConfirmingDiscard(true)}
             disabled={discarding}
             className={secondaryButtonClass}
           >
-            {discarding ? "Descartando…" : "Descartar borrador"}
+            Descartar borrador
           </Button>
         )}
       </div>
+      {draft && confirmingDiscard && (
+        <div
+          role="group"
+          aria-label="Confirmar descarte del borrador"
+          className="space-y-3 rounded-2xl border border-danger/30 bg-danger-subtle p-4"
+        >
+          <p className="text-sm text-fg">
+            ¿Descartar el borrador N° {draft.number}? Se pierde todo lo cargado y no se puede deshacer.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="danger" size="md"
+              type="button"
+              onClick={() => {
+                const data = new FormData();
+                data.set("draftId", draft.id);
+                startTransition(() => discard(data));
+              }}
+              disabled={discarding}
+              className="min-h-11! rounded-[14px]! bg-danger! px-5! text-sm! font-semibold! text-white! disabled:opacity-60!"
+            >
+              {discarding ? "Descartando…" : "Sí, descartar"}
+            </Button>
+            <Button variant="ghost" size="md"
+              type="button"
+              onClick={() => setConfirmingDiscard(false)}
+              disabled={discarding}
+              className="min-h-11! rounded-[14px]! px-5! text-sm! font-semibold! text-fg! hover:bg-surface!"
+            >
+              No
+            </Button>
+          </div>
+        </div>
+      )}
     </form>
   );
 }

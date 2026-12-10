@@ -6,6 +6,7 @@ import { ComparisonTable } from "@/components/tenders/comparison-table";
 import { NoOfferWarning } from "@/components/tenders/no-offer-warning";
 import { HistoryList } from "@/components/tenders/history-list";
 import { OffersTable } from "@/components/tenders/offers-table";
+import { PrintButton } from "@/components/tenders/print-button";
 import { PurchasePanel } from "@/components/tenders/purchase-panel";
 import { formatDateTime, formatMoney, formatPercent, formatQuantity } from "@/components/tenders/format";
 import { PhaseBadge, roundLabel } from "@/components/tenders/phase-badge";
@@ -36,19 +37,59 @@ export default async function TenderPage({ params }: TenderPageProps) {
   const { id } = await params;
   const tender = await loadTender(user.id, id);
   const history = await getTenderHistoryService(user.id, tender.id);
+  const offerCount = new Set(tender.offers.map((offer) => `${offer.supplierUserId}:${offer.itemId}`)).size;
+  const orderCount = tender.orders.length;
+  const chip =
+    "inline-flex min-h-9 items-center rounded-full bg-surface-tint px-3 py-1 text-xs font-semibold text-fg hover:bg-brand-green-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
   return (
     <PageShell
       eyebrow="Licitaciones"
       title={`Licitación N° ${tender.number}`}
       description={
-        <span className="flex flex-wrap items-center gap-2">
-          <PhaseBadge phase={tender.phase} />
-          {roundLabel(tender.currentRound, tender.roundCount)}
+        <span className="tabular-nums">
+          Del {formatDateTime(tender.startsAt)} al {formatDateTime(tender.endsAt)} · {tender.roundCount} rondas de{" "}
+          {tender.roundHours} horas
         </span>
       }
       links={[{ href: "/licitaciones", label: "Volver a licitaciones" }]}
     >
+      <Card>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <PhaseBadge phase={tender.phase} size="md" />
+            {roundLabel(tender.currentRound, tender.roundCount) && (
+              <span className="inline-flex items-center rounded-full bg-surface-tint px-3 py-1 text-xs font-semibold text-fg">
+                {roundLabel(tender.currentRound, tender.roundCount)}
+              </span>
+            )}
+            {tender.cancelledAt && (
+              <span className="text-sm font-semibold text-danger tabular-nums">
+                Cancelada el {formatDateTime(tender.cancelledAt)}
+              </span>
+            )}
+          </div>
+          <nav aria-label="Accesos de la licitación" className="flex flex-wrap items-center gap-2 print:hidden">
+            {!tender.comparison && (
+              <a href="#ofertas" className={chip}>
+                Ofertas · {offerCount}
+              </a>
+            )}
+            {tender.comparison && (
+              <a href="#comparativo" className={chip}>
+                Comparativa
+              </a>
+            )}
+            {tender.comparison && !tender.isVoid && (
+              <a href="#compra" className={chip}>
+                Compra · {orderCount > 0 ? orderCount : "pendiente"}
+              </a>
+            )}
+            {tender.comparison && <PrintButton label="Imprimir" />}
+          </nav>
+        </div>
+      </Card>
+
       {tender.noOfferWarning && (
         <NoOfferWarning
           tenderId={tender.id}

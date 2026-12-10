@@ -30,9 +30,9 @@ export function OffersTable({
               <thead className="text-fg-muted">
                 <tr>
                   <th scope="col" className="py-1 pr-4 font-medium">Proveedor</th>
-                  <th scope="col" className="py-1 pr-4 font-medium">Última oferta</th>
-                  <th scope="col" className="py-1 pr-4 font-medium">Ronda</th>
-                  <th scope="col" className="py-1 font-medium">Hora</th>
+                  <th scope="col" className="py-1 pr-4 text-right font-medium">Última oferta</th>
+                  <th scope="col" className="py-1 pr-4 text-right font-medium">Ronda</th>
+                  <th scope="col" className="py-1 text-right font-medium">Hora</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-default">
@@ -41,9 +41,13 @@ export function OffersTable({
                   return (
                     <tr key={supplier.supplierUserId}>
                       <td className="py-1 pr-4 text-fg">{supplier.businessName}</td>
-                      <td className="py-1 pr-4 font-semibold text-fg">{offer ? formatMoney(offer.unitPrice) : "Sin oferta"}</td>
-                      <td className="py-1 pr-4 text-fg-muted">{offer ? offer.round : "—"}</td>
-                      <td className="py-1 text-fg-muted">{offer ? formatDateTime(offer.createdAt) : "—"}</td>
+                      <td className="py-1 pr-4 text-right font-semibold whitespace-nowrap tabular-nums text-fg">
+                        {offer ? formatMoney(offer.unitPrice) : "Sin oferta"}
+                      </td>
+                      <td className="py-1 pr-4 text-right tabular-nums text-fg-muted">{offer ? offer.round : "—"}</td>
+                      <td className="py-1 text-right whitespace-nowrap tabular-nums text-fg-muted">
+                        {offer ? formatDateTime(offer.createdAt) : "—"}
+                      </td>
                     </tr>
                   );
                 })}

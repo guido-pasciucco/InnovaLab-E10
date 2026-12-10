@@ -68,6 +68,8 @@ test("se guardan varios borradores y se continúa y descarta el elegido", async 
   await secondDraft.click();
   await expect(authedPage.getByLabel("Cantidad (kg)")).toHaveValue("20");
   await authedPage.getByRole("button", { name: "Descartar borrador" }).click();
+  await expect(authedPage.getByRole("button", { name: "Sí, descartar" })).toBeVisible();
+  await authedPage.getByRole("button", { name: "Sí, descartar" }).click();
   await expect(authedPage).toHaveURL("/licitaciones");
   await expect(authedPage.getByRole("link", { name: "Continuar borrador N° 2" })).toHaveCount(0);
   await authedPage.getByRole("link", { name: "Continuar borrador N° 1" }).click();
