@@ -5,6 +5,7 @@ import { join } from "node:path";
 import postgres from "postgres";
 import { afterEach, describe, expect, it } from "vitest";
 import { migrateDatabase } from "../../scripts/deploy/migrate-database";
+import { canonicalChangeValue } from "../services/change-log-diff";
 import { assertLocalUrl } from "../../tests/support/test-env";
 
 const adminUrl = process.env.MIGRATION_TEST_DATABASE_URL
@@ -69,6 +70,13 @@ async function product(client: postgres.Sql, businessId: string, name: string, c
 async function presentationsOf(client: postgres.Sql, productId: string) {
   return client`select name, units_per_presentation::text as units, monthly_capacity, markup_percent::text as markup
     from public.presentations where product_id = ${productId} order by name`;
+}
+
+async function capacityChangesOf(client: postgres.Sql, productId: string) {
+  return client`select c.after, jsonb_typeof(c.after->'value') as kind
+    from public.changes c
+    join public.presentations p on p.id::text = c.entity_id::text
+    where p.product_id = ${productId} and c.entity_type = 'Presentation' and c.field = 'monthlyCapacity'`;
 }
 
 async function migratedCatalog() {
@@ -153,6 +161,23 @@ describe(`${backfillTag} migration`, () => {
     expect(fields.map((f) => f.field)).toEqual([
       "markupPercent", "monthlyCapacity", "name", "productId", "unitsPerPresentation",
     ]);
+  });
+
+  it.each([
+    ["loaded", 120],
+    ["zero", 0],
+  ] as const)("records the %s capacity %s in the change log as the text the app writes", async (key, capacity) => {
+    const { client, ids } = await migratedCatalog();
+
+    const rows = await capacityChangesOf(client, ids[key]);
+
+    expect(rows).toEqual([{ after: { value: canonicalChangeValue(capacity) }, kind: "string" }]);
+  });
+
+  it("records no capacity change when the product had none loaded", async () => {
+    const { client, ids } = await migratedCatalog();
+
+    expect(await capacityChangesOf(client, ids.notLoaded)).toEqual([]);
   });
 
   it("drops the product capacity column and keeps the analyst view without it", async () => {

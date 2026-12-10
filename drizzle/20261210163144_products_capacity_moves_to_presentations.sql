@@ -108,7 +108,7 @@ BEGIN
         after,
         schema_version
       ) VALUES
-        (v_change_set, v_row.owner_user_id, v_row.business_id, 'Presentation', v_row.id, 'monthlyCapacity', NULL, jsonb_build_object('value', v_row.monthly_capacity), 1);
+        (v_change_set, v_row.owner_user_id, v_row.business_id, 'Presentation', v_row.id, 'monthlyCapacity', NULL, jsonb_build_object('value', v_row.monthly_capacity::text), 1);
     END IF;
 
     IF v_row.markup_percent IS NOT NULL THEN
