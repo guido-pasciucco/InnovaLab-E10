@@ -9,6 +9,16 @@ export const ANALYST_VIEWS = [
   "business_expenses",
   "presentations",
   "presentation_packaging",
+  "business",
+  "tenders",
+  "tender_items",
+  "tender_invitations",
+  "tender_offers",
+  "tender_awards",
+  "purchase_orders",
+  "purchase_order_lines",
+  "tender_drafts",
+  "tender_draft_items",
 ] as const;
 
 export type AnalystView = (typeof ANALYST_VIEWS)[number];

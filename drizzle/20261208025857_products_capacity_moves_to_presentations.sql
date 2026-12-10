@@ -140,7 +140,8 @@ SELECT
   p.sku_or_slug,
   p.yield_quantity,
   p.created_at,
-  p.updated_at
+  p.updated_at,
+  p.markup_percent
 FROM public.products p
 JOIN public.businesses b ON b.id = p.business_id
 WHERE b.owner_user_id = analyst.current_user_id();--> statement-breakpoint
@@ -152,4 +153,5 @@ COMMENT ON COLUMN analyst.products.name IS 'Nombre del producto.';--> statement-
 COMMENT ON COLUMN analyst.products.sku_or_slug IS 'Código interno del producto. Puede ser NULL.';--> statement-breakpoint
 COMMENT ON COLUMN analyst.products.yield_quantity IS 'Unidades que rinde una receta completa. NULL en productos antiguos sin ese dato.';--> statement-breakpoint
 COMMENT ON COLUMN analyst.products.created_at IS 'Fecha y hora de creación (UTC).';--> statement-breakpoint
-COMMENT ON COLUMN analyst.products.updated_at IS 'Fecha y hora de la última modificación (UTC).';
+COMMENT ON COLUMN analyst.products.updated_at IS 'Fecha y hora de la última modificación (UTC).';--> statement-breakpoint
+COMMENT ON COLUMN analyst.products.markup_percent IS 'Recargo propio del producto, en porcentaje (30.00 = 30 %). NULL significa que usa el recargo del negocio.';
