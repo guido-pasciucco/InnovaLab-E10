@@ -22,13 +22,13 @@ function ProductRow({ row }: { row: BreakEvenViewRow }) {
           {row.hasNegativeContribution && (
             <span className="inline-flex items-center gap-1 rounded-full bg-danger px-2 py-0.5 text-[11px] font-semibold text-on-action-primary">
               <span aria-hidden="true">▲</span>
-              Contribución negativa
+              Contribución cero o negativa
             </span>
           )}
         </span>
         {row.hasNegativeContribution && (
           <span className="mt-1 block text-xs font-normal text-danger">
-            El precio no cubre el costo variable.
+            El precio no supera el costo variable.
           </span>
         )}
       </th>
@@ -195,7 +195,7 @@ export function BreakEvenScreen({ view, chart }: { view: BreakEvenView; chart?: 
           </section>
         )}
 
-        {view.exclusions.length > 0 && (
+        {(view.exclusions.length > 0 || view.skippedNotices.length > 0) && (
           <section aria-labelledby="excluded-products" className="rounded-3xl bg-surface p-5 shadow-sm sm:p-6">
             <h2 id="excluded-products" className="text-lg font-semibold text-fg">Productos a revisar</h2>
             <ul className="mt-3 space-y-2">
@@ -204,6 +204,14 @@ export function BreakEvenScreen({ view, chart }: { view: BreakEvenView; chart?: 
                   <strong className="text-fg">{product.name}:</strong> {product.message}{" "}
                   <Link href={product.href} className="font-semibold text-link underline underline-offset-2">
                     {product.action}
+                  </Link>
+                </li>
+              ))}
+              {view.skippedNotices.map((notice, index) => (
+                <li key={`skipped-${index}`} className="text-sm text-fg-muted">
+                  {notice}{" "}
+                  <Link href="/products" className="font-semibold text-link underline underline-offset-2">
+                    Ir a productos
                   </Link>
                 </li>
               ))}

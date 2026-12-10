@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { markupFormSchema } from "@/lib/schemas/pricing/pricing";
 import type { Pricing, PricingRow } from "@/lib/types/pricing";
 import {
   formatMarkup,
@@ -14,8 +15,8 @@ function row(overrides: Partial<PricingRow> = {}): PricingRow {
   return {
     rowId: "product-1",
     productId: "product-1",
-    presentationId: null,
-    editHref: "/products",
+    presentationId: "presentation-1",
+    editHref: "/products/presentations",
     name: "Pan flauta",
     capacity: 120,
     variableUnit: "15.63",
@@ -39,6 +40,7 @@ function pricing(overrides: Partial<Pricing> = {}): Pricing {
     totalExpenses: "120000.00",
     defaultMarkupPercent: "30.00",
     rows: [row()],
+    skipped: [],
     ...overrides,
   };
 }
@@ -139,6 +141,18 @@ describe("pricing values", () => {
     expect(toPricingView(pricing()).banner).toBeNull();
   });
 
+  it("carries the notice of every product left out of the calculation", () => {
+    const notice =
+      "El producto Alfajor no tiene presentaciones y no se incluyó en el cálculo. Agregale una presentación.";
+
+    expect(toPricingView(pricing()).skippedNotices).toEqual([]);
+    expect(
+      toPricingView(
+        pricing({ skipped: [{ productId: "alfajor", productName: "Alfajor", notice }] }),
+      ).skippedNotices,
+    ).toEqual([notice]);
+  });
+
   it("previews the live formula while the markup is typed", () => {
     expect(markupFormula("7000", "30")).toEqual({
       cost: "$ 7.000,00",
@@ -160,10 +174,23 @@ describe("pricing values", () => {
     expect(markupFormula(null, "30")).toBeNull();
   });
 
+  it("only previews markups the form can save", () => {
+    // Regression QA402-01: the preview used to accept unlimited decimals.
+    for (const markup of ["0,001", "30,123", "0", "-5", "1000,01", "abc"]) {
+      expect(markupFormSchema.safeParse({ markupPercent: markup }).success).toBe(false);
+      expect(markupFormula("7000", markup)).toBeNull();
+    }
+
+    for (const markup of ["0,01", "30", "30,5", "1000"]) {
+      expect(markupFormSchema.safeParse({ markupPercent: markup }).success).toBe(true);
+      expect(markupFormula("7000", markup)).not.toBeNull();
+    }
+  });
+
   it("names an own markup and an inherited one differently", () => {
     const inherited = toPricingView(pricing()).rows[0];
     const own = toPricingView(
-      pricing({ rows: [row({ markupSource: "product", ownMarkupPercent: "35.00", markupPercent: "35.00" })] }),
+      pricing({ rows: [row({ markupSource: "presentation", ownMarkupPercent: "35.00", markupPercent: "35.00" })] }),
     ).rows[0];
 
     expect(inherited.markupSourceLabel).toBe("Hereda el 30,00 % del negocio");

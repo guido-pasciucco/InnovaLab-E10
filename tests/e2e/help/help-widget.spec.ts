@@ -50,3 +50,28 @@ test("a signed-in user closes Mora and gets focus back on the launcher", async (
   await expect(launcher).toBeFocused();
   await expect(launcher).toHaveAttribute("aria-label", "Abrir ayuda de Mora");
 });
+
+test("preview accepts typing without sending a help request", async ({ authedPage }) => {
+  await authedPage.setViewportSize({ width: 390, height: 844 });
+  let helpRequests = 0;
+  await authedPage.route("**/api/help", async (route) => {
+    helpRequests += 1;
+    await route.abort();
+  });
+
+  await authedPage.goto("/inicio");
+  const launcher = authedPage.getByRole("button", { name: "Abrir ayuda de Mora" });
+  test.skip((await launcher.count()) === 0, HELP_DISABLED);
+  await launcher.click();
+
+  const panel = authedPage.getByRole("region", { name: /vista previa/i });
+  test.skip((await panel.count()) === 0, "HELP_PREVIEW is not enabled");
+  const input = panel.getByRole("textbox", { name: "Pregunta para Mora" });
+  await expect(input).toBeEditable();
+  await input.fill("Prueba de teclado Android");
+  await input.press("Enter");
+
+  await expect(input).toHaveValue("Prueba de teclado Android");
+  await expect(panel.getByRole("button", { name: "Enviar pregunta" })).toBeDisabled();
+  expect(helpRequests).toBe(0);
+});

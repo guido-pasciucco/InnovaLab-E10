@@ -31,6 +31,7 @@ const readyView: BreakEvenView = {
   closingContribution: "$ 150.000,00",
   expenses: "$ 150.000,00",
   exclusions: [],
+  skippedNotices: [],
   hasNegativeContribution: false,
 };
 
@@ -63,9 +64,9 @@ describe("BreakEvenScreen", () => {
       hasNegativeContribution: true,
     });
 
-    expect(html).toContain("Contribución negativa");
+    expect(html).toContain("Contribución cero o negativa");
     expect(html).toContain("bg-danger");
-    expect(html).toContain("El precio no cubre el costo variable.");
+    expect(html).toContain("El precio no supera el costo variable.");
   });
 
   it("renders an actionable non-ready state without result sections", () => {

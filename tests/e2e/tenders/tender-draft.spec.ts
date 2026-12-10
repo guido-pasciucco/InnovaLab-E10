@@ -3,7 +3,8 @@ import { expect, test } from "../fixtures";
 // Tender drafts (N-31): several can be saved, each is listed with its own
 // number and the emprendedor chooses which one to continue and discard.
 test("se guardan varios borradores y se continúa y descarta el elegido", async ({ authedPage }) => {
-  // Arrange: two catalog supplies and no supplier.
+  // Arrange: two catalog supplies. No supplier is needed: every registered
+  // supplier may participate (#309).
   for (const [name, price] of [
     ["Harina 000", "18750"],
     ["Azúcar", "1000"],
@@ -19,11 +20,9 @@ test("se guardan varios borradores y se continúa y descarta el elegido", async 
 
   // First draft: Harina, 1 h per round, 3 rounds and 5%.
   await authedPage.goto("/licitaciones/nueva");
-  await expect(authedPage.getByRole("button", { name: "Publicar licitación" })).toBeDisabled();
-  await expect(
-    authedPage.getByText("Para publicar necesitás al menos un proveedor registrado con vos."),
-  ).toBeVisible();
   await authedPage.getByLabel("Duración de licitación").fill("1");
+  // Checked once the form is rendered, so the absence is not a race.
+  await expect(authedPage.getByRole("heading", { name: "Proveedores invitados" })).toHaveCount(0);
   await authedPage.getByLabel("Cantidad de rondas").fill("3");
   await authedPage.getByLabel("% de baja por ronda").fill("5");
   await authedPage.getByRole("checkbox", { name: /Harina 000/ }).check();

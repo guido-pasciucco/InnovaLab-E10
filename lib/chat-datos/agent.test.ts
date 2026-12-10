@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { AppError } from "@/lib/errors/app-error";
 import type { AnalystQueryResult } from "@/lib/services/analyst-query";
+import type { BreakEven } from "@/lib/types/break-even";
 
 import { readStream } from "../../tests/support/read-stream";
 import {
@@ -51,6 +52,12 @@ const textStep = (text: string, tokens = [20, 5]): LanguageModelV4StreamPart[] =
   { type: "finish", finishReason: { unified: "stop", raw: undefined }, usage: usage(tokens[0], tokens[1]) },
 ];
 
+const breakEvenStep: LanguageModelV4StreamPart[] = [
+  { type: "stream-start", warnings: [] },
+  { type: "tool-call", toolCallId: "b1", toolName: "get_break_even", input: "{}" },
+  { type: "finish", finishReason: { unified: "tool-calls", raw: undefined }, usage: usage(5, 5) },
+];
+
 const step = (chunks: LanguageModelV4StreamPart[]) => ({ stream: simulateReadableStream({ chunks }) });
 
 function run(model: MockLanguageModelV4, overrides: Partial<ChatDatosAgentOptions> = {}) {
@@ -63,7 +70,7 @@ function run(model: MockLanguageModelV4, overrides: Partial<ChatDatosAgentOption
     instructions: "Reglas del agente.",
     question: "¿Cuánto gasté por mes?",
     history: [],
-    deps: { runSql, searchDocuments },
+    deps: { runSql, searchDocuments, getBreakEven: vi.fn() },
     showSql: false,
     log: (entry) => logs.push(entry),
     ...overrides,
@@ -98,6 +105,7 @@ describe("streamChatDatosAnswer", () => {
       question: "¿Cuánto gasté por mes?",
       queries: [{ sql: SQL, rows: 2, truncated: false, durationMs: 7 }],
       searches: 0,
+      breakEvens: [],
       steps: 2,
       finishReason: "stop",
       inputTokens: 30,
@@ -151,7 +159,7 @@ describe("streamChatDatosAnswer", () => {
     expect(JSON.stringify(call.prompt[3])).toContain("¿y el mes pasado?");
     expect(call.maxOutputTokens).toBe(CHAT_DATOS_MAX_OUTPUT_TOKENS);
     expect(call.temperature).toBe(0);
-    expect(call.tools?.map((tool) => tool.name).sort()).toEqual(["run_sql", "search_documents"]);
+    expect(call.tools?.map((tool) => tool.name).sort()).toEqual(["get_break_even", "run_sql", "search_documents"]);
   });
 
   it("stops after the step limit even if the model never stops asking for the query", async () => {
@@ -184,7 +192,7 @@ describe("streamChatDatosAnswer", () => {
     // Bedrock refuses tool calls in the history when the request has no tools:
     // the last call keeps them, and never asks for "none".
     for (const call of model.doStreamCalls) {
-      expect(call.tools).toHaveLength(2);
+      expect(call.tools).toHaveLength(3);
       expect(call.toolChoice).not.toEqual({ type: "none" });
     }
   });
@@ -195,7 +203,7 @@ describe("streamChatDatosAnswer", () => {
     });
     const rejection = new AppError("ANALYST_QUERY_REJECTED", { reason: "Solo se permite SELECT." });
     const { stream, logs } = run(model, {
-      deps: { runSql: vi.fn().mockRejectedValue(rejection), searchDocuments: vi.fn(async () => []) },
+      deps: { runSql: vi.fn().mockRejectedValue(rejection), searchDocuments: vi.fn(async () => []), getBreakEven: vi.fn() },
     });
 
     await readStream(stream);
@@ -221,6 +229,51 @@ describe("streamChatDatosAnswer", () => {
     await vi.waitFor(() => expect(logs[0]?.searches).toBe(1));
   });
 
+  it("calls get_break_even, sends its output to the screen and logs the status", async () => {
+    const incomplete: BreakEven = {
+      period: "2026-12",
+      status: "incomplete",
+      totalExpenses: "1000.00",
+      rows: [],
+      totals: null,
+      excluded: [{ productId: "p1", name: "Alfajor", reason: "NO_PRICE" }],
+      hasNegativeContribution: false,
+      skipped: [],
+    };
+    const getBreakEven = vi.fn(async () => incomplete);
+    const model = new MockLanguageModelV4({
+      doStream: [step(breakEvenStep), step(textStep("Le falta el precio al alfajor."))],
+    });
+    const { stream, logs } = run(model, {
+      deps: { runSql: vi.fn(), searchDocuments: vi.fn(async () => []), getBreakEven },
+    });
+
+    const chunks = await readStream(stream);
+
+    expect(getBreakEven).toHaveBeenCalledOnce();
+    expect(chunks.find((chunk) => chunk.type === "tool-output-available")).toMatchObject({
+      output: { ok: true, status: "incomplete", faltan: [{ producto: "Alfajor", motivo: "sin precio" }] },
+    });
+    await vi.waitFor(() => expect(logs[0]?.breakEvens).toEqual([{ status: "incomplete" }]));
+  });
+
+  it("logs the error code when get_break_even fails", async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [step(breakEvenStep), step(textStep("No pude calcularlo."))],
+    });
+    const { stream, logs } = run(model, {
+      deps: {
+        runSql: vi.fn(),
+        searchDocuments: vi.fn(async () => []),
+        getBreakEven: vi.fn().mockRejectedValue(new AppError("UNAUTHORIZED")),
+      },
+    });
+
+    await readStream(stream);
+
+    await vi.waitFor(() => expect(logs[0]?.breakEvens).toEqual([{ error: "UNAUTHORIZED" }]));
+  });
+
   it("hides the text of a server failure from the browser", async () => {
     const model = new MockLanguageModelV4({
       doStream: [step(toolCallStep({ sql: SQL })), step(textStep("No pude."))],
@@ -229,6 +282,7 @@ describe("streamChatDatosAnswer", () => {
       deps: {
         runSql: vi.fn().mockRejectedValue(new Error("connection to 10.0.0.5:5432 refused")),
         searchDocuments: vi.fn(async () => []),
+        getBreakEven: vi.fn(),
       },
     });
 

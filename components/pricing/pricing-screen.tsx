@@ -221,7 +221,7 @@ function MarkupRowForm({
         <PrimaryButton type="submit" disabled={busy} className="w-auto min-h-9 px-3 text-xs">
           {isPending ? "…" : "Guardar"}
         </PrimaryButton>
-        {row.markupSource === "product" && (
+        {row.markupSource === "presentation" && (
           <Button variant="ghost" size="sm" type="button" onClick={clear} disabled={busy} className={secondaryButtonClass}>
             {isClearing ? "…" : "Usar el del negocio"}
           </Button>
@@ -300,6 +300,20 @@ export function PricingScreen({ initialView }: { initialView: PricingView }) {
             <Link href={view.banner.action.href} className="inline-flex min-h-11 items-center justify-center rounded-[14px] bg-action-primary px-5 py-2 text-sm font-semibold text-on-action-primary hover:bg-action-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
               {view.banner.action.label}
             </Link>
+          </div>
+        )}
+
+        {view.skippedNotices.length > 0 && (
+          <div
+            role="status"
+            className="space-y-1.5 rounded-[16px] bg-warning-subtle p-4 text-sm text-fg"
+          >
+            <p className="font-semibold">Algunos productos quedaron fuera del cálculo</p>
+            <ul className="space-y-1.5 text-fg-muted">
+              {view.skippedNotices.map((notice, index) => (
+                <li key={index}>{notice}</li>
+              ))}
+            </ul>
           </div>
         )}
 

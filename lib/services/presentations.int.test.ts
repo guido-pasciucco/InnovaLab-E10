@@ -7,7 +7,7 @@ import {
   createPresentationService,
   deletePresentationService,
   getProductPresentationsService,
-  listPresentationNamesByProductService,
+  listPresentationSummariesByProductService,
   removePackagingFromPresentationService,
   updatePresentationService,
 } from "./presentations";
@@ -161,21 +161,15 @@ describe("presentations service", () => {
     const user = await makeUser();
     const { box: boxRow, label: labelRow, product } = await arrange(user);
     await createPresentationService(user.id, product.id, boxOfSix(boxRow.id, labelRow.id), db);
-    await createPresentationService(
-      user.id,
-      product.id,
-      { name: "Unidad", unitsPerPresentation: "1", packaging: [] },
-      db,
-    );
 
     const view = await getProductPresentationsService(user.id, product.id, db);
 
-    expect(view?.presentations.map((p) => p.name)).toEqual(["Caja x6", "Unidad"]);
+    expect(view?.presentations.map((p) => p.name)).toEqual(["Unidad", "Caja x6"]);
     expect(view?.product.variableCosts?.unitCost).toBe("15.63");
     // 187.50 × 6 ÷ 12 = 93.75 product + 100 box + 6 labels × 50 = 493.75.
     expect(view?.product.variableCosts?.presentations).toMatchObject([
-      { name: "Caja x6", productCost: "93.75", packagingCost: "400.00", totalCost: "493.75" },
       { name: "Unidad", productCost: "15.63", packagingCost: "0.00", totalCost: "15.63" },
+      { name: "Caja x6", productCost: "93.75", packagingCost: "400.00", totalCost: "493.75" },
     ]);
     expect(view?.packagingWithoutPrice).toEqual([]);
   });
@@ -333,18 +327,56 @@ describe("presentations service", () => {
 
   it("deletes a presentation", async () => {
     const user = await makeUser();
-    const { product } = await arrange(user);
+    const { box: boxRow, label: labelRow, product } = await arrange(user);
     const created = await createPresentationService(
       user.id,
       product.id,
-      { name: "Unidad", unitsPerPresentation: "1", packaging: [] },
+      boxOfSix(boxRow.id, labelRow.id),
       db,
     );
 
     await expect(deletePresentationService(user.id, created!.id, db)).resolves.toBe(true);
 
     const view = await getProductPresentationsService(user.id, product.id, db);
-    expect(view?.presentations).toEqual([]);
+    expect(view?.presentations).toHaveLength(1);
+    expect(view?.presentations[0]?.name).toBe("Unidad");
+  });
+
+  it("keeps one presentation when two deletes race (QA396-01)", async () => {
+    const user = await makeUser();
+    const { box: boxRow, label: labelRow, product } = await arrange(user);
+    const created = await createPresentationService(
+      user.id,
+      product.id,
+      boxOfSix(boxRow.id, labelRow.id),
+      db,
+    );
+    const view = await getProductPresentationsService(user.id, product.id, db);
+    const defaultPresentation = view?.presentations.find(
+      (presentation) => presentation.name === "Unidad",
+    );
+
+    expect(created).not.toBeNull();
+    expect(defaultPresentation).toBeDefined();
+
+    const results = await Promise.allSettled([
+      deletePresentationService(user.id, created!.id, db),
+      deletePresentationService(user.id, defaultPresentation!.id, db),
+    ]);
+
+    const deleted = results.filter(
+      (result) => result.status === "fulfilled" && result.value === true,
+    );
+    const rejected = results.filter(
+      (result): result is PromiseRejectedResult => result.status === "rejected",
+    );
+
+    expect(deleted).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]?.reason).toMatchObject({ code: "PRODUCT_PRESENTATION_REQUIRED" });
+
+    const after = await getProductPresentationsService(user.id, product.id, db);
+    expect(after?.presentations).toHaveLength(1);
   });
 
   it("lists presentation names by product", async () => {
@@ -353,18 +385,12 @@ describe("presentations service", () => {
     await createPresentationService(
       user.id,
       product.id,
-      { name: "Unidad", unitsPerPresentation: "1", packaging: [] },
-      db,
-    );
-    await createPresentationService(
-      user.id,
-      product.id,
       { name: "Caja x6", unitsPerPresentation: "6", packaging: [] },
       db,
     );
 
-    await expect(listPresentationNamesByProductService(user.id, db)).resolves.toEqual({
-      [product.id]: ["Unidad", "Caja x6"],
+    await expect(listPresentationSummariesByProductService(user.id, db)).resolves.toEqual({
+      [product.id]: { names: ["Unidad", "Caja x6"], totalUnits: null, missingCapacityCount: 2 },
     });
   });
 
@@ -375,7 +401,7 @@ describe("presentations service", () => {
     const created = await createPresentationService(
       owner.id,
       product.id,
-      { name: "Unidad", unitsPerPresentation: "1", packaging: [] },
+      { name: "Robada", unitsPerPresentation: "1", packaging: [] },
       db,
     );
     const input = { name: "Robada", unitsPerPresentation: "1", packaging: [] };
@@ -386,7 +412,7 @@ describe("presentations service", () => {
       updatePresentationService(other.id, created!.id, input, db),
     ).resolves.toBeNull();
     await expect(deletePresentationService(other.id, created!.id, db)).resolves.toBe(false);
-    await expect(listPresentationNamesByProductService(other.id, db)).resolves.toEqual({});
+    await expect(listPresentationSummariesByProductService(other.id, db)).resolves.toEqual({});
 
     // The owner cannot attach another user's packaging either.
     const { product: otherProduct } = await arrange(other);
@@ -473,7 +499,9 @@ describe("packaging used by a presentation", () => {
     const user = await makeUser();
     const { box: boxRow, product } = await arrangeInUse(user);
     const view = await getProductPresentationsService(user.id, product.id, db);
-    const presentation = view?.presentations[0];
+    // The product is born with the default "Unidad" (#340); the packaging lives
+    // on the "Caja x6" created for this fixture.
+    const presentation = view?.presentations.find((row) => row.name === "Caja x6");
     expect(presentation).toBeDefined();
 
     const updated = await removePackagingFromPresentationService(
@@ -512,6 +540,9 @@ describe("packaging used by a presentation", () => {
 
     const view = await getProductPresentationsService(user.id, product.id, db);
     // Box now costs 200: 93.75 + 200 + 300 = 593.75.
-    expect(view?.product.variableCosts?.presentations[0]?.totalCost).toBe("593.75");
+    const boxPresentation = view?.product.variableCosts?.presentations.find(
+      (row) => row.name === "Caja x6",
+    );
+    expect(boxPresentation?.totalCost).toBe("593.75");
   });
 });

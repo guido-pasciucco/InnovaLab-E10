@@ -32,7 +32,7 @@ export default async function TendersPage() {
     <PageShell
       eyebrow="Compras de insumos"
       title="Licitaciones"
-      description="Publicá una compra y tus proveedores compiten por rondas, sin conocerse entre sí. Vos decidís a quién le comprás."
+      description="Publicá una compra y los proveedores registrados compiten por rondas, sin conocerse entre sí. Vos decidís a quién le comprás."
       actions={
         // Always open: a draft can be prepared while another tender runs.
         <Link href="/licitaciones/nueva" className={primaryLink}>
@@ -98,7 +98,7 @@ export default async function TendersPage() {
                     </Link>
                     <p className="text-sm text-fg-muted">
                       {plural(tender.itemCount, "insumo", "insumos")} ·{" "}
-                      {plural(tender.invitedCount, "proveedor invitado", "proveedores invitados")}
+                      {plural(tender.supplierCount, "proveedor ofertó", "proveedores ofertaron")}
                     </p>
                     <p className="text-sm text-fg-muted tabular-nums">
                       Del {formatDateTime(tender.startsAt)} al {formatDateTime(tender.endsAt)}

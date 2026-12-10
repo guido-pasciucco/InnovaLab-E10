@@ -22,7 +22,7 @@ import {
   listProductsService,
   updateProductService,
 } from "./products";
-import { createPresentationService } from "./presentations";
+import { createPresentationService, updatePresentationService } from "./presentations";
 import { createSupplyService, deleteSupplyService } from "./supplies";
 
 // Integration tests against the local Supabase stack (.env.test URLs are
@@ -95,13 +95,11 @@ async function makeProduct(
   supplyId: string,
   unit = "g",
   quantity = "250",
-  monthlyCapacity: string | number | null = null,
 ) {
   return createProductService(
     userId,
     {
       name: "Pan flauta",
-      monthlyCapacity,
       yieldQuantity: "12",
       recipe: [{ supplyId, quantity, unit }],
     },
@@ -142,7 +140,6 @@ describe("products service", () => {
     );
 
     expect(product.name).toBe("Pan flauta");
-    expect(product.monthlyCapacity).toBeNull();
     expect(product.recipe).toEqual([
       {
         supplyId: supply.id,
@@ -153,44 +150,52 @@ describe("products service", () => {
     ]);
   });
 
-  it("creates a product with its monthly capacity", async () => {
+  it("creates a default Unidad presentation without capacity in the same transaction", async () => {
     const user = await makeUser();
     const supply = await makeSupply(user.id);
 
-    const product = await makeProduct(user.id, supply.id, "g", "250", "120");
+    const product = await createProductService(
+      user.id,
+      {
+        name: "Pan flauta",
+        yieldQuantity: "12",
+        recipe: [{ supplyId: supply.id, quantity: "250", unit: "g" }],
+      },
+      db,
+    );
 
-    expect(product.monthlyCapacity).toBe(120);
-    const rows = await listProductsService(user.id, db);
-    expect(rows[0]?.monthlyCapacity).toBe(120);
+    const presentationRows = await db
+      .select()
+      .from(presentations)
+      .where(eq(presentations.productId, product.id));
+    expect(presentationRows).toHaveLength(1);
+    expect(presentationRows[0]?.name).toBe("Unidad");
+    // units_per_presentation is numeric(14,4): the raw row carries the scale.
+    expect(Number(presentationRows[0]?.unitsPerPresentation)).toBe(1);
+    expect(presentationRows[0]?.monthlyCapacity).toBeNull();
   });
 
-  it("stores a zero monthly capacity as zero", async () => {
+  it("creates products without a capacity on their presentations", async () => {
     const user = await makeUser();
     const supply = await makeSupply(user.id);
 
-    const product = await makeProduct(user.id, supply.id, "g", "250", "0");
+    const product = await createProductService(
+      user.id,
+      {
+        name: "Pan flauta",
+        yieldQuantity: "12",
+        recipe: [{ supplyId: supply.id, quantity: "250", unit: "g" }],
+      },
+      db,
+    );
+    const presentation = await createPresentationService(user.id, product.id, {
+      name: "Caja x6",
+      unitsPerPresentation: "6",
+      monthlyCapacity: "120",
+      packaging: [],
+    }, db);
 
-    expect(product.monthlyCapacity).toBe(0);
-  });
-
-  it("stores an empty monthly capacity as null", async () => {
-    const user = await makeUser();
-    const supply = await makeSupply(user.id);
-
-    const product = await makeProduct(user.id, supply.id, "g", "250", "");
-
-    expect(product.monthlyCapacity).toBeNull();
-  });
-
-  it("rejects a negative monthly capacity before writing the product", async () => {
-    const user = await makeUser();
-    const supply = await makeSupply(user.id);
-
-    await expect(
-      makeProduct(user.id, supply.id, "g", "250", "-5"),
-    ).rejects.toBeInstanceOf(ZodError);
-
-    await expect(listProductsService(user.id, db)).resolves.toHaveLength(0);
+    expect(presentation?.monthlyCapacity).toBe(120);
   });
 
   it("computes rounded and exact costs without using the rounded value as input", async () => {
@@ -451,56 +456,23 @@ describe("products service", () => {
     ]);
   });
 
-  it("persists the changed monthly capacity", async () => {
+  it("persists the changed monthly capacity on the presentation", async () => {
     const user = await makeUser();
     const supply = await makeSupply(user.id);
-    const product = await makeProduct(user.id, supply.id, "g", "250", "120");
+    const product = await makeProduct(user.id, supply.id, "g", "250");
+    const [presentation] = await db
+      .select()
+      .from(presentations)
+      .where(eq(presentations.productId, product.id));
 
-    const updated = await updateProductService(
-      user.id,
-      product.id,
-      {
-        name: product.name,
-        monthlyCapacity: "200",
-        yieldQuantity: "12",
-        recipe: product.recipe.map((item) => ({
-          supplyId: item.supplyId,
-          quantity: item.quantity,
-          unit: item.unit,
-        })),
-      },
-      db,
-    );
+    const updated = await updatePresentationService(user.id, presentation!.id, {
+      name: "Unidad",
+      unitsPerPresentation: "1",
+      monthlyCapacity: "200",
+      packaging: [],
+    }, db);
 
     expect(updated?.monthlyCapacity).toBe(200);
-    const rows = await listProductsService(user.id, db);
-    expect(rows[0]?.monthlyCapacity).toBe(200);
-  });
-
-  it("clears the monthly capacity when the update sends it empty", async () => {
-    const user = await makeUser();
-    const supply = await makeSupply(user.id);
-    const product = await makeProduct(user.id, supply.id, "g", "250", "120");
-
-    const updated = await updateProductService(
-      user.id,
-      product.id,
-      {
-        name: product.name,
-        monthlyCapacity: "",
-        yieldQuantity: "12",
-        recipe: product.recipe.map((item) => ({
-          supplyId: item.supplyId,
-          quantity: item.quantity,
-          unit: item.unit,
-        })),
-      },
-      db,
-    );
-
-    expect(updated?.monthlyCapacity).toBeNull();
-    const rows = await listProductsService(user.id, db);
-    expect(rows[0]?.monthlyCapacity).toBeNull();
   });
 
   it("rejects packaging as a recipe ingredient", async () => {
@@ -649,14 +621,13 @@ describe("products service", () => {
     const userA = await makeUser();
     const userB = await makeUser();
     const supply = await makeSupply(userA.id);
-    const product = await makeProduct(userA.id, supply.id, "g", "250", "120");
+    const product = await makeProduct(userA.id, supply.id);
 
     const updated = await updateProductService(
       userB.id,
       product.id,
       {
         name: "Hackeado",
-        monthlyCapacity: "999",
         yieldQuantity: "12",
         recipe: [{ supplyId: supply.id, quantity: "1", unit: "g" }],
       },
@@ -666,7 +637,6 @@ describe("products service", () => {
     expect(updated).toBeNull();
     const rows = await listProductsService(userA.id, db);
     expect(rows[0].name).toBe("Pan flauta");
-    expect(rows[0].monthlyCapacity).toBe(120);
   });
 
   it("rejects a unit from another family on update", async () => {
@@ -745,7 +715,7 @@ describe("products service", () => {
     const updated = await updateProductService(
       user.id,
       created.id,
-      { name: "Renombrado", monthlyCapacity: null, yieldQuantity: "12" },
+      { name: "Renombrado", yieldQuantity: "12" },
       db,
     );
 
@@ -759,7 +729,7 @@ describe("products service", () => {
 
     const created = await createProductService(
       user.id,
-      { name: "Sin ingredientes", monthlyCapacity: null, yieldQuantity: "12" },
+      { name: "Sin ingredientes", yieldQuantity: "12" },
       db,
     );
 

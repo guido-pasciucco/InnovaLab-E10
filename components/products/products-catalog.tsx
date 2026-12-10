@@ -6,6 +6,10 @@ import { useMemo, useState, useTransition } from "react";
 
 import { deleteProduct } from "@/app/(business)/products/actions";
 import type { ProductItem } from "@/lib/schemas/products/products";
+import {
+  DEFAULT_PRESENTATION_NAME,
+  type PresentationSummaries,
+} from "@/lib/schemas/presentations/presentations";
 import { CatalogModal } from "@/components/ui/catalog-modal";
 import { normalizeForSearch } from "@/components/ui/normalize-search";
 import { ProductForm } from "./product-form";
@@ -14,16 +18,17 @@ import { ProductsTable } from "./products-table";
 
 type ProductsCatalogProps = {
   initialProducts: ProductItem[];
-  presentationNames?: Readonly<Record<string, string[]>>;
+  presentationSummaries?: PresentationSummaries;
 };
 
 // Client wrapper that mirrors the supplies catalog: the section owns the list,
 // the search and the modals, so the form never renders inline below the table.
 export function ProductsCatalog({
   initialProducts,
-  presentationNames = {},
+  presentationSummaries = {},
 }: ProductsCatalogProps) {
   const [products, setProducts] = useState<ProductItem[]>(initialProducts);
+  const [summaries, setSummaries] = useState<PresentationSummaries>(presentationSummaries);
   const [editing, setEditing] = useState<ProductItem | null>(null);
   const [viewingId, setViewingId] = useState<ProductItem["id"] | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -83,6 +88,23 @@ export function ProductsCatalog({
         ? current.map((product) => (product.id === saved.id ? saved : product))
         : [...current, saved];
     });
+
+    // The server creates the "Unidad" presentation in the same transaction as
+    // the product. Reflect it now so the new row does not read "Sin
+    // presentaciones" until a full refresh.
+    setSummaries((current) =>
+      current[saved.id]
+        ? current
+        : {
+            ...current,
+            [saved.id]: {
+              names: [DEFAULT_PRESENTATION_NAME],
+              totalUnits: null,
+              missingCapacityCount: 1,
+            },
+          },
+    );
+
     setEditing(null);
     setShowForm(false);
     setError(null);
@@ -106,6 +128,11 @@ export function ProductsCatalog({
       setProducts((current) =>
         current.filter((item) => item.id !== product.id),
       );
+      setSummaries((current) => {
+        const next = { ...current };
+        delete next[product.id];
+        return next;
+      });
 
       if (editing?.id === product.id) {
         setEditing(null);
@@ -171,7 +198,7 @@ export function ProductsCatalog({
 
         <ProductsTable
           products={filtered}
-          presentationNames={presentationNames}
+          presentationSummaries={summaries}
           busy={isDeleting}
           searchActive={query !== ""}
           onView={handleView}
@@ -189,9 +216,6 @@ export function ProductsCatalog({
         >
           <ProductForm
             product={editing}
-            hasPresentations={
-              editing ? (presentationNames[editing.id]?.length ?? 0) > 0 : false
-            }
             onCancel={handleCancel}
             onSaved={handleSaved}
           />

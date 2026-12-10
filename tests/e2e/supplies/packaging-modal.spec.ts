@@ -5,6 +5,7 @@ import { expect, test } from "../fixtures";
 test("el modal compartido funciona en Packaging", async ({ authedPage }) => {
   await authedPage.goto("/supplies");
   await authedPage.getByRole("tab", { name: /Packaging/ }).click();
+  await expect(authedPage).toHaveURL(/kind=packaging/);
   await authedPage.getByRole("button", { name: "+ Nuevo" }).click();
 
   const dialog = authedPage.getByRole("dialog", { name: "Nuevo packaging" });
