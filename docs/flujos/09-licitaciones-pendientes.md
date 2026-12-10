@@ -15,11 +15,11 @@ Los IDs `ES-NN`, `DD-NN`, `N-NN`, `D-NN`, `C-NN` y `E-NN` son los originales. Lo
 | ES-04/1 | Canal del aviso sin ofertas | resuelta-parcialmente | 04-especificaciones.md |
 | ES-05/1 | Insumo sin ofertas dentro de una canasta | resuelta-parcialmente | 04-especificaciones.md |
 | ES-06/1 | Negociar con varios y aviso al confirmar sin negociar | resuelta-parcialmente | 04-especificaciones.md |
-| ES-07/1 | Recordar los proveedores destildados | abierta | 04-especificaciones.md |
-| ES-08/1 | Desvincular proveedores y aceptación de términos | resuelta-parcialmente | 04-especificaciones.md |
-| ES-09/1 | Anular un enlace antes de que venza | resuelta-parcialmente | 04-especificaciones.md |
+| ES-07/1 | Recordar los proveedores destildados | sin efecto: #309 quitó la selección de proveedores | 04-especificaciones.md |
+| ES-08/1 | Desvincular proveedores y aceptación de términos | resuelta-parcialmente: #309 eliminó el vínculo proveedor-emprendedor | 04-especificaciones.md |
+| ES-09/1 | Anular un enlace antes de que venza | sin efecto: #309 eliminó los enlaces de invitación | 04-especificaciones.md |
 | ES-10/1 | Ayuda para avisar a los proveedores por cuenta propia | abierta | 04-especificaciones.md |
-| ES-11/1 | Nota a invitados que no ofertaron | resuelta-parcialmente | 04-especificaciones.md |
+| ES-11/1 | Nota a proveedores no elegidos | resuelta-parcialmente | 04-especificaciones.md |
 | ES-12/1 | Para qué servía excluir proveedores | en duda | 04-especificaciones.md → DD-02 |
 | DD-01 | Registro público de proveedores y licitaciones visibles | resuelta: se implementa en #309 (26 nov 2026) | 05-decisiones-en-duda.md |
 | DD-02 | Excluir proveedores durante la licitación | en duda | 05-decisiones-en-duda.md |
@@ -52,11 +52,11 @@ Los puntos siguientes son los items de la sección *Qué no decide* de cada espe
 | ES-04/1 | "Por qué canal llega el aviso." | resuelta-parcialmente: ES-10 y RN-24 fijan el panel como único canal | 04, ES-04 |
 | ES-05/1 | "Qué pasa si un insumo de la canasta no recibe ninguna oferta." | resuelta-parcialmente: ES-13 y RN-19 lo resuelven | 04, ES-05 |
 | ES-06/1 | "Si el emprendedor puede negociar a la vez con varios proveedores por el mismo insumo" y "si el proveedor recibe algún aviso cuando el emprendedor confirma sin negociar". | resuelta-parcialmente: N-27 permite varios a la vez y ningún aviso al confirmar sin negociar | 04, ES-06 |
-| ES-07/1 | "Si la aplicación recuerda a quién destildó el emprendedor la vez anterior para el mismo insumo." | abierta: nadie lo resolvió en los documentos posteriores | 04, ES-07 |
-| ES-08/1 | "Si el proveedor puede desvincularse de un emprendedor, o el emprendedor quitar a un proveedor de su lista" y "si los términos y los avisos se aceptan una sola vez o con cada emprendedor". | resuelta-parcialmente: N-10 decide que no se puede desvincular y que se aceptan una sola vez | 04, ES-08 |
-| ES-09/1 | "Si el emprendedor puede anular un enlace antes de que venza." | resuelta-parcialmente: N-10 decide que no; vence a los 7 días o al usarse | 04, ES-09 |
+| ES-07/1 | "Si la aplicación recuerda a quién destildó el emprendedor la vez anterior para el mismo insumo." | sin efecto: desde #309 no hay selección de proveedores al publicar | 04, ES-07 |
+| ES-08/1 | "Si el proveedor puede desvincularse de un emprendedor, o el emprendedor quitar a un proveedor de su lista" y "si los términos y los avisos se aceptan una sola vez o con cada emprendedor". | resuelta-parcialmente: N-10 decide que los términos se aceptan una sola vez; desde #309 no hay vínculo que desvincular | 04, ES-08 |
+| ES-09/1 | "Si el emprendedor puede anular un enlace antes de que venza." | sin efecto: desde #309 no hay enlaces de invitación | 04, ES-09 |
 | ES-10/1 | "Si la aplicación ofrece algo para que el emprendedor avise más fácil por su cuenta, como copiar un mensaje listo para WhatsApp." | abierta: el emprendedor sigue avisando por su cuenta, sin ayuda de la aplicación | 04, ES-10 |
-| ES-11/1 | "Si la nota también les llega a los proveedores invitados que no ofertaron." | resuelta-parcialmente: N-29 la muestra a todos los invitados sin insumo elegido | 04, ES-11 |
+| ES-11/1 | "Si la nota también les llega a los proveedores invitados que no ofertaron." | resuelta-parcialmente: N-29 la muestra a todos los proveedores registrados sin insumo elegido (#309) | 04, ES-11 |
 | ES-12/1 | "Para qué servía excluir y si hace falta en una versión siguiente." | en duda: queda registrado como DD-02 | 04, ES-12 |
 
 ## 2. Decisiones en duda
@@ -64,8 +64,8 @@ Los puntos siguientes son los items de la sección *Qué no decide* de cada espe
 ### <a id="DD-01"></a>DD-01. Registro público de proveedores y licitaciones visibles para todos
 
 - **Estado:** resuelta el 26 de noviembre de 2026 por la issue #309: se implementa el registro público y todas las licitaciones activas son visibles para cualquier proveedor registrado. **Origen:** 05-decisiones-en-duda.md. Planteada el 21 de noviembre de 2026.
-- **Qué está decidido hoy:** RN-05 invita solo a proveedores registrados con ese emprendedor; RN-07 impide que un proveedor vea el precio de referencia, catálogo o recetas; la nota *Queda ligado a un emprendedor* dice que para trabajar con otro se registra otra vez; el único camino de registro empieza con el enlace que difunde el emprendedor.
-- **La duda:** el proveedor debería poder registrarse públicamente, sin invitación, y ver las licitaciones publicadas para poder ofertar. Aunque la duda sigue abierta, para la primera versión se implementó lo que ya estaba escrito.
+- **Qué estaba decidido antes de #309:** RN-05 invitaba solo a proveedores registrados con ese emprendedor; RN-07 impide que un proveedor vea el precio de referencia, catálogo o recetas; la nota *Queda ligado a un emprendedor* decía que para trabajar con otro se registraba otra vez; el único camino de registro empezaba con el enlace que difundía el emprendedor.
+- **La duda (cerrada por #309):** si el proveedor debía poder registrarse públicamente, sin invitación, y ver las licitaciones publicadas para poder ofertar. La primera versión implementó el modelo con invitaciones; #309 lo reemplazó (ver *Resolución*).
 
 | A favor del cambio | En contra / riesgos |
 | --- | --- |
@@ -82,7 +82,7 @@ Los puntos siguientes son los items de la sección *Qué no decide* de cada espe
 
 - **Estado:** en duda — preguntar al equipo. **Origen:** 05-decisiones-en-duda.md. Planteada el 21 de noviembre de 2026.
 - **Qué estaba decidido:** el término *En carrera* definía a los proveedores a los que el emprendedor decide notificar cada ronda, y RN-11 permitía excluir a uno "sin aviso", conservando su última oferta a título informativo.
-- **Qué rige hoy:** ES-12 sacó la exclusión para la primera versión: todos los invitados siguen en carrera hasta el cierre.
+- **Qué rige hoy:** ES-12 sacó la exclusión para la primera versión: todo proveedor que oferta sigue en carrera hasta el cierre.
 - **La duda:** no está claro qué problema resolvía la exclusión. Antes de sumarla en una versión siguiente hay que saber para qué se pensó.
 - **Preguntas para el equipo:**
   1. ¿Qué caso concreto llevó a escribir RN-11? Por ejemplo: precios absurdos, un proveedor con mala experiencia previa u otro.
@@ -96,10 +96,10 @@ Los puntos siguientes son los items de la sección *Qué no decide* de cada espe
 ## 3. Decisiones de implementación
 
 - **N-03 — Lista cerrada de rubros.** **Estado:** abierta (diferida). **Origen:** 06-decisiones-de-implementacion.md. Hoy los rubros son texto libre porque el Maestro de Insumos no tiene categorías; la alternativa queda para cuando exista una clasificación de insumos.
-- **N-10 — Puntos cerrados por la opción más simple.** **Estado:** resuelta-parcialmente. **Origen:** 06. No anular enlaces antes de vencer, no desvincular proveedores y aceptar términos una sola vez resuelven ES-09 y ES-08, pero son decisiones técnicas que nunca pasaron a las reglas de negocio; conviene revisarlas con el equipo si se reconsideran.
+- **N-10 — Puntos cerrados por la opción más simple.** **Estado:** resuelta-parcialmente. **Origen:** 06. No anular enlaces antes de vencer, no desvincular proveedores y aceptar términos una sola vez resolvían ES-09 y ES-08 (los enlaces y el vínculo dejaron de existir con #309), pero son decisiones técnicas que nunca pasaron a las reglas de negocio; conviene revisarlas con el equipo si se reconsideran.
 - **N-11 — Otro tope para el % de baja.** **Estado:** abierta (diferida). **Origen:** 06. El tope actual es 50 % con dos decimales; la alternativa es cambiarlo si aparecen casos reales que lo justifiquen.
 - **N-24 — Avisos marcados como leídos.** **Estado:** abierta (diferida). **Origen:** 06. Se dejó para cuando haga falta: exige guardar qué vio cada persona.
-- **N-27 y N-29 — Preguntas que ES-06 y ES-11 dejaban abiertas.** **Estado:** resuelta-parcialmente. **Origen:** 06. Se decidieron en la implementación (negociar con varios a la vez, sin aviso al confirmar sin negociar; nota a todos los invitados sin insumo elegido), sin reflejo en las reglas de negocio.
+- **N-27 y N-29 — Preguntas que ES-06 y ES-11 dejaban abiertas.** **Estado:** resuelta-parcialmente. **Origen:** 06. Se decidieron en la implementación (negociar con varios a la vez, sin aviso al confirmar sin negociar; nota a todos los proveedores registrados sin insumo elegido, desde #309), sin reflejo en las reglas de negocio.
 - **D-09 — Carrera oferta/cancelación y trigger.** **Estado:** abierta (límite conocido). **Origen:** 06. Una oferta que llega en el mismo instante en que se cancela puede quedar guardada un instante después; no cambia nada porque una licitación cancelada no tiene cuadro ni compra. Quedó pendiente un trigger en la base que prohíba modificar o borrar ofertas: se dejó para más adelante porque impediría también el borrado en cascada al eliminar una cuenta.
 - **C-01 — Validación en vivo con react-hook-form.** **Estado:** abierta (diferida). **Origen:** 06. Los formularios usan validación en el servidor; la alternativa es migrar las pantallas que necesiten validación en vivo.
 - **E-02 — Actualizar el Maestro de Insumos.** **Estado:** abierta, prevista para la próxima versión. **Origen:** 06 y 07. Las reglas CC-01 a CC-05 no se implementaron: falta el historial de precios del insumo. Es la principal pieza pendiente de la funcionalidad y se conserva como pieza pendiente para no perderla.

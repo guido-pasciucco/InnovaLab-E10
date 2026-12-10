@@ -8,7 +8,7 @@ Ve el catálogo de hoy, los gastos por mes, las licitaciones de quien pregunta y
 
 La oferta vigente de un proveedor para un insumo es la de fecha más reciente. La adjudicación vigente de un insumo es la de fecha más reciente. Un recargo vacío en un producto o una presentación significa que usa el recargo del negocio. El borrador no es una licitación abierta.
 
-De los proveedores solo ve el nombre comercial, y solo cuando están invitados, ofertaron o fueron adjudicados. No ve el directorio completo ni datos de contacto.
+De los proveedores solo ve el nombre comercial, y solo cuando ofertaron, fueron adjudicados o el emprendedor les pidió negociar. No ve el directorio completo ni datos de contacto.
 
 ## Cálculo de hoy, no un registro
 

@@ -208,7 +208,7 @@ Cada entrada conserva la **cita literal** de la anotación, con su ortografía o
   > avizos en cada ronda, ver que avisos
 - **Contexto:** "Al empezar la ronda 2, si algún insumo sigue sin ofertas, el emprendedor ve un aviso con dos opciones".
 - **Regla vigente:** RN-23/N-24 (avisos solo en panel; ronda nueva con su objetivo); RN-18 (aviso único de insumos sin ofertas).
-- **Estado:** diferido el 24 nov 2026 — registrado en *Ideas a futuro*. Referencia de lo que hoy existe: emprendedor ve `no_offers` y `closed`; proveedor ve `invited`, `round`, `negotiation`, `thank_you`, `closed` y `cancelled`, todos derivados del estado y visibles solo en el panel durante 7 días.
+- **Estado:** diferido el 24 nov 2026 — registrado en *Ideas a futuro*. Referencia de lo que hoy existe: emprendedor ve `no_offers` y `closed`; proveedor ve `round`, `negotiation`, `thank_you`, `closed` y `cancelled` (`invited` se quitó en #309), todos derivados del estado y visibles solo en el panel durante 7 días.
 
 ### H-18 · Cuándo se puede negociar
 
@@ -289,8 +289,8 @@ Agrupa hallazgos del mismo problema. **Son candidatos, no issues creadas.** La �
   > si tenes preguntas para espesificar mejor y explora como esta implementado ahora mejor
 - **Estado:** implementado por la issue #309 el 26 nov 2026 (registro público, sin invitaciones, ofertas por proveedor). Corresponde al DD-01 que `09-licitaciones-pendientes.md` tenía diferido para una versión siguiente.
 - **Decisión parcial del 24 nov 2026:** cualquier proveedor registrado ve **todas** las licitaciones (insumos, cantidades, precio de partida y objetivo), pero se mantienen RN-06/RN-07: no ve ofertas de otros proveedores ni el catálogo del emprendedor. La opción "absolutamente todo" fue descartada.
-- **Decisión parcial del 24 nov 2026:** se eliminan los enlaces de invitación, `supplier_links` y la selección de invitados al publicar. El alta pasa a ser pública en una sección de proveedores; las ofertas se identifican por proveedor en lugar de por invitación (cambio de esquema). Esto deja sin efecto la decisión de H-21 y absorbe H-02.
-- **Qué cambia respecto de hoy:** (1) el alta de proveedor deja de exigir el enlace del emprendedor; (2) se cae `supplier_links` como filtro de la relación; (3) `tender_invitations` deja de ser el filtro de licitaciones visibles para el proveedor; (4) desaparece la selección de invitados al publicar.
+- **Decisión parcial del 24 nov 2026:** se eliminaron los enlaces de invitación, `supplier_links` y la selección de invitados al publicar. El alta pasó a ser pública en una sección de proveedores; las ofertas se identifican por proveedor en lugar de por invitación (cambio de esquema). Esto deja sin efecto la decisión de H-21 y absorbe H-02.
+- **Qué cambió con #309:** (1) el alta de proveedor dejó de exigir el enlace del emprendedor; (2) se eliminó `supplier_links` como filtro de la relación; (3) se eliminó `tender_invitations`: el proveedor ve todas las licitaciones activas; (4) desapareció la selección de invitados al publicar.
 - **Conflictos a resolver:** RN-05, RN-06, RN-07, ES-07, ES-08, N-08, N-31 y D-01 a D-03. Los resguardos ya enumerados en DD-01 (licitación pública/privada, verificar CUIT, mostrar por rubro o zona, bloquear proveedores, ocultar el nombre del emprendedor hasta negociar) siguen siendo punto de partida, no decisiones.
 
 ## Ideas a futuro (registradas, no implementadas)
