@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { FaqSection, type FaqItem } from "@/components/home/faq-section";
 import { FinalCta } from "@/components/home/final-cta";
@@ -170,6 +171,12 @@ export default async function TendersPage() {
               </li>
             ))}
           </ul>
+          <p className="mt-8 text-sm text-fg-muted">
+            ¿Sos proveedor?{" "}
+            <Link href="/proveedores/registro" className="font-semibold text-link hover:underline">
+              Registrate para ofertar en las licitaciones
+            </Link>
+          </p>
         </div>
       </section>
 
