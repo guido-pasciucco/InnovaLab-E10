@@ -355,22 +355,50 @@
     {
       "idx": 50,
       "version": "7",
-      "when": 1796828400000,
-      "tag": "20261209150000_living_otto_octavius",
+      "when": 1796569598138,
+      "tag": "20261201213000_chat_datos_equilibrio_views",
       "breakpoints": true
     },
     {
       "idx": 51,
       "version": "7",
-      "when": 1796828460000,
-      "tag": "20261209150100_public-suppliers-backfill",
+      "when": 1796752794437,
+      "tag": "20261208175954_disable_public_rls",
       "breakpoints": true
     },
     {
       "idx": 52,
       "version": "7",
-      "when": 1796828520000,
-      "tag": "20261209150200_known_vengeance",
+      "when": 1796910444435,
+      "tag": "20261210134724_supplies_pagination_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796914800000,
+      "tag": "20261210150000_living_otto_octavius",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796914860000,
+      "tag": "20261210150100_public-suppliers-backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796914920000,
+      "tag": "20261210150200_known_vengeance",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796914980000,
+      "tag": "20261210150300_analyst_supplier_views",
       "breakpoints": true
     }
   ]

@@ -1,0 +1,1 @@
+CREATE INDEX "supplies_business_created_idx" ON "supplies" USING btree ("business_id","created_at","id");

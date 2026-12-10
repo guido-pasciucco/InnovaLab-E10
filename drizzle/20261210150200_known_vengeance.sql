@@ -1,3 +1,6 @@
+-- The analyst views over invitations go first, on purpose: CASCADE below would
+-- drop them silently. 20261210150300 recreates them keyed by supplier.
+DROP VIEW IF EXISTS analyst.tender_invitations, analyst.tender_offers, analyst.tender_awards, analyst.purchase_orders;--> statement-breakpoint
 ALTER TABLE "supplier_invites" DISABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "supplier_links" DISABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "tender_invitations" DISABLE ROW LEVEL SECURITY;--> statement-breakpoint

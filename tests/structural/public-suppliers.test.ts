@@ -8,9 +8,9 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 const MIGRATIONS = [
-  "20261209150000_living_otto_octavius",
-  "20261209150100_public-suppliers-backfill",
-  "20261209150200_known_vengeance",
+  "20261210150000_living_otto_octavius",
+  "20261210150100_public-suppliers-backfill",
+  "20261210150200_known_vengeance",
 ];
 
 function sources(directory: string): string[] {

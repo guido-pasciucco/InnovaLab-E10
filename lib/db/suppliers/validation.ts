@@ -12,7 +12,7 @@ import {
 } from "@/lib/schemas/suppliers/fields";
 import { suppliers } from "./table";
 
-// Server gate for the supplier services (ADR 02). Inputs exclude every field
+// Server gate for the supplier services. Inputs exclude every field
 // the server controls: ids, the account id, the email (read from the verified
 // session) and timestamps.
 
