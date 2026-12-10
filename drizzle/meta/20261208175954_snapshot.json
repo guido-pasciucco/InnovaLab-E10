@@ -1,5 +1,5 @@
 {
-  "id": "3322808f-1958-48ca-9e0a-79968ef61e53",
+  "id": "11969d21-d036-4f53-b533-4b6fe384e5a3",
   "prevId": "fc0418ff-b2f8-4c25-9b8e-292ebfe8052e",
   "version": "7",
   "dialect": "postgresql",
@@ -1011,7 +1011,7 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.profiles": {
       "name": "profiles",
@@ -1429,33 +1429,6 @@
           "columns": [
             {
               "expression": "business_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "supplies_business_created_idx": {
-          "name": "supplies_business_created_idx",
-          "columns": [
-            {
-              "expression": "business_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
