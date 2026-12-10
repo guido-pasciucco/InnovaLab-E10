@@ -90,7 +90,7 @@ export default function LogoutButton({
         disabled={loading}
         className="rounded-md! bg-action-primary! px-4! py-2! text-sm! font-medium! text-on-action-primary! hover:bg-action-primary-hover! disabled:bg-action-disabled! disabled:text-fg-disabled!"
       >
-        {loading ? "Cerrando sesión..." : "Cerrar sesión"}
+        {loading ? "Cerrando sesión…" : "Cerrar sesión"}
       </Button>
       {errorMessage && (
         <p role="alert" className="text-sm text-danger">
