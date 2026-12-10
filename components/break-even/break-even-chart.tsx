@@ -190,7 +190,7 @@ export function BreakEvenChart({ data }: BreakEvenChartProps) {
 
       <p className="mt-2 text-center text-xs text-fg-muted">
         Equilibrio: <strong className="font-semibold text-fg">{formatARS(data.breakEven.sales)}</strong>{" "}
-        en ventas.
+        en ventas. No incluye comisiones por venta ni impuestos.
       </p>
 
       {/* Alternative representation for screen readers. */}
