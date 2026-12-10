@@ -2,8 +2,9 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
 import { openIngredients } from "../helpers/product";
 
-// The product form owns name/capacity/yield; the ingredient screen owns the
-// recipe and the live cost preview. The engine is the same pure function.
+// The product form owns name/yield (the capacity moved to the presentations in
+// #340); the ingredient screen owns the recipe and the live cost preview. The
+// engine is the same pure function.
 async function createSupply(page: Page, name: string, price: string) {
   await page.goto("/supplies");
   await page.getByRole("button", { name: "+ Nuevo" }).click();
@@ -45,14 +46,19 @@ test("el formulario es responsive y el costo se anticipa al editar ingredientes"
   await authedPage.getByRole("button", { name: "+ Nuevo" }).click();
   const dialog = authedPage.getByRole("dialog", { name: "Nuevo producto" });
 
-  // Desktop: the longer capacity label must not push its input down.
+  // #340: the form never asks for a capacity, it points at the presentations
+  // where it is loaded.
+  await expect(
+    dialog.getByLabel("¿Cuántas unidades pensás fabricar este mes?"),
+  ).toHaveCount(0);
+  const hint = dialog.getByText(
+    "Al guardarlo, vas a poder cargar la capacidad en Presentaciones.",
+  );
+
+  // Desktop: two columns, so the pointer sits next to the name field.
   const nameBox = (await dialog.getByLabel("Nombre del producto").boundingBox())!;
-  const capacityBox = (
-    await dialog
-      .getByLabel("¿Cuántas unidades pensás fabricar este mes?")
-      .boundingBox()
-  )!;
-  expect(Math.abs(nameBox.y - capacityBox.y)).toBeLessThan(2);
+  const hintBox = (await hint.boundingBox())!;
+  expect(hintBox.x).toBeGreaterThan(nameBox.x + nameBox.width);
 
   // Incomplete form: errors are shown and nothing is saved.
   await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
@@ -60,20 +66,14 @@ test("el formulario es responsive y el costo se anticipa al editar ingredientes"
 
   await dialog.getByLabel("Nombre del producto").fill("Alfajores");
   await dialog.getByLabel(/obtenés con esta receta/i).fill("12");
-  await dialog
-    .getByLabel("¿Cuántas unidades pensás fabricar este mes?")
-    .fill("300");
 
-  // Mobile: one column, the modal scrolls and both actions remain reachable.
+  // Mobile: one column, the pointer stacks below the name, and the modal
+  // scrolls with both actions reachable.
   await authedPage.setViewportSize({ width: 390, height: 844 });
   const mName = (await dialog.getByLabel("Nombre del producto").boundingBox())!;
-  const mCapacity = (
-    await dialog
-      .getByLabel("¿Cuántas unidades pensás fabricar este mes?")
-      .boundingBox()
-  )!;
-  expect(Math.abs(mName.x - mCapacity.x)).toBeLessThan(2);
-  expect(mCapacity.y).toBeGreaterThan(mName.y + mName.height);
+  const mHint = (await hint.boundingBox())!;
+  expect(Math.abs(mHint.x - mName.x)).toBeLessThan(2);
+  expect(mHint.y).toBeGreaterThan(mName.y + mName.height);
   await dialog.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });

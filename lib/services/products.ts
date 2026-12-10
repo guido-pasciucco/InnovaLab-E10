@@ -11,7 +11,10 @@ import {
   productIngredients,
   products,
 } from "@/lib/db/business/table";
-import { saveProductInputSchema } from "@/lib/db/business/validation";
+import {
+  savePresentationInputSchema,
+  saveProductInputSchema,
+} from "@/lib/db/business/validation";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 import { supplies } from "@/lib/db/supplies/table";
 import { AppError } from "@/lib/errors/app-error";
@@ -19,6 +22,10 @@ import type {
   ProductItem,
   ProductRecipeItem,
 } from "@/lib/schemas/products/products";
+import {
+  DEFAULT_PRESENTATION_NAME,
+  DEFAULT_PRESENTATION_UNITS,
+} from "@/lib/schemas/presentations/presentations";
 import type { VerifiedUserId } from "@/lib/services/auth";
 import { getOrCreateDefaultBusiness, type Tx } from "./calculations";
 import { recordChanges, type CollectionChangeSpec } from "./change-log";
@@ -192,7 +199,6 @@ export async function listProductsService(
     const item: ProductItem = {
       id: product.id,
       name: product.name,
-      monthlyCapacity: product.monthlyCapacity,
       yieldQuantity: toYieldQuantity(product.yieldQuantity),
       recipe: recipesByProduct.get(product.id) ?? [],
       variableCosts: null,
@@ -226,7 +232,6 @@ export async function getProductService(
   const item: ProductItem = {
     id: row.product.id,
     name: row.product.name,
-    monthlyCapacity: row.product.monthlyCapacity,
     yieldQuantity: toYieldQuantity(row.product.yieldQuantity),
     variableCosts: null,
     variableCostsUnavailableCode: null,
@@ -250,7 +255,6 @@ export async function createProductService(
       .insert(products)
       .values({
         name: data.name,
-        monthlyCapacity: data.monthlyCapacity,
         yieldQuantity: Number(data.yieldQuantity),
         businessId: business.id,
       })
@@ -261,6 +265,46 @@ export async function createProductService(
         cause: "createProductService: no product returned",
       });
     }
+
+    // Every product starts with one sellable presentation (#340). Capacity is
+    // left NULL on purpose: the user loads it from Presentaciones, and a
+    // missing capacity is shown as "Sin cargar", never assumed as 0.
+    const defaultPresentation = savePresentationInputSchema.parse({
+      name: DEFAULT_PRESENTATION_NAME,
+      unitsPerPresentation: DEFAULT_PRESENTATION_UNITS,
+      monthlyCapacity: null,
+      packaging: [],
+    });
+    const [presentation] = await tx
+      .insert(presentations)
+      .values({
+        productId: product.id,
+        name: defaultPresentation.name,
+        unitsPerPresentation: String(defaultPresentation.unitsPerPresentation),
+        monthlyCapacity: defaultPresentation.monthlyCapacity,
+      })
+      .returning();
+
+    if (!presentation) {
+      throw new AppError("INTERNAL", undefined, {
+        cause: "createProductService: no default presentation returned",
+      });
+    }
+
+    await recordChanges(tx, userId, {
+      businessId: business.id,
+      entityType: "Presentation",
+      entityId: presentation.id,
+      before: null,
+      after: {
+        productId: product.id,
+        name: presentation.name,
+        unitsPerPresentation: presentation.unitsPerPresentation,
+        monthlyCapacity: presentation.monthlyCapacity,
+        packaging: [],
+      },
+      collections: packagingChangeCollection(presentation.id),
+    });
 
     // A full save still works, but the product service only orchestrates: the
     // ingredient service validates and writes every line inside this transaction.
@@ -275,7 +319,6 @@ export async function createProductService(
       before: null,
       after: {
         name: product.name,
-        monthlyCapacity: product.monthlyCapacity,
         yieldQuantity: product.yieldQuantity,
         recipe: await readRecipeLines(tx, product.id),
       },
@@ -341,7 +384,6 @@ export async function updateProductService(
       .update(products)
       .set({
         name: data.name,
-        monthlyCapacity: data.monthlyCapacity,
         yieldQuantity: Number(data.yieldQuantity),
         updatedAt: new Date(),
       })
@@ -366,13 +408,11 @@ export async function updateProductService(
       entityId: productId,
       before: {
         name: previousProduct.name,
-        monthlyCapacity: previousProduct.monthlyCapacity,
         yieldQuantity: previousProduct.yieldQuantity,
         recipe: existingRecipe,
       },
       after: {
         name: product.name,
-        monthlyCapacity: product.monthlyCapacity,
         yieldQuantity: product.yieldQuantity,
         recipe: await readRecipeLines(tx, productId),
       },
@@ -444,7 +484,6 @@ export async function deleteProductService(
       entityId: productId,
       before: {
         name: previousProduct.name,
-        monthlyCapacity: previousProduct.monthlyCapacity,
         yieldQuantity: previousProduct.yieldQuantity,
         recipe: beforeRecipe,
       },

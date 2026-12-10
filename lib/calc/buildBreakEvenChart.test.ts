@@ -48,6 +48,7 @@ function makeBreakEven(overrides: Partial<BreakEven> = {}): BreakEven {
     rows: [row(200, "1400.00"), row(100, "1100.00")],
     totals,
     excluded: [],
+    skipped: [],
     hasNegativeContribution: false,
     ...overrides,
   };

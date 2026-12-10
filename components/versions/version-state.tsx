@@ -215,11 +215,18 @@ function ProductBlock({
   supplyNames: Map<string, string>;
   result: VersionProductResult | undefined;
 }) {
-  const presentationNames = state.presentations
-    .filter((presentation) => text(presentation.fields.productId) === product.id)
+  const productPresentations = state.presentations.filter(
+    (presentation) => text(presentation.fields.productId) === product.id,
+  );
+  const presentationNames = productPresentations
     .map((presentation) => text(presentation.fields.name))
     .filter((name): name is string => name !== null);
-  const markup = text(product.fields.markupPercent);
+  // Versions saved before #340 only have the product markup. Showing it keeps
+  // the note in sync with the suggested price of those versions (QA396-03).
+  const markup =
+    productPresentations.length === 0
+      ? text(product.fields.markupPercent)
+      : text(productPresentations[0]?.fields.markupPercent);
   const recipeCount = state.recipe.filter(
     (line) => line.productId === product.id,
   ).length;
@@ -238,17 +245,11 @@ function ProductBlock({
         </p>
       </div>
 
-      <dl className="grid gap-2 sm:grid-cols-3">
+      <dl className="grid gap-2 sm:grid-cols-2">
         <div className="rounded-2xl border border-border-default bg-surface px-3 py-2.5 text-sm">
           <dt className="text-xs font-semibold text-fg-muted">Rendimiento</dt>
           <dd className="mt-0.5 font-semibold tabular-nums text-fg">
             {yieldLabel(product.fields.yieldQuantity)}
-          </dd>
-        </div>
-        <div className="rounded-2xl border border-border-default bg-surface px-3 py-2.5 text-sm">
-          <dt className="text-xs font-semibold text-fg-muted">Capacidad mensual</dt>
-          <dd className="mt-0.5 font-semibold tabular-nums text-fg">
-            {capacityLabel(product.fields.monthlyCapacity)}
           </dd>
         </div>
         <div className="rounded-2xl border border-border-default bg-surface px-3 py-2.5 text-sm">

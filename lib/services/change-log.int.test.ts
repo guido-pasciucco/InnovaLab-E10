@@ -245,7 +245,6 @@ describe("product recipe history", () => {
     const supply = await createSupplyService(user.id, supplyInput, db);
     const product = await createProductService(user.id, {
       name: "Pan flauta",
-      monthlyCapacity: null,
       yieldQuantity: "12",
       recipe: [{ supplyId: supply.id, quantity: "250", unit: "g" }],
     }, db);
@@ -255,7 +254,6 @@ describe("product recipe history", () => {
       product.id,
       {
         name: "Pan flauta",
-        monthlyCapacity: null,
         yieldQuantity: "12",
         recipe: [{ supplyId: supply.id, quantity: "300", unit: "g" }],
       },

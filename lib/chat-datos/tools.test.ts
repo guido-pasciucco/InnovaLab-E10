@@ -52,6 +52,7 @@ const READY_BREAK_EVEN: BreakEven = {
   period: "2026-12",
   status: "ready",
   totalExpenses: "1200.00",
+  skipped: [],
   rows: [
     {
       id: "p1",

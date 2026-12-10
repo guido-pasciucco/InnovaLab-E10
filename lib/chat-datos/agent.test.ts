@@ -238,6 +238,7 @@ describe("streamChatDatosAnswer", () => {
       totals: null,
       excluded: [{ productId: "p1", name: "Alfajor", reason: "NO_PRICE" }],
       hasNegativeContribution: false,
+      skipped: [],
     };
     const getBreakEven = vi.fn(async () => incomplete);
     const model = new MockLanguageModelV4({

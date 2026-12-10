@@ -72,6 +72,9 @@ export type CostDistributionView = {
   explanation: DistributionExplanation | null;
   // A product was left out or has no total while the rest are shown.
   hasPartialRows: boolean;
+  // Products left out because they have no presentation (#340): one sentence
+  // each, ready to show. The rows above do not include them.
+  skippedNotices: string[];
 };
 
 const MONTHS = [
@@ -181,5 +184,6 @@ export function toCostDistributionView(distribution: CostDistribution): CostDist
       ? toExplanation(distribution)
       : null,
     hasPartialRows: distribution.status === "ready" && rows.some((row) => row.note !== null),
+    skippedNotices: distribution.skipped.map((row) => row.notice),
   };
 }

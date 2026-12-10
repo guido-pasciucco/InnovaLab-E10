@@ -22,22 +22,23 @@ import type {
   CostDistributionStatus,
   VariableCostUnavailableCode,
 } from "@/lib/services/cost-distribution";
+import type { SkippedSaleRow } from "@/lib/services/sale-rows";
 
 // Where the effective markup of a row comes from.
-export type MarkupSource = "product" | "business" | "none";
+export type MarkupSource = "presentation" | "business" | "none";
 
 // Why a row has no price.
 export type PricingUnavailableCode =
   // No total unit cost: no variable cost, or no capacity > 0 (see the cost
   // distribution row for the detail).
   | "NO_TOTAL_COST"
-  // Neither the product nor the business has a markup.
+  // Neither the presentation nor the business has a markup.
   | "NO_MARKUP";
 
 export type PricingRow = {
   rowId: string;
   productId: string;
-  presentationId: string | null;
+  presentationId: string;
   name: string;
   // Saved monthly capacity of the row, or null when it was never loaded.
   capacity: number | null;
@@ -48,7 +49,7 @@ export type PricingRow = {
   variableUnavailableCode: VariableCostUnavailableCode;
   // Variable + indirect per unit, taken as-is from getCostDistributionService.
   unitCost: string | null;
-  // The product's own markup, null when it uses the business default.
+  // The presentation's own markup, null when it uses the business default.
   ownMarkupPercent: string | null;
   // The markup actually applied, null when markupSource is "none".
   markupPercent: string | null;
@@ -68,6 +69,9 @@ export type Pricing = {
   totalExpenses: string;
   defaultMarkupPercent: string | null;
   rows: PricingRow[];
+  // Products left out because they have no presentation (#340), carried from
+  // the cost distribution so every screen can say so.
+  skipped: SkippedSaleRow[];
 };
 
 // Signature of the read service. The break-even service receives it as a

@@ -17,7 +17,7 @@ Esta guía explica qué necesita encontrar y hacer la persona usuaria en cada pa
 La persona usuaria registra lo que compra, arma sus productos, completa los gastos del negocio y obtiene precios y resultados. El diseño debe acompañar ese orden, sin pedir los mismos datos dos veces.
 
 - **ACCESO** · Home → Iniciar sesión / Crear cuenta → Confirmación de correo → Bienvenida.
-- **PRODUCTOS** · Catálogo de insumos y packaging → Producto y receta → Presentaciones y costo variable → Capacidad mensual → ¿Otro producto?
+- **PRODUCTOS** · Catálogo de insumos y packaging → Producto y receta → Presentaciones y costo variable (ahí se carga también la capacidad mensual, #340) → ¿Otro producto?
 - **COSTOS Y PRECIOS** · Gastos indirectos del mes → Distribución entre productos → Costo total → Recargo → Precio sugerido.
 - **RESULTADOS** · Contribución y equilibrio → Tablero de todo el catálogo.
 
@@ -197,6 +197,8 @@ La intención sería facilitar la consulta y administración de los costos del n
 #### P13 · Capacidad mensual / ¿Otro producto?
 
 *(Referencia: #242 (abierto).)*
+
+> **Resuelto en #340 / D51:** la capacidad dejó de ser un campo del producto y de una pantalla propia. Se carga en cada presentación, dentro de P12, y el alta de producto ya no la pregunta. Lo que sigue abajo queda como registro de la propuesta original.
 
 - **PARA QUÉ SIRVE**: Registrar cuánto se planea producir y decidir si ampliar el catálogo.
 - **QUÉ DEBE VERSE**: Producto de referencia; campo «¿Cuántas unidades pensás fabricar este mes?» con unidad; resumen de productos y capacidad; «Agregar otro producto» / «Continuar».

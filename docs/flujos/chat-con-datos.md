@@ -54,7 +54,7 @@ Las vistas llevan `security_barrier`, para que una función escrita por el model
 
 | Vista | Qué contiene |
 | --- | --- |
-| `analyst.products` | Productos, capacidad, rendimiento y recargo propio. NULL en el recargo usa el del negocio |
+| `analyst.products` | Productos (nombre, rendimiento y recargo propio); la capacidad mensual vive en `analyst.presentations` |
 | `analyst.supplies` | Insumos y envases, con precio y unidades de compra |
 | `analyst.recipe_lines` | Recetas: un renglón por insumo de cada producto |
 | `analyst.business_expenses` | Gastos del negocio por mes (`AAAA-MM`) |

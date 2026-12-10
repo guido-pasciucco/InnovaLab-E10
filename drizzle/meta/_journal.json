@@ -400,6 +400,20 @@
       "when": 1796914980000,
       "tag": "20261210150300_analyst_supplier_views",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796920305005,
+      "tag": "20261210163144_products_capacity_moves_to_presentations",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796920310569,
+      "tag": "20261210163150_products_drop_monthly_capacity",
+      "breakpoints": true
     }
   ]
 }

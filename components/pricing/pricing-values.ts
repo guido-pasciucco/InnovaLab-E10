@@ -2,7 +2,7 @@ import Decimal from "decimal.js";
 
 import { formatARS } from "@/lib/money/format";
 import type { CostDistributionStatus } from "@/lib/services/cost-distribution";
-import type { Pricing, PricingRow } from "@/lib/types/pricing";
+import type { MarkupSource, Pricing, PricingRow } from "@/lib/types/pricing";
 
 // Pure mapping for the pricing screen (#312). The service already did the
 // math; this only decides how each figure is written, so no formula lives in
@@ -21,7 +21,7 @@ export type PricingRowView = {
   id: string;
   name: string;
   unitCost: string;
-  markupSource: "product" | "business" | "none";
+  markupSource: MarkupSource;
   markupDisplay: string;
   markupSourceLabel: string;
   // Editable value: only an own markup seeds the input. A row using the
@@ -33,7 +33,7 @@ export type PricingRowView = {
   note: string | null;
   noteHref: string | null;
   productId: string;
-  presentationId: string | null;
+  presentationId: string;
 };
 
 export type PricingView = {
@@ -42,6 +42,9 @@ export type PricingView = {
   banner: PricingBanner | null;
   rows: PricingRowView[];
   hasProducts: boolean;
+  // Products left out because they have no presentation (#340): one sentence
+  // each, ready to show. The rows above do not include them.
+  skippedNotices: string[];
 };
 
 const MONTHS = [
@@ -123,7 +126,7 @@ function unavailableNote(row: PricingRow): string | null {
 }
 
 const SOURCE_LABEL = {
-  product: "Propio",
+  presentation: "Propio",
   business: "Del negocio",
   none: "Sin cargar",
 } as const;
@@ -139,7 +142,7 @@ function toRowView(row: PricingRow): PricingRowView {
     markupSource: row.markupSource,
     markupDisplay: formatMarkup(row.markupPercent),
     markupSourceLabel: SOURCE_LABEL[row.markupSource],
-    markupInput: row.markupSource === "product" ? formatMarkupInput(row.markupPercent) : "",
+    markupInput: row.markupSource === "presentation" ? formatMarkupInput(row.markupPercent) : "",
     suggestedPrice: money(row.price),
     profit: money(row.profitUnit),
     realMargin: realMargin(row.realMarginPct),
@@ -177,5 +180,6 @@ export function toPricingView(pricing: Pricing): PricingView {
     banner: pricing.status === "ready" ? null : STATUS_MESSAGES[pricing.status],
     rows: pricing.rows.map(toRowView),
     hasProducts: pricing.rows.length > 0,
+    skippedNotices: pricing.skipped.map((row) => row.notice),
   };
 }

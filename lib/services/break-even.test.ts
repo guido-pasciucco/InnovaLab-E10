@@ -12,8 +12,8 @@ function row(overrides: Partial<PricingRow> = {}): PricingRow {
   return {
     rowId: overrides.rowId ?? productId,
     productId,
-    presentationId: overrides.presentationId ?? null,
-    editHref: overrides.editHref ?? "/products",
+    presentationId: overrides.presentationId ?? "presentation-1",
+    editHref: overrides.editHref ?? "/products/presentations",
     name: "Cuaderno",
     capacity: 100,
     variableUnit: "500.00",
@@ -21,7 +21,7 @@ function row(overrides: Partial<PricingRow> = {}): PricingRow {
     unitCost: "600.00",
     ownMarkupPercent: "50.00",
     markupPercent: "50.00",
-    markupSource: "product",
+    markupSource: "presentation",
     price: "900.00",
     profitUnit: "300.00",
     realMarginPct: "33.3333",
@@ -37,6 +37,7 @@ function pricing(overrides: Partial<Pricing> = {}): Pricing {
     totalExpenses: "10000.00",
     defaultMarkupPercent: "50.00",
     rows: [row()],
+    skipped: [],
     ...overrides,
   };
 }
@@ -56,6 +57,22 @@ describe("getBreakEvenService", () => {
     row({ productId: "A", name: "A", capacity: 200, variableUnit: "800.00", price: "1400.00", ...overrides.a }),
     row({ productId: "B", name: "B", capacity: 100, variableUnit: "500.00", price: "1100.00", ...overrides.b }),
   ];
+
+  it("carries the products that were left out for having no presentation", async () => {
+    const notice =
+      "El producto C no tiene presentaciones y no se incluyó en el cálculo. Agregale una presentación.";
+    const result = await get(
+      pricing({
+        totalExpenses: "150000.00",
+        rows: issueRows(),
+        skipped: [{ productId: "C", productName: "C", notice }],
+      }),
+    );
+
+    expect(result.skipped).toEqual([{ productId: "C", productName: "C", notice }]);
+    // They never reach `excluded`: they have no row at all.
+    expect(result.excluded).toEqual([]);
+  });
 
   it("computes the validation example of the issue", async () => {
     const result = await get(pricing({ totalExpenses: "150000.00", rows: issueRows() }));
@@ -140,7 +157,7 @@ describe("getBreakEvenService", () => {
 
     expect(result.status).toBe("ready");
     expect(result.excluded).toEqual([
-      { productId: "C", name: "C", reason: "NO_CAPACITY", editHref: "/products" },
+      { productId: "C", name: "C", reason: "NO_CAPACITY", editHref: "/products/presentations" },
     ]);
     expect(result.rows.map((r) => r.breakEvenUnitsWhole)).toEqual(["167", "84"]);
     expect(result.totals).toMatchObject({ breakEvenSales: "325000.00" });
@@ -208,7 +225,12 @@ describe("getBreakEvenService", () => {
     expect(result.status).toBe("ready");
     expect(result.rows).toHaveLength(1);
     expect(result.excluded).toEqual([
-      { productId: "product-2", name: "Cuaderno", reason: "NO_CAPACITY", editHref: "/products" },
+      {
+        productId: "product-2",
+        name: "Cuaderno",
+        reason: "NO_CAPACITY",
+        editHref: "/products/presentations",
+      },
     ]);
   });
 

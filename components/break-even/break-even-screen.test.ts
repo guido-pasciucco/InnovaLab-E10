@@ -31,6 +31,7 @@ const readyView: BreakEvenView = {
   closingContribution: "$ 150.000,00",
   expenses: "$ 150.000,00",
   exclusions: [],
+  skippedNotices: [],
   hasNegativeContribution: false,
 };
 

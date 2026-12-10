@@ -255,6 +255,14 @@ export const ERROR_CATALOG = {
     message: "No encontramos esa presentación.",
     logLevel: "silent",
   },
+  PRODUCT_PRESENTATION_REQUIRED: {
+    // A product must keep at least one presentation; the last one cannot be
+    // removed. Deleting the product is the explicit way to remove it.
+    status: 422,
+    message:
+      "Un producto necesita al menos una presentación. Si querés eliminarlo, usá Borrar en el catálogo de productos.",
+    logLevel: "silent",
+  },
 
   // Suppliers (supply tenders, docs/flujos/09-licitaciones.md RN-22 and RN-23)
   SUPPLIER_CUIT_TAKEN: {
