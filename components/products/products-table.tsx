@@ -4,11 +4,12 @@ import Link from "next/link";
 
 import { Button, buttonClassName } from "@/components/ui/button";
 import type { ProductItem } from "@/lib/schemas/products/products";
-import { formatMonthlyCapacity } from "./monthly-capacity";
+import type { PresentationSummaries } from "@/lib/schemas/presentations/presentations";
+import { formatMonthlyCapacityTotal } from "./monthly-capacity";
 
 type ProductsTableProps = {
   products: ProductItem[];
-  presentationNames?: Readonly<Record<string, string[]>>;
+  presentationSummaries?: PresentationSummaries;
   busy?: boolean;
   searchActive?: boolean;
   onView: (product: ProductItem) => void;
@@ -21,7 +22,7 @@ type ProductsTableProps = {
 // the recipe is their detail view, and "Presentaciones" opens P12 (#298).
 export function ProductsTable({
   products,
-  presentationNames = {},
+  presentationSummaries = {},
   busy = false,
   searchActive = false,
   onView,
@@ -30,7 +31,7 @@ export function ProductsTable({
 }: ProductsTableProps) {
   if (products.length === 0) {
     return (
-      <div className="rounded-2xl bg-surface p-6 text-center shadow-sm">
+      <div className="rounded-2xl border border-border-default bg-surface p-6 text-center shadow-sm">
         {searchActive ? (
           <>
             <p className="text-fg-muted">No encontramos productos con esa búsqueda.</p>
@@ -52,7 +53,7 @@ export function ProductsTable({
     <div className="max-w-full overflow-x-auto rounded-2xl border border-border-default bg-surface shadow-sm">
       <table className="w-full min-w-[760px] text-left text-sm">
         <thead>
-          <tr className="border-b border-border-control">
+          <tr className="border-b border-border-control bg-surface-tint">
             <th scope="col" className="min-w-48 px-3 py-2.5 text-xs font-semibold tracking-wide text-fg-muted uppercase">
               Nombre
             </th>
@@ -77,19 +78,25 @@ export function ProductsTable({
           </tr>
         </thead>
         <tbody>
-          {products.map((product) => (
-            <tr key={product.id} className="border-b border-border-default transition-colors last:border-0 hover:bg-surface-tint/70">
+          {products.map((product) => {
+            const summary = presentationSummaries[product.id];
+
+            return (
+              <tr key={product.id} className="border-b border-border-default transition-colors last:border-0 hover:bg-surface-tint/70">
               <td className="min-w-48 px-3 py-2.5 font-medium text-fg">{product.name}</td>
-              <td className="px-3 py-2.5 whitespace-nowrap text-fg-muted">
-                {formatMonthlyCapacity(product.monthlyCapacity)}
+              <td className="px-3 py-2.5 whitespace-nowrap tabular-nums text-fg-muted">
+                {formatMonthlyCapacityTotal(
+                  summary?.totalUnits ?? null,
+                  summary?.missingCapacityCount ?? 0,
+                )}
               </td>
-              <td className="px-3 py-2.5 whitespace-nowrap text-fg-muted">
+              <td className="px-3 py-2.5 whitespace-nowrap tabular-nums text-fg-muted">
                 {product.recipe.length === 1
                   ? "1 insumo"
                   : `${product.recipe.length} insumos`}
               </td>
               <td className="min-w-40 px-3 py-2.5 text-fg-muted">
-                {presentationNames[product.id]?.join(", ") || "Sin presentaciones"}
+                {summary?.names.join(", ") || "Sin presentaciones"}
               </td>
               <td className="px-3 py-2.5 whitespace-nowrap text-right">
                 <div className="inline-flex gap-2">
@@ -136,8 +143,9 @@ export function ProductsTable({
                   </Button>
                 </div>
               </td>
-            </tr>
-          ))}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

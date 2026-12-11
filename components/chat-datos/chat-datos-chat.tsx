@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { ArrowUp, Mic } from "lucide-react";
+import { ArrowUp, Mic, TriangleAlert } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
 
 import { FormBanner } from "@/components/ui/page-shell";
@@ -160,6 +160,10 @@ export function ChatDatosChat() {
   const composer = (
     <form onSubmit={handleSubmit} className="w-full space-y-2 pr-16">
       <FormBanner message={errorText ?? micMessage} />
+      <p className="flex items-start gap-2 text-xs leading-5 text-fg-muted">
+        <TriangleAlert aria-hidden="true" size={14} className="mt-0.5 shrink-0" />
+        <span>Es una herramienta en prueba: revisá los números importantes.</span>
+      </p>
       <div className={composerClass}>
         <textarea
           aria-label="Tu pregunta"
@@ -224,8 +228,7 @@ export function ChatDatosChat() {
           <div className="max-w-xl space-y-2 text-center">
             <p className="text-3xl font-semibold text-fg">Hola, ¿qué querés saber?</p>
             <p className="text-base text-fg-muted">
-              Preguntame por tus productos, insumos y gastos, o cómo funciona la calculadora. Es una
-              herramienta en prueba: revisá los números importantes.
+              Preguntame por tus productos, insumos y gastos, o cómo funciona la calculadora.
             </p>
           </div>
           <ul className="grid w-full max-w-xl grid-cols-1 gap-3 sm:grid-cols-2" aria-label="Preguntas de ejemplo">
@@ -254,7 +257,12 @@ export function ChatDatosChat() {
                   </p>
                 ) : (
                   <div className="max-w-full">
-                    <Answer view={toAnswerView(message)} finished={!(busy && index === messages.length - 1)} />
+                    <Answer
+                      view={toAnswerView(message)}
+                      finished={!(busy && index === messages.length - 1)}
+                      suggestions={index === messages.length - 1 && !busy ? SUGGESTIONS : undefined}
+                      onSelectSuggestion={ask}
+                    />
                   </div>
                 )}
               </li>

@@ -47,7 +47,7 @@ async function findUserIdByEmail(admin: SupabaseClient, email: string): Promise<
 
 // Deletes the profile row too: `public.profiles` has no FK to `auth.users`.
 // The profile cascades to the business, its products, the supplies, the
-// supplier row and every link and invite that touches the account. The
+// supplier row and its offers. The
 // profile goes through the direct connection: on the hosted project
 // `service_role` has no DELETE on `profiles` through the Data API.
 async function deleteUser(admin: SupabaseClient, id: string): Promise<void> {

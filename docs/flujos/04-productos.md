@@ -1,11 +1,11 @@
 # 04 — Productos
 
-Alta y edición de productos, sus recetas y la capacidad mensual. Aquí se obtiene el **costo variable unitario (CVU)** que después alimenta el reparto de indirectos, el precio y el equilibrio.
+Alta y edición de productos, sus recetas y sus presentaciones. Aquí se obtiene el **costo variable unitario (CVU)** que después alimenta el reparto de indirectos, el precio y el equilibrio.
 
 ## Recorrido
 
 1. El usuario entra a **Productos** desde el menú, desde la página inicial o desde Insumos.
-2. Crea un producto con **nombre, rendimiento y capacidad mensual** (2026-11-29: la receta ya no se carga en este paso).
+2. Crea un producto con **nombre y rendimiento** (2026-11-29: la receta ya no se carga en este paso; 2026-12-08, #340: tampoco la capacidad mensual, que se carga en las presentaciones).
 3. Desde el catálogo abre **Ingredientes** y arma la receta renglón por renglón, eligiendo insumos ya cargados y su cantidad y unidad. Cada renglón se guarda y se valida por separado.
 4. El sistema muestra el CVU en la pantalla de ingredientes y lo recalcula en vivo ante cualquier cambio. Un producto sin ingredientes se guarda igual y no tiene costo variable mientras tanto.
 5. Puede agregar cuantos productos quiera, editarlos o borrarlos. No hay cierre de lista.
@@ -17,7 +17,7 @@ Alta y edición de productos, sus recetas y la capacidad mensual. Aquí se obtie
 | Nombre | Texto libre. |
 | Receta | Cero o más renglones (2026-11-29: antes hacía falta al menos uno). Cada renglón = insumo del catálogo + cantidad usada + unidad de la cantidad usada, validados de a uno. Sin campo "modo de compra". |
 | Rendimiento | Un solo valor para toda la receta (no por renglón). Default `1`, debe ser > 0. Todas las cantidades se cargan para ese rendimiento. |
-| Capacidad mensual | Campo editable del formulario ("¿Cuántas unidades pensás fabricar este mes?"). No tiene pantalla propia ni entidad "plan del mes". |
+| Capacidad mensual | **No es un dato del producto** (2026-12-08, #340): vive en cada presentación. Al crear el producto se genera la presentación `Unidad`, con una unidad por presentación y sin capacidad cargada. |
 
 ## Cálculo del CVU
 
@@ -40,12 +40,13 @@ Si hay error, se marca en el formulario y el renglón no entra al cálculo hasta
 
 ## Capacidad y presentación de resultados
 
-- Si el producto no tiene presentaciones, la capacidad va en el bloque principal del formulario, junto a nombre y rendimiento, visible sin scroll.
-- Si el producto tiene presentaciones, ese campo se reemplaza por el texto "La capacidad se carga en cada presentación", con un enlace a ellas. La capacidad y el recargo del producto no entran en Costo total, Precios ni Equilibrio.
-- Cada presentación tiene su propia capacidad mensual: cuántas de esa presentación se pueden hacer por mes. Se carga en el formulario de la presentación.
-- El listado muestra la capacidad cargada de cada producto.
+- El producto ya no tiene campo de capacidad (2026-12-08, #340): toda la capacidad que entran en Costo total, Precios y Equilibrio sale de las presentaciones. La receta no muestra ningún bloque de capacidad.
+- Al crear un producto se genera en la misma operación la presentación `Unidad` con **una unidad por presentación y sin capacidad cargada**, para que se pueda vender desde el primer momento. La capacidad se completa después desde Presentaciones.
+- Cada presentación tiene su propia capacidad mensual: cuántas de esa presentación se pueden hacer por mes. Se carga en el formulario de la presentación y es el **único** lugar donde se carga.
+- El listado no guarda un total: lo calcula en cada lectura sumando `capacidad × unidades por presentación` de las presentaciones del producto. Si alguna no tiene capacidad, muestra el parcial y avisa `falta cargar N presentación(es)` en vez de asumir 0.
 - Con capacidad `0` o vacía se guarda igual, se avisa y se excluye del prorrateo; el CVU se calcula de todas formas porque depende de la receta, no de la capacidad.
-- La capacidad no es del período: para un mes nuevo se edita el producto o cada presentación.
+- La capacidad no es del período: para un mes nuevo se edita cada presentación.
+- Un producto sin presentaciones **no rompe los cálculos**: queda fuera del reparto, se registra en el log y las pantallas de Costo total, Precios, Equilibrio e Inicio muestran el aviso. Después de la migración de #340 y con la regla de no borrar la última presentación, este caso no debería darse.
 
 ## Presentaciones
 
@@ -60,6 +61,8 @@ El packaging no se divide por el rendimiento: se suma entero a la presentación 
 La pantalla propia del producto (P12) muestra por separado el costo variable de elaborar una unidad y el de cada presentación, con su desglose. Si falta un dato —receta incompleta, rendimiento inválido o packaging sin precio— avisa en vez de mostrar `$0` como si fuera válido. No suma gastos indirectos.
 
 Un packaging usado por una presentación no se puede borrar ni cambiar de tipo o de familia de unidad: primero hay que quitarlo de las presentaciones que lo usan, la misma regla que para los insumos de una receta.
+
+No se puede borrar la **última** presentación de un producto: sería el error `PRODUCT_PRESENTATION_REQUIRED` (422). Todo producto necesita al menos una forma de venderse.
 
 La capacidad mensual de cada presentación se carga en este formulario. El precio de venta no se carga acá: sale en Precios a partir del costo total y el recargo.
 
@@ -92,4 +95,4 @@ Los importes se calculan con fracciones exactas y se redondean recién al salir 
 
 ## Decisiones aplicables
 
-Todas las reglas de este flujo están decididas y explicadas arriba: rendimiento único, renglón sin modo de compra, capacidad en el producto, recálculo en vivo, validaciones, protección de recetas, borrado lógico y presentaciones. Los puntos que siguen abiertos son los que aún no tienen regla.
+Todas las reglas de este flujo están decididas y explicadas arriba: rendimiento único, renglón sin modo de compra, capacidad en las presentaciones, recálculo en vivo, validaciones, protección de recetas, borrado lógico y presentaciones. Los puntos que siguen abiertos son los que aún no tienen regla.

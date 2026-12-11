@@ -10,7 +10,7 @@ import { listPeriodCostsService } from "@/lib/services/business-cost";
 import { getPricingService } from "@/lib/services/pricing";
 import { listProductsService } from "@/lib/services/products";
 import { isSupplierOnlyService } from "@/lib/services/suppliers";
-import { listSuppliesService } from "@/lib/services/supplies";
+import { listAllSuppliesService } from "@/lib/services/supply-list";
 
 import { getShellIdentity } from "../shell-identity";
 
@@ -22,7 +22,7 @@ export default async function InicioPage() {
 
   const [identity, supplies, products, periodCosts, pricing, breakEven] = await Promise.all([
     getShellIdentity(user.id),
-    listSuppliesService(user.id),
+    listAllSuppliesService(user.id),
     listProductsService(user.id),
     listPeriodCostsService(user.id),
     getPricingService(user.id),
@@ -33,6 +33,7 @@ export default async function InicioPage() {
     products,
     periodCostLineCount: periodCosts.lines.length,
     pricingRows: pricing.rows,
+    skipped: pricing.skipped,
     breakEven,
   });
   const userName = identity.displayName.trim();
@@ -167,6 +168,11 @@ function taskLink(task: HomePendingTask): { href: string; label: string } {
       return { href: "/supplies", label: "Cargar tus insumos y packaging" };
     case "createFirstProduct":
       return { href: "/products", label: "Crear tu primer producto y su receta" };
+    case "addPresentations":
+      return {
+        href: "/products",
+        label: `Agregar presentaciones a ${plural(task.count, "producto", "productos")} para que entre en el cálculo`,
+      };
     case "completeRecipes":
       return {
         href: "/products",
@@ -182,7 +188,7 @@ function taskLink(task: HomePendingTask): { href: string; label: string } {
     case "loadCapacity":
       return {
         href: task.href,
-        label: `Cargar la capacidad mensual de ${plural(task.count, "producto", "productos")}`,
+        label: `Cargar la capacidad mensual de ${plural(task.count, "presentación", "presentaciones")}`,
       };
     case "loadMarkup":
       return {

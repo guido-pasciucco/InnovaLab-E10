@@ -8,14 +8,17 @@ export type HomeSummaryInput = {
   supplies: readonly { kind: "supply" | "packaging" }[];
   products: readonly { variableCosts: unknown; variableCostsUnavailableCode: string | null }[];
   periodCostLineCount: number;
-  // One row per thing that is sold (#321): a product without presentations, or
-  // each presentation of a product. Capacity is loaded per row, at editHref.
+  // One row per thing that is sold (#340): each presentation of a product.
+  // Capacity is loaded per row, at editHref.
   pricingRows: readonly {
     unavailableCode: string | null;
     capacity: number | null;
     variableUnit: string | null;
     editHref: string;
   }[];
+  // Products left out of the calculation because they have no presentation
+  // (#340). They are not in pricingRows, so the summary counts them apart.
+  skipped: readonly { productId: string }[];
   breakEven: {
     status: BreakEvenStatus;
     totals: { breakEvenSales: string } | null;
@@ -25,6 +28,7 @@ export type HomeSummaryInput = {
 export type HomePendingTask =
   | { kind: "loadSupplies" }
   | { kind: "createFirstProduct" }
+  | { kind: "addPresentations"; count: number }
   | { kind: "completeRecipes"; count: number }
   | { kind: "reviewUnavailableCosts"; count: number }
   | { kind: "loadPeriodCosts" }
@@ -50,6 +54,7 @@ export function buildHomeSummary({
   products,
   periodCostLineCount,
   pricingRows,
+  skipped,
   breakEven,
 }: HomeSummaryInput): HomeSummary {
   const supplyCount = supplies.filter((supply) => supply.kind === "supply").length;
@@ -64,8 +69,8 @@ export function buildHomeSummary({
   const unavailableCount = productCount - readyProductCount - recipePendingCount;
   const hasPeriodCosts = periodCostLineCount > 0;
   // Rows without a variable cost are already covered by "completeRecipes" or
-  // "reviewUnavailableCosts"; only costed rows can enter the mix. A product with
-  // presentations loads its capacity in each presentation, not in the product.
+  // "reviewUnavailableCosts"; only costed rows can enter the mix. Capacity is
+  // loaded in each presentation, never in the product.
   const capacityPendingRows = pricingRows.filter(
     (row) => row.variableUnit !== null && (row.capacity === null || row.capacity === 0),
   );
@@ -77,6 +82,7 @@ export function buildHomeSummary({
   const pendingTasks: HomePendingTask[] = [];
   if (supplyCount === 0) pendingTasks.push({ kind: "loadSupplies" });
   if (productCount === 0) pendingTasks.push({ kind: "createFirstProduct" });
+  if (skipped.length > 0) pendingTasks.push({ kind: "addPresentations", count: skipped.length });
   if (recipePendingCount > 0) pendingTasks.push({ kind: "completeRecipes", count: recipePendingCount });
   if (unavailableCount > 0) pendingTasks.push({ kind: "reviewUnavailableCosts", count: unavailableCount });
   if (!hasPeriodCosts && productCount > 0) pendingTasks.push({ kind: "loadPeriodCosts" });

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { getDrizzleClient, type Db } from "@/lib/db/client";
-import { businesses, products } from "@/lib/db/business/table";
+import { businesses, presentations, products } from "@/lib/db/business/table";
 import { supplies } from "@/lib/db/supplies/table";
 import { and, eq } from "drizzle-orm";
 
@@ -13,9 +13,10 @@ import { getCostDistributionService } from "./cost-distribution";
 import {
   getPricingService,
   saveDefaultMarkupPercentService,
-  saveProductMarkupPercentService,
+  saveSaleRowMarkupPercentService,
 } from "./pricing";
 import { createProductService } from "./products";
+import { updatePresentationService } from "./presentations";
 import { createSupplyService, updateSupplyService } from "./supplies";
 
 // Integration tests against the local Supabase stack. One db client per file;
@@ -66,22 +67,37 @@ async function makeUser(): Promise<CreatedUser> {
 
 async function makeProduct(user: CreatedUser, name: string, capacity: number) {
   const supply = await createSupplyService(user.id, flour, db);
-  return createProductService(
+  const product = await createProductService(
     user.id,
     {
       name,
-      monthlyCapacity: capacity,
       yieldQuantity: "12",
       recipe: [{ supplyId: supply.id, quantity: "250", unit: "g" }],
     },
     db,
   );
+  const [presentation] = await db
+    .select()
+    .from(presentations)
+    .where(eq(presentations.productId, product.id));
+  await updatePresentationService(user.id, presentation!.id, {
+    name: "Unidad",
+    unitsPerPresentation: "1",
+    monthlyCapacity: capacity,
+    packaging: [],
+  }, db);
+
+  return product;
 }
 
 describe("markup history", () => {
-  it("logs the user-entered default and product markups", async () => {
+  it("logs the user-entered default and presentation markups", async () => {
     const user = await makeUser();
     const product = await makeProduct(user, "Alfajor", 100);
+    const [presentation] = await db
+      .select()
+      .from(presentations)
+      .where(eq(presentations.productId, product.id));
 
     await saveDefaultMarkupPercentService(user.id, { defaultMarkupPercent: "30" }, db);
     const [business] = await db
@@ -96,11 +112,17 @@ describe("markup history", () => {
       ]),
     );
 
-    await saveProductMarkupPercentService(user.id, product.id, { markupPercent: "40" }, db);
-    const productRows = await getEntityChanges(db, user.id, "Product", product.id);
-    expect(productRows).toEqual(
-      expect.arrayContaining([expect.objectContaining({ field: "markupPercent", after: "40" })]),
+    const firstMarkup = await saveSaleRowMarkupPercentService(
+      user.id,
+      { productId: product.id, presentationId: presentation!.id },
+      { markupPercent: "20" },
+      db,
     );
+    const presentationRows = await getEntityChanges(db, user.id, "Presentation", presentation!.id);
+    expect(presentationRows).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: "markupPercent", after: "20" })]),
+    );
+    expect(firstMarkup).toBe("20.00");
   });
 });
 
@@ -146,7 +168,7 @@ describe("getPricingService", () => {
     });
   });
 
-  it("uses the product markup only for that product and falls back to the default", async () => {
+  it("uses the presentation markup only for that presentation and falls back to the default", async () => {
     const user = await makeUser();
     const supply = await createSupplyService(user.id, flour, db);
     for (const name of ["Pan flauta", "Facturas"]) {
@@ -154,7 +176,6 @@ describe("getPricingService", () => {
         user.id,
         {
           name,
-          monthlyCapacity: 120,
           yieldQuantity: "12",
           recipe: [{ supplyId: supply.id, quantity: "250", unit: "g" }],
         },
@@ -164,13 +185,22 @@ describe("getPricingService", () => {
     await addPeriodCostLineService(user.id, { concept: "Alquiler", amountPeriod: "120000" }, db);
     await saveDefaultMarkupPercentService(user.id, { defaultMarkupPercent: "30" }, db);
     const pan = (await ownProducts(user.id)).find((product) => product.name === "Pan flauta")!;
-    await saveProductMarkupPercentService(user.id, pan.id, { markupPercent: "45" }, db);
+    const [presentation] = await db
+      .select()
+      .from(presentations)
+      .where(eq(presentations.productId, pan.id));
+    await saveSaleRowMarkupPercentService(
+      user.id,
+      { productId: pan.id, presentationId: presentation!.id },
+      { markupPercent: "45" },
+      db,
+    );
 
     const result = await getPricingService(user.id, {}, db);
 
     expect(result.rows.map((row) => [row.name, row.markupPercent, row.markupSource])).toEqual([
-      ["Pan flauta", "45.00", "product"],
-      ["Facturas", "30.00", "business"],
+      ["Pan flauta · Unidad", "45.00", "presentation"],
+      ["Facturas · Unidad", "30.00", "business"],
     ]);
   });
 
@@ -235,16 +265,32 @@ describe("getPricingService", () => {
 });
 
 describe("markup write services", () => {
-  it("clears the business default and the product override with null", async () => {
+  // #340 moved the own markup to the presentation: the product row no longer
+  // has one, so every write targets the presentation behind the sale row.
+  async function ownPresentationOf(productId: string) {
+    const [presentation] = await db
+      .select()
+      .from(presentations)
+      .where(eq(presentations.productId, productId));
+    if (!presentation) throw new Error("presentation missing");
+    return presentation;
+  }
+
+  async function saleRowOf(product: { id: string }) {
+    return { productId: product.id, presentationId: (await ownPresentationOf(product.id)).id };
+  }
+
+  it("clears the business default and the presentation override with null", async () => {
     const { user } = await makePricedUser("120000");
     const [product] = await ownProducts(user.id);
+    const target = await saleRowOf(product);
     await saveDefaultMarkupPercentService(user.id, { defaultMarkupPercent: "30" }, db);
-    await saveProductMarkupPercentService(user.id, product.id, { markupPercent: "45" }, db);
+    await saveSaleRowMarkupPercentService(user.id, target, { markupPercent: "45" }, db);
 
     expect(await saveDefaultMarkupPercentService(user.id, { defaultMarkupPercent: null }, db)).toBeNull();
-    expect(await saveProductMarkupPercentService(user.id, product.id, { markupPercent: null }, db)).toBeNull();
+    expect(await saveSaleRowMarkupPercentService(user.id, target, { markupPercent: null }, db)).toBeNull();
 
-    const stored = await db.select().from(products).where(eq(products.id, product.id));
+    const stored = await db.select().from(presentations).where(eq(presentations.id, target.presentationId));
     const [business] = await db.select().from(businesses).where(eq(businesses.ownerUserId, user.id));
     expect(stored[0].markupPercent).toBeNull();
     expect(business.defaultMarkupPercent).toBeNull();
@@ -252,22 +298,36 @@ describe("markup write services", () => {
 
   it("rejects a non-positive markup", async () => {
     const { user } = await makePricedUser("120000");
+    const [product] = await ownProducts(user.id);
+    const target = await saleRowOf(product);
 
     await expect(
       saveDefaultMarkupPercentService(user.id, { defaultMarkupPercent: "0" }, db),
     ).rejects.toThrow();
     await expect(
-      saveProductMarkupPercentService(user.id, "00000000-0000-0000-0000-000000000000", { markupPercent: "30" }, db),
+      saveSaleRowMarkupPercentService(user.id, target, { markupPercent: "0" }, db),
+    ).rejects.toThrow();
+    await expect(
+      saveSaleRowMarkupPercentService(
+        user.id,
+        {
+          productId: "00000000-0000-0000-0000-000000000000",
+          presentationId: "00000000-0000-0000-0000-000000000000",
+        },
+        { markupPercent: "30" },
+        db,
+      ),
     ).rejects.toMatchObject({ code: "PRODUCT_NOT_FOUND" });
   });
 
   it("does not modify a deleted product", async () => {
     const { user } = await makePricedUser("120000");
     const [product] = await ownProducts(user.id);
+    const target = await saleRowOf(product);
     await db.delete(products).where(eq(products.id, product.id));
 
     await expect(
-      saveProductMarkupPercentService(user.id, product.id, { markupPercent: "30" }, db),
+      saveSaleRowMarkupPercentService(user.id, target, { markupPercent: "30" }, db),
     ).rejects.toMatchObject({ code: "PRODUCT_NOT_FOUND" });
   });
 
@@ -275,16 +335,17 @@ describe("markup write services", () => {
     const a = await makeUser();
     const b = await makeUser();
     const productA = await makeProduct(a, "Pan de A", 120);
+    const targetA = await saleRowOf(productA);
 
     await saveDefaultMarkupPercentService(a.id, { defaultMarkupPercent: "30" }, db);
-    await saveProductMarkupPercentService(a.id, productA.id, { markupPercent: "45" }, db);
+    await saveSaleRowMarkupPercentService(a.id, targetA, { markupPercent: "45" }, db);
 
     expect(await saveDefaultMarkupPercentService(b.id, { defaultMarkupPercent: "10" }, db)).toBe("10.00");
     const pricingB = await getPricingService(b.id, {}, db);
     expect(pricingB.defaultMarkupPercent).toBe("10.00");
 
     await expect(
-      saveProductMarkupPercentService(b.id, productA.id, { markupPercent: "99" }, db),
+      saveSaleRowMarkupPercentService(b.id, targetA, { markupPercent: "99" }, db),
     ).rejects.toMatchObject({ code: "PRODUCT_NOT_FOUND" });
   });
 });
