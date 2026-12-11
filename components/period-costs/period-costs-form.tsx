@@ -9,7 +9,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { savePeriodCostLine } from "@/app/(business)/period-costs/actions";
 import { dispatchInTransition } from "@/components/forms/dispatch-in-transition";
 import { useServerFieldErrors } from "@/components/forms/use-server-field-errors";
-import { PrimaryButton } from "@/components/ui/primary-button";
 import { TextField } from "@/components/ui/text-field";
 import {
   formatMoneyInput,
@@ -19,10 +18,7 @@ import {
   periodCostLineSchema,
   type PeriodCostLineFormValues,
 } from "@/lib/schemas/costs/period-costs";
-import {
-  formatPeriodLabel,
-  type PeriodCostLineView,
-} from "./period-costs-values";
+import type { PeriodCostLineView } from "./period-costs-values";
 
 const SERVER_FIELDS = ["concept", "amountPeriod"] as const;
 
@@ -35,9 +31,9 @@ type PeriodCostsFormProps = {
   onSaved: (line: PeriodCostLineView) => void;
 };
 
-// The single create/edit form of the catalog modal (#285). Same contract and
-// same visual language as the Insumos and Productos forms; the only fields are
-// the concept and the amount of the month.
+// The single create/edit form of the catalog modal (#285, redesigned in #389).
+// Same contract as the Insumos and Productos forms; the only fields are the
+// concept and the amount of the month.
 export function PeriodCostsForm({
   period,
   line,
@@ -92,9 +88,12 @@ export function PeriodCostsForm({
   const amountField = register("amountPeriod");
 
   return (
-    <form onSubmit={handleFormSubmit} noValidate className="flex flex-col gap-3">
+    <form onSubmit={handleFormSubmit} noValidate className="flex flex-col gap-4">
       {state && !state.ok && !hasServerFieldErrors && (
-        <p role="alert" className="rounded-[16px] bg-danger-subtle px-4 py-3 text-sm font-medium text-danger">
+        <p
+          role="alert"
+          className="rounded-[16px] bg-danger-subtle px-4 py-3 text-sm font-medium text-danger"
+        >
           {state.message}
         </p>
       )}
@@ -115,6 +114,7 @@ export function PeriodCostsForm({
         autoComplete="off"
         disabled={isPending}
         error={errors.amountPeriod?.message}
+        className="tabular-nums"
         {...amountField}
         onBlur={(event) => {
           amountField.onBlur(event);
@@ -132,22 +132,25 @@ export function PeriodCostsForm({
         }}
       />
 
-      <p className="text-xs text-fg-muted">
-        Este gasto se guarda una sola vez para todo el catálogo y se suma al total
-        de {formatPeriodLabel(period)}.
-      </p>
-
-      <div className="flex gap-3">
-        <PrimaryButton type="submit" disabled={isPending}>
-          {isPending ? "Guardando…" : "Guardar"}
-        </PrimaryButton>
-        <Button variant="ghost" size="md"
+      <div className="flex flex-col-reverse gap-3 sm:flex-row">
+        <Button
+          variant="outline"
+          size="md"
           type="button"
           onClick={onCancel}
           disabled={isPending}
-          className="min-h-11! flex-1! rounded-[14px]! border! border-border-control! bg-surface! px-4! py-2! text-base! font-semibold! text-fg! hover:bg-surface-tint! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-focus! disabled:cursor-not-allowed! disabled:opacity-50!"
+          className="sm:flex-1"
         >
           Cancelar
+        </Button>
+        <Button
+          variant="primary"
+          size="md"
+          type="submit"
+          disabled={isPending}
+          className="sm:flex-1"
+        >
+          {isPending ? "Guardando…" : "Guardar"}
         </Button>
       </div>
     </form>

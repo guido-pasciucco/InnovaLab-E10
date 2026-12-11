@@ -7,6 +7,7 @@ type ConfirmDialogProps = {
   title: string;
   description?: string;
   confirmLabel?: string;
+  pendingLabel?: string;
   cancelLabel?: string;
   pending?: boolean;
   onConfirm: () => void;
@@ -21,6 +22,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Confirmar",
+  pendingLabel,
   cancelLabel = "Cancelar",
   pending = false,
   onConfirm,
@@ -51,7 +53,7 @@ export function ConfirmDialog({
           disabled={pending}
           className="min-h-11! rounded-[14px]! bg-danger! px-4! py-2! text-sm! font-semibold! text-white! hover:bg-danger/90! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-focus! disabled:opacity-50!"
         >
-          {confirmLabel}
+          {pending ? (pendingLabel ?? confirmLabel) : confirmLabel}
         </Button>
       </div>
     </CatalogModal>
