@@ -113,21 +113,24 @@ describe("readHelpContext", () => {
     }
   });
 
-  it("describes the multiproduct tablero as a phase 2 feature", () => {
+  it("routes the catalog question to the available multiproduct break-even screen", () => {
     const context = readHelpContext(
       ask("¿Cómo veo el tablero multiproducto de todo mi catálogo?"),
     );
 
     expect(context).toContain("## Tablero global de resultados");
-    expect(context).toContain("fase 2");
+    expect(context).toContain("Punto de Equilibrio");
+    expect(context).toContain("equilibrio total en ventas");
+    expect(context).not.toContain("pertenece a la fase 2");
   });
 
-  it("distinguishes the current price convention from the phase 2 one", () => {
+  it("describes the current suggested price as markup over total cost", () => {
     const context = readHelpContext(ask("¿Cómo calcula Numora el precio sugerido?"));
 
     expect(context).toContain("## Precio sugerido");
-    expect(context).toContain("Motor histórico verificado");
-    expect(context).toContain("No presentar el recargo como la fórmula vigente");
+    expect(context).toContain("precio sugerido = costo total unitario × (1 + recargo decimal)");
+    expect(context).toContain("$7.000 con 30 % de recargo da $9.100");
+    expect(context).toContain("no garantiza rentabilidad");
   });
 
   it("selects the period-costs section for a business-costs question", () => {
@@ -151,8 +154,27 @@ describe("readHelpContext", () => {
     const context = readHelpContext(ask("¿Dónde veo mis resultados?"));
 
     expect(context).toContain("## Tablero global de resultados");
+    expect(context).toContain("Gastos del mes, Unidades para equilibrar y Equilibrio en ventas");
+    expect(context).toContain("contribución ponderada, que se calcula pero no se muestra");
     expect(context).not.toContain("## Costo variable");
     expect(context).not.toContain("## Costo total unitario");
+  });
+
+  it("orients a margin question to Precios with the real denominations", () => {
+    const context = readHelpContext(ask("¿Cómo veo el margen de mis productos?"));
+
+    expect(context).toContain("## Margen sobre el precio");
+    expect(context).toContain("«Margen real»");
+    expect(context).toContain("**Precios**");
+    expect(context).toContain("«Ganancia (por unidad)»");
+  });
+
+  it("separates presentation capacity from physical units", () => {
+    const context = readHelpContext(ask("¿Qué cargo en la capacidad mensual del producto?"));
+
+    expect(context).toContain("## Capacidad del mes / objetivo de producción");
+    expect(context).toContain("unidades físicas elaboradas");
+    expect(context).toContain("presentaciones planificadas por las unidades que contiene cada una");
   });
 
   it("selects both margin definitions for a margin question", () => {
@@ -179,11 +201,181 @@ describe("readHelpContext", () => {
     expect(context).toContain("## Insumos y packaging (P08–P09)");
   });
 
-  it("marks multiproduct break-even as a phase 2 proposal", () => {
+  it("describes multiproduct break-even as available with its required inputs", () => {
     const context = readHelpContext(ask("¿Puedo calcular el equilibrio multiproducto?"));
 
     expect(context).toContain("## Punto de equilibrio");
-    expect(context).toContain("fase 2");
+    expect(context).toContain("está disponible en **Punto de Equilibrio**");
+    expect(context).toContain("gastos del período, capacidad positiva, costos variables y precios sugeridos");
+    expect(context).not.toContain("previsto para fase 2");
+  });
+
+  it("explains the contribution and quotas of the complete catalog", () => {
+    const context = readHelpContext(
+      ask("¿Dónde veo la contribución y las cuotas de todos mis productos juntos?"),
+    );
+
+    expect(context).toContain("## Contribución y equilibrio (P17)");
+    expect(context).toContain("contribución ponderada");
+    expect(context).toContain("cuotas exactas y enteras por fila de venta");
+  });
+
+  it("explains the current capacity-based expense distribution and edge cases", () => {
+    const context = readHelpContext(
+      ask("¿Numora ya reparte los gastos del mes entre los productos?"),
+    );
+
+    expect(context).toContain("## Gastos generales y distribución (P14–P15)");
+    expect(context).toContain("capacidad mensual positiva");
+    expect(context).toContain("capacidad faltante o igual a cero");
+    expect(context).toContain("no hay gastos cargados o el total es cero");
+  });
+
+  it("routes salary and own work to period expenses without inventing a special form", () => {
+    const context = readHelpContext(ask("¿Dónde cargo mi sueldo o el trabajo propio?"));
+
+    expect(context).toContain("## Gastos generales y distribución (P14–P15)");
+    expect(context).toContain("Gastos del período");
+    expect(context).toContain("no existe un campo separado de horas y valor por hora");
+  });
+
+  it.each([
+    {
+      question: "¿Dónde miro cuánto tengo que vender para no perder plata?",
+      sections: ["## Punto de equilibrio", "## Contribución y equilibrio (P17)"],
+      rules: ["gastos de estructura del período", "contribución de las ventas"],
+    },
+    {
+      question: "¿Ya reparte los gastos según lo que pienso fabricar?",
+      sections: ["## Gastos generales y distribución (P14–P15)"],
+      rules: ["capacidad mensual positiva", "fila de venta"],
+    },
+    {
+      question: "Explicame fácil la diferencia entre margen, recargo y contribución",
+      sections: [
+        "## Margen sobre el precio",
+        "## Recargo sobre el costo (markup)",
+        "## Contribución de una unidad",
+      ],
+      rules: [
+        "No es el mismo porcentaje que el margen sobre el precio",
+        "Contribución positiva no significa ganancia neta",
+      ],
+    },
+  ])(
+    "retrieves the matching section and business rule for informal wording: %s",
+    ({ question, sections, rules }) => {
+      const context = readHelpContext(ask(question));
+
+      expect(context).not.toBe(readHelpCorpus());
+      expect(context).not.toContain("No presentar el recargo como la fórmula vigente");
+      for (const heading of sections) {
+        expect(context, `falta la sección ${heading}`).toContain(heading);
+      }
+      for (const rule of rules) {
+        expect(context, `falta la regla «${rule}»`).toContain(rule);
+      }
+    },
+  );
+
+  it("documents the presentation-only sale-row model integrated by #396", () => {
+    const producto = readAyuda("producto.md");
+    const glosario = readAyuda("glosario-ayuda.md");
+    const navegacion = readAyuda("navegacion-ayuda.md");
+
+    // Every sale row is a real presentation; products no longer create a synthetic row.
+    expect(producto).toContain("**Fila de venta:**");
+    expect(producto).toContain("por fila de venta");
+    expect(navegacion).toContain("Una **fila de venta** es cada presentación real de un producto");
+    expect(navegacion).toContain("No existe una fila sintética para productos sin presentaciones");
+    expect(navegacion).toContain("se excluye del cálculo y se muestra un aviso");
+    expect(producto).toContain("se genera automáticamente la presentación **Unidad**");
+
+    // Capacity and markup now belong to each presentation (#396 / #340).
+    expect(navegacion).toContain(
+      "Se carga exclusivamente en cada presentación desde **Productos > Presentaciones**",
+    );
+    expect(glosario).toContain("Se carga exclusivamente en cada presentación");
+    expect(navegacion).toContain("El recargo propio corresponde a cada presentación");
+    expect(navegacion).toContain("se usa el recargo por defecto del negocio");
+
+    // Catalog physical totals are not calculation capacities.
+    expect(glosario).toContain("capacidad física total del producto");
+    expect(glosario).toContain("no reemplaza las capacidades por presentación usadas en los cálculos");
+    expect(navegacion).toContain("la suma de la capacidad de cada presentación multiplicada por las unidades que contiene");
+
+    // Chat-data descriptions match the current analyst views and calculation source.
+    expect(navegacion).toContain("La vista de productos ya no contiene la capacidad mensual");
+    expect(navegacion).toContain("el recargo histórico del producto no es el override vigente de Precios");
+    expect(navegacion).toContain("Presentaciones: formas de venta, unidades incluidas, envases, capacidad mensual y recargo propio");
+
+    // Distribution, mix and quotas run per sale row, not per product only.
+    expect(navegacion).toContain("reparto, la mezcla, el precio y las cuotas de Punto de Equilibrio se calculan por presentación");
+    expect(glosario).toContain("Participación de cada fila de venta");
+    expect(glosario).toContain("cuotas por fila de venta");
+    expect(producto).toContain(
+      "cuota entera redondeada hacia arriba por fila de venta",
+    );
+
+    for (const file of ["producto.md", "glosario-ayuda.md", "navegacion-ayuda.md"]) {
+      const text = readAyuda(file);
+      expect(text, `${file}: cuotas solo por producto`).not.toContain(
+        "cuotas exactas y enteras por producto",
+      );
+      expect(text, `${file}: tabla solo por producto`).not.toContain("tabla por producto");
+      expect(text, `${file}: fila sintética obsoleta`).not.toMatch(
+        /producto sin presentaciones, o cada presentación/i,
+      );
+      expect(text, `${file}: capacidad cargada en producto`).not.toMatch(
+        /(?:se carga|cargar) (?:en|la capacidad mensual en) el producto/i,
+      );
+    }
+  });
+
+  it("keeps costs, prices and break-even guidance consistent across the three documents", () => {
+    const files = ["producto.md", "glosario-ayuda.md", "navegacion-ayuda.md"] as const;
+
+    for (const file of files) {
+      const text = readAyuda(file);
+
+      // Any $7.000 / 30 % example resolves to the same $9.100 suggested price.
+      if (text.includes("$7.000")) {
+        expect(text, `${file}: ejemplo de precio sugerido`).toContain("$9.100");
+        expect(text, `${file}: recargo del ejemplo`).toContain("30 %");
+      }
+
+      // Margin is never equated with markup, nor priced over the wrong base.
+      expect(text, `${file}: margen = recargo`).not.toMatch(
+        /margen (es|equivale a|sería|igual a) (el |un )?recargo/i,
+      );
+      expect(text, `${file}: fórmula sobre costo variable`).not.toMatch(
+        /precio sugerido\s*=\s*costo variable/i,
+      );
+
+      // Break-even is documented as available, never as pending or absent.
+      expect(text, `${file}: equilibrio pendiente`).not.toMatch(
+        /punto de equilibrio[^.\n]*(fase 2|no está disponible|no disponible|aún no)/i,
+      );
+
+      // Obsolete chat-data limitations removed by QA365-12 stay removed.
+      expect(text, `${file}: limitación obsoleta`).not.toContain(
+        "No dispone de datos suficientes para margen real",
+      );
+      expect(text, `${file}: licitaciones inexistentes`).not.toContain(
+        "No dispone de información específica de Licitaciones",
+      );
+    }
+
+    // The stated formula and the contribution definition agree where present.
+    expect(readAyuda("producto.md")).toContain(
+      "precio sugerido = costo total unitario × (1 + recargo decimal)",
+    );
+    expect(readAyuda("glosario-ayuda.md")).toContain(
+      "precio sugerido = costo total unitario × (1 + recargo decimal)",
+    );
+    expect(readAyuda("producto.md")).toMatch(/precio de venta menos costo variable unitario/);
+    expect(readAyuda("glosario-ayuda.md")).toMatch(/precio de venta − costo variable unitario/);
+    expect(readAyuda("navegacion-ayuda.md")).toContain("precio sugerido mediante recargo porcentual sobre el costo total");
   });
 
   it("returns the base document for a question without matches", () => {

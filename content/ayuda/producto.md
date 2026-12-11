@@ -10,12 +10,11 @@ Numora ayuda a pequeños emprendimientos que fabrican productos a ordenar sus co
 - Definir moneda, período, unidad de venta y volumen estimado.
 - Registrar costos fijos del período, como alquileres o suscripciones.
 - Registrar costos variables, como materias primas, envases y comisiones.
-- Valorar el trabajo propio con horas y valor por hora.
+- Registrar el sueldo o trabajo propio como un concepto en Gastos del período.
 - Calcular costo total y costo unitario.
-- Elegir un margen esperado y obtener un precio sugerido.
-- Probar un precio manual para ver el margen resultante.
-- Consultar el punto de equilibrio de un producto en unidades y monto de ventas.
-- Comparar escenarios del mismo cálculo sin reemplazar los datos de base.
+- Elegir un recargo sobre el costo total y obtener un precio sugerido.
+- Consultar el punto de equilibrio del catálogo en unidades por fila de venta y monto total de ventas.
+- Guardar versiones del cálculo en **Versiones** y consultarlas sin reemplazar los datos de base; esa pantalla guarda y consulta cada versión, no compara escenarios entre sí ni simula cambios.
 - Ver un resumen del costo, precio, margen y punto de equilibrio.
 - Mantener un catálogo de insumos y packaging, y usarlos en las recetas de productos.
 - Registrar costos generales del emprendimiento por período.
@@ -35,25 +34,27 @@ Numora ayuda a pequeños emprendimientos que fabrican productos a ordenar sus co
 
 **Costo indirecto:** sirve para varios productos y necesita un criterio de reparto, como la luz del taller.
 
-**Trabajo propio:** tiempo dedicado a producir, expresado en horas y valor por hora.
+**Fila de venta:** cada presentación real de un producto; Numora la muestra como «Producto — Presentación». Al crear un producto se genera automáticamente la presentación **Unidad**. La capacidad mensual, el reparto de gastos, la mezcla, el precio y las cuotas de equilibrio se calculan por presentación, según su unidad de venta. Si un producto antiguo no tiene presentaciones, queda fuera del cálculo y Numora muestra un aviso para corregirlo.
+
+**Trabajo propio:** remuneración de quien trabaja en el emprendimiento. Se registra como un concepto en Gastos del período para que forme parte de los gastos mensuales que Numora distribuye.
 
 **Margen:** es la diferencia entre el precio de venta y el costo total unitario, expresada en pesos. El porcentaje de margen sobre el precio se obtiene dividiendo esa diferencia por el precio de venta. No debe confundirse con la contribución unitaria, que se calcula restando únicamente el costo variable unitario, ni con la ganancia real del negocio.
 
-**Recargo:** porcentaje que se le suma al costo total unitario para llegar al precio. Es un concepto distinto del margen: el recargo se calcula sobre el costo y el margen sobre el precio. Ejemplo: un costo total unitario de $7.000 con un recargo del 30 % da un precio de $9.100. El recargo sobre el costo total no es la ganancia neta: no garantiza que el negocio obtenga esa ganancia.
+**Recargo:** porcentaje que se le suma al costo total unitario para llegar al precio. Es un concepto distinto del margen: el recargo se calcula sobre el costo y el margen sobre el precio. Cada presentación puede tener su propio recargo; si no lo tiene, usa el recargo por defecto del negocio. Ejemplo: un costo total unitario de $7.000 con un recargo del 30 % da un precio de $9.100. El recargo sobre el costo total no es la ganancia neta: no garantiza que el negocio obtenga esa ganancia.
 
-**Convención del precio sugerido:** la convención nueva documentada para el precio sugerido es el recargo sobre el costo total. Todavía no está implementada en la versión actual: hoy Numora sugiere el precio con margen sobre el precio de venta, y muestra el recargo equivalente como dato informativo.
+**Convención del precio sugerido:** Numora aplica el recargo elegido sobre el costo total unitario: `precio sugerido = costo total unitario × (1 + recargo decimal)`. Un costo total de $7.000 con un recargo del 30 % da un precio sugerido de $9.100.
 
 **Contribución por unidad:** precio de venta menos costo variable unitario. No es la ganancia neta: con ella todavía hay que cubrir los costos de estructura del período.
 
 **Producción y ventas:** son números distintos. La producción planificada se usa para repartir costos y definir la mezcla de productos; las ventas se usan para calcular ingresos y metas de equilibrio.
 
-**Precio sugerido:** precio calculado a partir del costo total unitario y del porcentaje elegido (hoy, margen sobre el precio de venta). Es una referencia para probar precios, no una garantía de rentabilidad: el resultado real depende de las ventas y de los costos del período.
+**Precio sugerido:** precio calculado a partir del costo total unitario y del recargo elegido. Es una referencia para evaluar precios, no una garantía de rentabilidad: el resultado real depende de las ventas, de que se cumpla la mezcla prevista y de los costos del período.
 
 **Punto de equilibrio:** cantidad de unidades o monto de ventas necesarios para cubrir los costos del período, con la contribución de cada venta.
 
-**Punto de equilibrio multiproducto:** definición de fase 2: mezcla según la producción planificada, contribución unitaria por producto, contribución ponderada por esa mezcla, costos de estructura mensuales y equilibrio expresado en pesos con cuotas individuales por producto. No está disponible todavía: por ahora el punto de equilibrio se calcula producto por producto.
+**Punto de equilibrio multiproducto:** está disponible en Punto de Equilibrio. Numora usa la capacidad mensual positiva de cada presentación para definir la mezcla, calcula la contribución unitaria y ponderada, y muestra el monto total de ventas necesario para cubrir los gastos del período junto con una cuota exacta y una cuota entera redondeada hacia arriba por fila de venta. Para obtener resultados se necesitan gastos del período, capacidad positiva, costo variable y precio sugerido en todas las presentaciones que integran la mezcla.
 
-**Escenario:** variante para comparar qué pasaría si cambia un costo, un volumen o un precio.
+**Escenario:** variante para comparar qué pasaría si cambia un costo, un volumen o un precio. La aplicación guarda y consulta **Versiones** del cálculo; la comparación lado a lado de escenarios todavía no está verificada como pantalla.
 
 **Licitaciones:** las licitaciones de insumos se publican por rondas: los proveedores registrados ofertan en cada ronda y el resultado permite adjudicar y emitir órdenes de compra. El registro de proveedores es público y no requiere invitación: cualquier proveedor registrado ve todas las licitaciones activas, pero no las ofertas de los demás ni el catálogo del emprendedor. La actualización del precio del insumo a partir de la adjudicación todavía no está disponible: quedó para una versión siguiente.
 

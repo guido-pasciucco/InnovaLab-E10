@@ -109,6 +109,32 @@ describe("buildHelpSystemPrompt", () => {
     expect(prompt).toContain("«te muestro tus números»");
   });
 
+  it("orients margin questions to Precios with the real denominations", () => {
+    const prompt = buildHelpSystemPrompt("Margen: parte del precio de venta.");
+
+    expect(prompt).toContain("orientá hacia la pantalla Precios");
+    expect(prompt).toContain("«Ganancia (por unidad)»");
+    expect(prompt).toContain("«Margen real»");
+  });
+
+  it("separates presentation quantities from physical units", () => {
+    const prompt = buildHelpSystemPrompt("Margen: parte del precio de venta.");
+
+    expect(prompt).toContain("la capacidad mensual se carga exclusivamente en cada presentación");
+    expect(prompt).toContain("las cuotas se cuentan en esa unidad de venta");
+    expect(prompt).toContain("no en unidades físicas");
+    expect(prompt).toContain("las presentaciones planificadas por las unidades que contiene cada una");
+    expect(prompt).toContain("un producto antiguo sin presentaciones se excluye del cálculo");
+  });
+
+  it("separates the indicators visible in Punto de Equilibrio from the calculated ones", () => {
+    const prompt = buildHelpSystemPrompt("Margen: parte del precio de venta.");
+
+    expect(prompt).toContain("Gastos del mes, Unidades para equilibrar, Equilibrio en ventas");
+    expect(prompt).toContain("La contribución ponderada interviene en el cálculo pero no tiene indicador propio en pantalla");
+    expect(prompt).toContain("no prometas indicadores que esa pantalla no muestra");
+  });
+
   it("forbids fabricated personal figures and automated actions not performed", () => {
     const prompt = buildHelpSystemPrompt("Margen: parte del precio de venta.", {
       chatDatosEnabled: true,

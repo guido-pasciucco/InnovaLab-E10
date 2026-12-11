@@ -1,7 +1,7 @@
 # Mora — Glosario de costos, precios y resultados
 
 > **Contenido derivado para asistencia al usuario; revisión funcional pendiente antes de publicar.**
-> Fuente: «Glosario v 1.4s - numora» (5 páginas). Las definiciones se adaptaron a un lenguaje de ayuda, preservando conceptos, ejemplos y utilidad. Donde el PDF presenta resultados de fase 2 como si ya existieran, se señala su estado según la auditoría técnica del 23/11/2026 y `producto.md`.
+> Fuente: «Glosario v 1.4s - numora» (5 páginas). Las definiciones se adaptaron a un lenguaje de ayuda y se contrastaron con las funciones vigentes de costos, precios y Punto de Equilibrio.
 > **Regla para Mora:** explicar el concepto sin prometer que existe una pantalla o fórmula concreta en la versión actual. Distinguir siempre entre valor unitario, por presentación y por mes.
 
 ## Antes de interpretar el tablero
@@ -9,8 +9,8 @@
 - **Datos cargados:** los costos se basan en precios y cantidades informados por el usuario, no en una actualización automática por inflación.
 - **Impuestos:** el glosario describe un cálculo de costos sin liquidar impuestos, percepciones o retenciones. No ofrecer asesoramiento impositivo.
 - **Cantidades y merma:** la receta debe reflejar lo que realmente se utiliza, incluida la merma cuando corresponde.
-- **Trabajo propio:** la guía recomienda considerar la remuneración de quien trabaja en el emprendimiento para no subestimar costos. Su asignación final depende de las reglas vigentes.
-- **Gastos de estructura:** la forma definitiva de distribuirlos entre distintos productos está en definición para fase 2; no afirmar una regla de reparto definitiva.
+- **Trabajo propio:** la remuneración de quien trabaja en el emprendimiento se registra como un concepto en Gastos del período para no subestimar los costos mensuales.
+- **Gastos de estructura:** Numora los distribuye entre las filas con capacidad mensual positiva, en proporción a esa capacidad.
 
 ## Costo variable
 
@@ -38,22 +38,19 @@
 
 **Para qué sirve.** Evaluar si el precio cubre los costos estimados en el escenario de producción. El valor puede variar si cambian insumos, gastos o producción planificada.
 
-**Estado:** el desglose y prorrateo multiproducto de fase 2 están sujetos a integración/validación. No asumir que todas las vistas del tablero diseñado existen.
+Numora muestra este costo cuando hay gastos del período, capacidad positiva y costo variable disponible. Sin gastos no hay nada que repartir; una capacidad faltante o cero deja la fila fuera del reparto.
 
 ## Precio sugerido
 
 **Qué es.** Precio de referencia calculado usando el costo y el porcentaje establecido en el mecanismo de precio. Es orientativo; además importan la competencia, el mercado y el comportamiento real de las ventas.
 
-**Convenciones distintas que no deben mezclarse:**
-
-- **Motor histórico verificado:** margen objetivo **sobre el precio de venta**; precio sugerido = costo total unitario / (1 − margen decimal), para valores válidos.
-- **Regla acordada para fase 2 (aún no certificada como integrada):** **recargo sobre el costo total**; precio sugerido = costo total unitario × (1 + recargo decimal).
-
-El glosario original describe el precio con recargo como si fuera la única fórmula. **Mora debe distinguir qué convención utiliza la versión consultada antes de explicar el cálculo actual.**
+**Fórmula vigente:** **recargo sobre el costo total**; `precio sugerido = costo total unitario × (1 + recargo decimal)`. Por ejemplo, un costo total de $7.000 con 30 % de recargo da $9.100. Es una referencia y no garantiza rentabilidad.
 
 ## Margen en pesos
 
 **Qué es.** Diferencia entre precio de venta y costo total unitario: `precio de venta − costo total unitario`.
+
+**En Numora.** En la pantalla **Precios** aparece como **«Ganancia (por unidad)»**, por presentación.
 
 **Para qué sirve.** Comparar cuánto queda por unidad una vez considerados los costos asignados. Es una estimación bajo los supuestos cargados, **no necesariamente ganancia neta realizada**.
 
@@ -62,6 +59,8 @@ El glosario original describe el precio con recargo como si fuera la única fór
 **Qué es.** Parte del precio de venta que representa el margen en pesos.
 
 **Cómo se calcula.** `(precio de venta − costo total unitario) / precio de venta × 100`, cuando el precio es válido y distinto de cero.
+
+**En Numora.** En la pantalla **Precios** aparece como **«Margen real»** (ganancia ÷ precio sugerido), por presentación; ahí conviene mirarlo cuando la persona pregunta por su margen.
 
 **Ejemplo del documento.** Un producto cuesta $200 y se vende a $300: el margen es $100 y equivale al 33,3 % del precio.
 
@@ -87,25 +86,27 @@ El glosario original describe el precio con recargo como si fuera la única fór
 
 **Qué es.** Cantidad que se **planea fabricar** durante el mes. No es venta real, pedidos actuales ni necesariamente el máximo físico posible.
 
-**Para qué sirve.** Planificar producción y alimentar estimaciones de distribución de costos en el flujo de fase 2. La ubicación final de esta carga en la interfaz estaba por definir.
+**Para qué sirve.** Planificar producción, distribuir los gastos del período y definir la mezcla usada por Punto de Equilibrio. Se carga exclusivamente en cada presentación. Sólo las capacidades positivas participan; cero y capacidad faltante quedan fuera.
+
+**Capacidad y unidades físicas.** La capacidad usada para el reparto y el equilibrio se cuenta en la unidad de venta de cada presentación (por ejemplo, cajas). Las unidades físicas elaboradas de un mes son las presentaciones planificadas por las unidades que contiene cada una (500 cajas × 6 = 3.000 alfajores). En **Catálogo**, Numora muestra la capacidad física total del producto sumando esos resultados de todas sus presentaciones; ese total no reemplaza las capacidades por presentación usadas en los cálculos.
 
 ## Mezcla de productos
 
-**Qué es.** Participación de cada producto en el volumen de producción planificado.
+**Qué es.** Participación de cada fila de venta —siempre una presentación real— en el volumen de producción planificado. Al crear un producto, Numora genera automáticamente la presentación **Unidad**; un producto antiguo sin presentaciones se excluye del cálculo y se informa mediante un aviso.
 
-**Cálculo conceptual del glosario.** `producción planificada de un producto / producción planificada total` cuando las unidades son comparables y el criterio está validado.
+**Cálculo conceptual del glosario.** `producción planificada de la fila / producción planificada total` cuando las unidades son comparables y el criterio está validado.
 
 **Para qué sirve.** Comprender cuánto depende el negocio de cada producto y estudiar escenarios de equilibrio.
 
-**Estado:** concepto del diseño multiproducto de **fase 2**; no afirmar que Numora ya calcula o presenta la mezcla en el tablero actual.
+Numora calcula y presenta esta mezcla en **Punto de Equilibrio** usando las capacidades mensuales positivas.
 
 ## Contribución ponderada
 
-**Qué es.** Promedio de contribuciones unitarias considerando la participación de cada producto en la mezcla.
+**Qué es.** Promedio de contribuciones unitarias considerando la participación de cada fila de venta en la mezcla.
 
 **Para qué sirve.** Analizar el punto de equilibrio cuando se venden varios productos con contribuciones diferentes.
 
-**Estado:** explicación conceptual de fase 2, no una funcionalidad certificada en la versión actual. La fórmula precisa requiere la mezcla y reglas validadas por el equipo.
+Numora la calcula para obtener el equilibrio del catálogo. Si la contribución ponderada es cero o negativa, no hay un equilibrio alcanzable con esa mezcla.
 
 ## Punto de equilibrio
 
@@ -113,7 +114,7 @@ El glosario original describe el precio con recargo como si fuera la única fór
 
 **Para qué sirve.** Definir metas mínimas de ventas y evaluar cambios de precios, costos o volumen.
 
-**Estado:** la documentación de Mora auditada distingue el equilibrio por producto disponible del **equilibrio multiproducto** previsto para fase 2. No anunciar el segundo como implementado.
+El equilibrio multiproducto está disponible en **Punto de Equilibrio** cuando existen gastos del período, capacidad positiva, costos variables y precios sugeridos para todas las filas de la mezcla.
 
 ## Unidades de equilibrio de una mezcla
 
@@ -121,25 +122,25 @@ El glosario original describe el precio con recargo como si fuera la única fór
 
 **Para qué sirven.** Transformar un escenario de equilibrio multiproducto en una meta de unidades.
 
-**Estado:** fase 2. El glosario original presenta la división de gastos de estructura por contribución ponderada como regla conceptual; el criterio final y el redondeo deben validarse antes de afirmar un resultado exacto en Numora.
+Numora calcula el volumen exacto con la contribución ponderada de la mezcla y muestra también cuotas por fila de venta.
 
 ## Cuota en unidades por producto
 
-**Qué es.** Parte del objetivo total de ventas en unidades asignada a cada producto conforme a una mezcla teórica.
+**Qué es.** Parte del objetivo total de ventas en unidades asignada a cada fila de venta —producto o presentación— conforme a una mezcla teórica.
 
-**Para qué sirve.** Definir metas por producto dentro del escenario multiproducto.
+**Para qué sirve.** Definir metas por producto o presentación dentro del escenario multiproducto.
 
-**Estado:** fase 2. No asegurar que vender exactamente esa cuota garantice cubrir costos: el resultado depende de que se respeten precios, mezcla, cantidades y supuestos del período.
+Numora muestra la cuota exacta y una cuota entera redondeada hacia arriba. La cuota no es un cálculo independiente: sale del equilibrio total del catálogo y de la mezcla, y cambia si cambia cualquiera de esos insumos. Alcanzarla no garantiza el resultado si cambian precios, mezcla, cantidades o gastos del período.
 
 ## Facturación por producto vinculada al equilibrio
 
-**Qué es.** Ingreso de venta asociado a la cuota teórica de unidades de un producto.
+**Qué es.** Ingreso de venta asociado a la cuota teórica de unidades de una fila de venta.
 
 **Cálculo conceptual.** `cuota en unidades × precio de venta`.
 
 **Para qué sirve.** Traducir cuotas de ventas a importes monetarios para planificar objetivos.
 
-**Estado:** fase 2, no vista actual verificada.
+Esta facturación forma parte del cálculo que compone el equilibrio total en ventas del catálogo.
 
 ## Equilibrio en pesos
 
@@ -147,11 +148,11 @@ El glosario original describe el precio con recargo como si fuera la única fór
 
 **Para qué sirve.** Comparar metas de facturación con la estructura de costos y medir el margen de seguridad ante cambios de ventas.
 
-**Estado:** el indicador de equilibrio multiproducto en pesos del glosario es **una propuesta de fase 2**. No describirlo como disponible en el tablero actual sin verificarlo.
+Está disponible como **Equilibrio en ventas** en la pantalla Punto de Equilibrio.
 
 ## Indicadores destacados del tablero diseñado
 
-El glosario propone, **a revisar con el equipo**, destacar: costo total unitario, precio sugerido, contribución de una unidad, unidades para cubrir gastos indirectos y equilibrio en pesos. Son una **propuesta de jerarquía visual**, no una lista garantizada de indicadores ya desplegados.
+Punto de Equilibrio muestra gastos del mes, unidades para equilibrar, equilibrio en ventas, gráfico y una tabla por fila de venta con precio, costo variable, contribución, margen real, mezcla y cuota.
 
 ## Qué debe recordar Mora
 
@@ -159,9 +160,9 @@ El glosario propone, **a revisar con el equipo**, destacar: costo total unitario
 - No equiparar **margen** con **recargo**: tienen denominadores distintos.
 - No confundir contribución positiva con ganancia neta.
 - No usar producción planificada como si fueran ventas reales.
-- Identificar el **estado** de cada indicador multiproducto antes de ofrecer instrucciones de navegación.
+- Explicar las condiciones necesarias antes de interpretar un resultado multiproducto.
 - Si la pregunta requiere datos concretos de la cuenta, aclarar que Mora no accede a esos datos privados.
 
 ## Validación pendiente
 
-Revisar con el equipo la clasificación de gastos, la regla final de prorrateo, el estado de integración del precio por recargo, las fórmulas y redondeos del equilibrio multiproducto y las etiquetas exactas del tablero antes de publicar estas explicaciones como ayuda definitiva.
+Revisar con el equipo la clasificación contable de cada gasto y cualquier cambio futuro en las etiquetas del tablero; Mora no reemplaza asesoramiento profesional.
