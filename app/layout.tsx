@@ -37,6 +37,13 @@ export default async function RootLayout({
         suppressHydrationWarning
         className="relative flex min-h-full flex-col overflow-x-clip bg-gradient-to-br from-background via-page-gradient-via to-page-gradient-to text-fg"
       >
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-60 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-fg focus:outline-2 focus:outline-offset-2 focus:outline-focus"
+        >
+          Saltar al contenido principal
+        </a>
+
         {/* Capas de luces difuminadas de Figma */}
         <div className="pointer-events-none absolute -top-20 right-0 h-[420px] w-[420px] max-w-full rounded-full bg-page-glow/30 blur-[110px]" />
 
@@ -48,6 +55,8 @@ export default async function RootLayout({
             src="/images/carrito.png" 
             alt="" 
             aria-hidden="true"
+            width={208}
+            height={339}
             className="h-full w-full -rotate-[20deg] object-contain"
           />
         </div>
@@ -60,6 +69,8 @@ export default async function RootLayout({
             src="/images/monedas.png" 
             alt="" 
             aria-hidden="true"
+            width={305}
+            height={288}
             className="h-full w-full rotate-[20deg] object-contain"
           />
         </div>
@@ -72,12 +83,18 @@ export default async function RootLayout({
             src="/images/calculadora.png" 
             alt="" 
             aria-hidden="true"
+            width={302}
+            height={296}
             className="h-full w-full rotate-[20deg] object-contain"
           />
         </div>
 
         {/* Wrapper presentacional para evitar duplicar <main> */}
-        <div id="numora-app-content" className="relative z-10 flex min-h-full min-w-0 flex-1 flex-col">
+        <div
+          id="main-content"
+          tabIndex={-1}
+          className="relative z-10 flex min-h-full min-w-0 flex-1 flex-col outline-none"
+        >
           {children}
           <HelpWidget
             enabled={helpEnabled}

@@ -25,6 +25,12 @@ import type { ProductItem } from "@/lib/schemas/products/products";
 export const PRESENTATION_UNITS_FORM_MESSAGE =
   "Ingresá un número entero de unidades, mayor que 0.";
 
+// Every product is created with this presentation so it can be sold and costed
+// from day one (#340). Its capacity starts empty and is loaded here, never in
+// the product form.
+export const DEFAULT_PRESENTATION_NAME = "Unidad";
+export const DEFAULT_PRESENTATION_UNITS = "1";
+
 export const presentationPackagingFormSchema = z.object({
   supplyId: packagingSupplyField,
   quantity: recipeQuantityField,
@@ -119,6 +125,18 @@ export type PresentationItem = {
   monthlyCapacity: number | null;
   packaging: PresentationPackagingItem[];
 };
+
+// What the products list needs to show and filter the presentations column:
+// names, the total in base units (capacity × units per presentation) and how
+// many presentations still have no capacity loaded. `totalUnits` is null when
+// no presentation has a capacity, and the count lets the UI say "partial".
+export type PresentationSummary = {
+  names: string[];
+  totalUnits: string | null;
+  missingCapacityCount: number;
+};
+
+export type PresentationSummaries = Record<string, PresentationSummary>;
 
 // Everything the P12 view needs: the product with its live cost (presentations
 // included) and the packaging lines whose catalog price is still zero.

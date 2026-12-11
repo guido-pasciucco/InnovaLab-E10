@@ -8,6 +8,7 @@ import type {
   PresentationItem,
   ProductPresentationsView,
 } from "@/lib/schemas/presentations/presentations";
+import { formatMonthlyCapacity } from "@/components/products/monthly-capacity";
 import { VariableCostsSummary } from "@/components/products/variable-costs-summary";
 import { Button } from "@/components/ui/button";
 import { CatalogModal } from "@/components/ui/catalog-modal";
@@ -162,6 +163,9 @@ export function PresentationsManager({ view, packaging }: PresentationsManagerPr
                   <th scope="col" className="px-3 py-2.5 whitespace-nowrap text-xs font-semibold tracking-wide text-fg-muted uppercase">
                     Unidades
                   </th>
+                  <th scope="col" className="px-3 py-2.5 whitespace-nowrap text-xs font-semibold tracking-wide text-fg-muted uppercase">
+                    Capacidad mensual
+                  </th>
                   <th scope="col" className="min-w-48 px-3 py-2.5 text-xs font-semibold tracking-wide text-fg-muted uppercase">
                     Packaging
                   </th>
@@ -175,6 +179,9 @@ export function PresentationsManager({ view, packaging }: PresentationsManagerPr
                   <tr key={presentation.id} className="border-b border-border-default transition-colors last:border-0 hover:bg-surface-tint/70">
                     <td className="px-3 py-3 text-fg">{presentation.name}</td>
                     <td className="px-3 py-3 tabular-nums text-fg-muted">{presentation.unitsPerPresentation}</td>
+                    <td className="px-3 py-3 whitespace-nowrap tabular-nums text-fg-muted">
+                      {formatMonthlyCapacity(presentation.monthlyCapacity)}
+                    </td>
                     <td className="px-3 py-3 text-fg-muted">{packagingSummary(presentation)}</td>
                     <td className="px-3 py-3 whitespace-nowrap text-right">
                       <div className="inline-flex gap-2">

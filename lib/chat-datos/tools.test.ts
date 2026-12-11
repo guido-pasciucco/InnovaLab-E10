@@ -2,10 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import { AppError } from "@/lib/errors/app-error";
 import type { AnalystQueryResult } from "@/lib/services/analyst-query";
+import type { BreakEven } from "@/lib/types/break-even";
 
 import type { ChartSpec } from "./chart-spec";
 import {
   createChatDatosTools,
+  type BreakEvenOutput,
   type ChatDatosToolDeps,
   type RunSqlOutput,
   type SearchDocumentsOutput,
@@ -27,6 +29,7 @@ function setup(overrides: Partial<ChatDatosToolDeps> = {}) {
   const deps: ChatDatosToolDeps = {
     searchDocuments: vi.fn(async () => []),
     runSql: vi.fn(async () => QUERY_RESULT),
+    getBreakEven: vi.fn(async () => READY_BREAK_EVEN),
     ...overrides,
   };
   const tools = createChatDatosTools(deps);
@@ -39,8 +42,51 @@ function setup(overrides: Partial<ChatDatosToolDeps> = {}) {
       (await tools.search_documents.execute!({ query }, options)) as SearchDocumentsOutput,
     sql: async (input: Parameters<NonNullable<typeof tools.run_sql.execute>>[0]) =>
       (await tools.run_sql.execute!(input, options)) as RunSqlOutput,
+    breakEven: async () => (await tools.get_break_even.execute!({}, options)) as BreakEvenOutput,
   };
 }
+
+// totalExpenses differs from periodFixedCosts on purpose: "gastos" must come
+// from the engine's totals, and a swap between the two would show here.
+const READY_BREAK_EVEN: BreakEven = {
+  period: "2026-12",
+  status: "ready",
+  totalExpenses: "1200.00",
+  skipped: [],
+  rows: [
+    {
+      id: "p1",
+      name: "Alfajor",
+      capacity: 100,
+      mixPct: "100.0000",
+      variableUnit: "500.00",
+      indirectUnit: "10.00",
+      unitCost: "510.00",
+      fixedShare: "1000.00",
+      price: "663.00",
+      contributionUnit: "163.00",
+      marginPct: "24.5852",
+      breakEvenUnits: "6.1350",
+      breakEvenUnitsWhole: "7",
+      breakEvenSales: "4641.00",
+      hasNegativeContribution: false,
+    },
+  ],
+  totals: {
+    capacity: 100,
+    periodFixedCosts: "1000.00",
+    indirectUnit: "10.00",
+    weightedContribution: "163.0000",
+    weightedPrice: "663.0000",
+    contributionRatio: "0.245852",
+    breakEvenUnits: "6.1350",
+    breakEvenUnitsWhole: "7",
+    breakEvenSales: "4641.00",
+    closingContribution: "1000.00",
+  },
+  excluded: [],
+  hasNegativeContribution: false,
+};
 
 const BAR_CHART: ChartSpec = { type: "bar", title: "Gastos por mes", x: "period", y: ["total"], format: "currency" };
 
@@ -191,5 +237,130 @@ describe("run_sql: what the model sees", () => {
   it("gets the failure reason", async () => {
     const seen = await modelOutput({ ok: false, error: "rejected", reason: "Solo SELECT." });
     expect(seen).toEqual({ type: "json", value: { error: "rejected", reason: "Solo SELECT." } });
+  });
+});
+
+describe("get_break_even", () => {
+  it("returns today's rows and no earlier month", async () => {
+    const { breakEven, deps } = setup();
+
+    expect(await breakEven()).toEqual({
+      ok: true,
+      period: "2026-12",
+      status: "ready",
+      estado: "Listo: estos son los números del catálogo vigente.",
+      faltan: [],
+      contribucionNegativa: [],
+      columns: ["producto", "precio", "cuota", "ventas"],
+      rows: [{ producto: "Alfajor", precio: "663.00", cuota: "7", ventas: "4641.00" }],
+      formats: { precio: "currency", cuota: "units", ventas: "currency" },
+      truncated: false,
+      totales: { gastos: "1000.00", unidades: "7", ventas: "4641.00" },
+    });
+    expect(deps.getBreakEven).toHaveBeenCalledWith();
+  });
+
+  it("returns what is missing and no figures when the catalog is not ready", async () => {
+    const { breakEven } = setup({
+      getBreakEven: vi.fn(async (): Promise<BreakEven> => ({
+        ...READY_BREAK_EVEN,
+        status: "incomplete",
+        rows: [],
+        totals: null,
+        excluded: [{ productId: "p1", name: "Alfajor", reason: "NO_PRICE" }],
+      })),
+    });
+
+    const output = await breakEven();
+
+    expect(output).toMatchObject({
+      ok: true,
+      status: "incomplete",
+      faltan: [{ producto: "Alfajor", motivo: "sin precio" }],
+    });
+    expect(output).not.toHaveProperty("rows");
+    expect(JSON.stringify(output)).not.toContain("663.00");
+  });
+
+  it("names the products left out of the mix even when the figures are ready", async () => {
+    const { breakEven } = setup({
+      getBreakEven: vi.fn(async (): Promise<BreakEven> => ({
+        ...READY_BREAK_EVEN,
+        excluded: [{ productId: "p2", name: "Budín", reason: "NO_CAPACITY" }],
+      })),
+    });
+
+    const output = await breakEven();
+
+    expect(output).toMatchObject({
+      ok: true,
+      status: "ready",
+      estado: expect.stringContaining('Quedan afuera de la mezcla los productos de "faltan".'),
+      faltan: [{ producto: "Budín", motivo: "sin capacidad mensual" }],
+      rows: [{ producto: "Alfajor" }],
+    });
+  });
+
+  it("names the products whose price does not cover the variable cost", async () => {
+    const [alfajor] = READY_BREAK_EVEN.rows;
+    const { breakEven } = setup({
+      getBreakEven: vi.fn(async (): Promise<BreakEven> => ({
+        ...READY_BREAK_EVEN,
+        rows: [alfajor, { ...alfajor, id: "p2", name: "Budín", price: "400.00", hasNegativeContribution: true }],
+        hasNegativeContribution: true,
+      })),
+    });
+
+    expect(await breakEven()).toMatchObject({ ok: true, contribucionNegativa: ["Budín"] });
+  });
+
+  it.each([
+    ["no_products", "Todavía no hay productos."],
+    ["no_capacity", "Ningún producto tiene capacidad mensual mayor a cero."],
+    ["no_expenses", "Este mes no hay gastos cargados."],
+    ["no_prices", "Falta el recargo para calcular el precio."],
+    ["incomplete", "Faltan datos de algún producto con capacidad, así que no hay cifras."],
+    ["no_break_even", "Con estos precios y costos el equilibrio no se alcanza."],
+  ] as const)("explains the %s status without figures", async (status, estado) => {
+    const { breakEven } = setup({
+      getBreakEven: vi.fn(async (): Promise<BreakEven> => ({ ...READY_BREAK_EVEN, status, rows: [], totals: null })),
+    });
+
+    const output = await breakEven();
+
+    expect(output).toMatchObject({ ok: true, status, estado });
+    expect(output).not.toHaveProperty("rows");
+    expect(output).not.toHaveProperty("contribucionNegativa");
+  });
+
+  it.each([
+    ["NO_CAPACITY", "sin capacidad mensual"],
+    ["NO_VARIABLE_COST", "sin costo variable"],
+    ["NO_PRICE", "sin precio"],
+  ] as const)("explains the %s reason", async (reason, motivo) => {
+    const { breakEven } = setup({
+      getBreakEven: vi.fn(async (): Promise<BreakEven> => ({
+        ...READY_BREAK_EVEN,
+        status: "incomplete",
+        rows: [],
+        totals: null,
+        excluded: [{ productId: "p1", name: "Alfajor", reason }],
+      })),
+    });
+
+    expect(await breakEven()).toMatchObject({ faltan: [{ producto: "Alfajor", motivo }] });
+  });
+
+  it("tells the model when the account cannot be calculated, and lets other errors go up", async () => {
+    const { breakEven } = setup({
+      getBreakEven: vi.fn(async () => {
+        throw new AppError("UNAUTHORIZED");
+      }),
+    });
+    expect(await breakEven()).toMatchObject({ ok: false, reason: expect.stringContaining("No pude calcular") });
+
+    const boom = new Error("connection lost");
+    const { breakEven: failing } = setup({ getBreakEven: vi.fn().mockRejectedValue(boom) });
+    await expect(failing()).rejects.toBe(boom);
   });
 });

@@ -25,7 +25,7 @@ import {
 } from "./table";
 
 // ---------------------------------------------------------------------------
-// Zod schemas derived from the Drizzle tables (server-side persistence, ADR 02).
+// Zod schemas derived from the Drizzle tables (server-side persistence).
 // Rule: the client sends a public input (no ids, no server-owned FKs, no
 // timestamps). The server injects server-controlled fields (ownerUserId from
 // the session, businessId/calculationId from the route, ids/timestamps from
@@ -66,7 +66,6 @@ export const createBusinessInputSchema = createInsertSchema(businesses, {
 export const createProductInputSchema = createInsertSchema(products, {
   name: productNameField,
   skuOrSlug: z.string().trim().min(1).max(120).nullish(),
-  monthlyCapacity: monthlyCapacityField,
 }).omit({
   id: true,
   businessId: true,
@@ -122,7 +121,6 @@ export const savePresentationInputSchema = createPresentationInputSchema
 export const saveProductInputSchema = z
   .object({
     name: productNameField,
-    monthlyCapacity: monthlyCapacityField,
     yieldQuantity: recipeYieldField,
     // Optional: the product can be created on its own and the recipe is then
     // managed one line at a time by the ingredient service. A full save may

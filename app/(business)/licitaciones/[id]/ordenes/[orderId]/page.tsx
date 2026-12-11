@@ -74,11 +74,11 @@ export default async function PurchaseOrderPage({ params }: OrderPageProps) {
               {order.lines.map((line, index) => (
                 <tr key={index}>
                   <td className="py-2 pr-4 text-fg">{line.supplyName}</td>
-                  <td className="py-2 pr-4 text-right text-fg">
+                  <td className="py-2 pr-4 text-right text-fg whitespace-nowrap tabular-nums">
                     {formatQuantity(line.quantity)} {line.unit}
                   </td>
-                  <td className="py-2 pr-4 text-right text-fg">{formatMoney(line.unitPrice)}</td>
-                  <td className="py-2 text-right text-fg">{formatMoney(line.lineTotal)}</td>
+                  <td className="py-2 pr-4 text-right text-fg whitespace-nowrap tabular-nums">{formatMoney(line.unitPrice)}</td>
+                  <td className="py-2 text-right text-fg whitespace-nowrap tabular-nums">{formatMoney(line.lineTotal)}</td>
                 </tr>
               ))}
             </tbody>
@@ -87,7 +87,7 @@ export default async function PurchaseOrderPage({ params }: OrderPageProps) {
                 <td colSpan={3} className="py-2 pr-4 text-right font-semibold text-fg">
                   Total
                 </td>
-                <td className="py-2 text-right font-bold text-fg">{formatMoney(order.total)}</td>
+                <td className="py-2 text-right font-bold text-fg tabular-nums">{formatMoney(order.total)}</td>
               </tr>
             </tfoot>
           </table>

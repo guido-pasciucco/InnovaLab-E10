@@ -10,10 +10,14 @@ import { AppError } from "@/lib/errors/app-error";
 import type { ProductItem } from "@/lib/schemas/products/products";
 
 import { listPeriodCostsService } from "./business-cost";
-import { listSaleRowsService, type SaleRow } from "./sale-rows";
+import {
+  listSaleRowsService,
+  type SaleRow,
+  type SkippedSaleRow,
+} from "./sale-rows";
 
 // Cost distribution of the catalog (#244): how much of the period indirect
-// costs (#243) each product absorbs according to its monthly capacity (#242),
+// costs (#243) each sale row absorbs according to its monthly capacity (#242),
 // and the total unit cost (variable + indirect) that results.
 //
 // It is a read model. Nothing is stored: every call derives the figures from
@@ -43,12 +47,12 @@ export type VariableCostUnavailableCode = ProductItem["variableCostsUnavailableC
 export type CostDistributionRow = {
   rowId: string;
   productId: string;
-  presentationId: string | null;
+  presentationId: string;
   name: string;
   // The saved monthly capacity of the row, or null when it was never loaded.
   capacity: number | null;
   ownMarkupPercent: string | null;
-  // Where the row's capacity is loaded: the product, or its presentations.
+  // Where the row's capacity is loaded: the presentation.
   editHref: string;
   // False when the product has no capacity > 0 and so is left out of the
   // prorrateo; every figure below that depends on the spread is then null.
@@ -74,6 +78,9 @@ export type CostDistribution = {
   // Sum of the saved period expenses (#243).
   totalExpenses: string;
   rows: CostDistributionRow[];
+  // Products left out because they have no presentation (#340). They are not
+  // in rows; the screen tells the user instead of failing the whole read.
+  skipped: SkippedSaleRow[];
 };
 
 // The persisted exact fraction avoids carrying the rounded display value into
@@ -128,17 +135,19 @@ export async function getCostDistributionService(
   opts: ListPeriodCostsOptions = {},
   db: Db = getDrizzleClient(),
 ): Promise<CostDistribution> {
-  const [periodCosts, catalog] = await Promise.all([
+  const [periodCosts, saleRows] = await Promise.all([
     listPeriodCostsService(userId, opts, db),
     listSaleRowsService(userId, db),
   ]);
 
+  const catalog = saleRows.rows;
   const rows = catalog.map(baseRow);
   const result = (status: CostDistributionStatus): CostDistribution => ({
     period: periodCosts.period,
     status,
     totalExpenses: periodCosts.total,
     rows,
+    skipped: saleRows.skipped,
   });
 
   const absorbing = catalog.filter((row) => (row.capacity ?? 0) > 0);
@@ -175,5 +184,6 @@ export async function getCostDistributionService(
     status: distributed.some((row) => row.unitCost !== null) ? "ready" : "unavailable",
     totalExpenses: periodCosts.total,
     rows: distributed,
+    skipped: saleRows.skipped,
   };
 }

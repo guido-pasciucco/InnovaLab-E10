@@ -25,7 +25,7 @@ El **catálogo de costos del negocio**, cargados una vez para toda la lista de p
 *"Renglones de costo del negocio".*
 
 **Presentación (`presentations`)**
-Una forma de vender un producto: nombre ("Caja x6"), unidades base que contiene, packaging, capacidad mensual y recargo. En Costo total, Precios y Equilibrio cada presentación es una fila ("Producto · Presentación"). Si el producto no tiene presentaciones, la fila es el producto en su unidad base, con la capacidad y el recargo del producto.
+Una forma de vender un producto: nombre ("Caja x6"), unidades base que contiene, packaging, capacidad mensual y recargo. En Costo total, Precios y Equilibrio cada presentación es una fila ("Producto · Presentación"). Todo producto tiene al menos una presentación: al crearlo se genera la `Unidad` (#340), y no se puede borrar la última.
 *Se llama así porque es la unidad en la que el negocio cobra, no la unidad de medida de un insumo.*
 
 **`calculation` (cálculo)**

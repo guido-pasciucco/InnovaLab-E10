@@ -5,23 +5,17 @@ export const DEFAULT_RECIPE_YIELD = "1";
 
 // Initial form values: defaults for a new product, saved values when editing.
 // A saved product without yield stays empty so the user fills it on purpose.
+// Capacity is not part of this form anymore (#340): it lives in Presentaciones.
 export function toProductFormDefaults(product: ProductItem | null): ProductFormValues {
-  const monthlyCapacity =
-    product?.monthlyCapacity === null || product?.monthlyCapacity === undefined
-      ? ""
-      : String(product.monthlyCapacity);
-
   if (!product) {
     return {
       name: "",
-      monthlyCapacity,
       yieldQuantity: DEFAULT_RECIPE_YIELD,
     };
   }
 
   return {
     name: product.name,
-    monthlyCapacity,
     yieldQuantity: product.yieldQuantity ?? "",
   };
 }

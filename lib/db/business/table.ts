@@ -15,7 +15,7 @@ import { profiles } from "../profile/table";
 import { supplies } from "../supplies/table";
 
 // ---------------------------------------------------------------------------
-// Server-side persistence (ADR 02): real tables modeled from
+// Server-side persistence: real tables modeled from
 // erd-calculadora-inteligente.mmd. Consumed only by lib/services through
 // getDrizzleClient(); never imported by domain code (lib/calc, lib/money) or client code.
 // Table names are snake_case in Postgres while fields stay camelCase in
@@ -44,10 +44,6 @@ export const products = pgTable("products", {
     .references(() => businesses.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   skuOrSlug: text("sku_or_slug"),
-  // How many units the business plans to make in the month (#269). One number
-  // per product, independent of the calculation period. NULL means "not
-  // loaded" and is stored instead of 0 so the UI can tell empty from zero.
-  monthlyCapacity: integer("monthly_capacity"),
   // Own markup (%) that overrides the business default (#312). NULL means
   // "use the business default"; the percentage is stored as a number.
   markupPercent: numeric("markup_percent", { precision: 7, scale: 2 }),
@@ -61,7 +57,6 @@ export const products = pgTable("products", {
     .defaultNow()
     .$onUpdate(() => new Date()),
 }, (table) => [
-  check("products_monthly_capacity_non_negative", sql`${table.monthlyCapacity} >= 0`),
   // Existing products predate recipe yield, but any present value is positive.
   check(
     "products_yield_quantity_positive",
@@ -129,8 +124,8 @@ export const presentations = pgTable("presentations", {
     scale: 4,
   }).notNull(),
   // How many of this presentation the business plans to sell in the month
-  // (#321, D45). NULL means "not loaded". It is not copied from the product:
-  // the product capacity counts base units and this one counts packs.
+  // (#340, D51). NULL means "not loaded", distinct from 0. This is the only
+  // place where a capacity is stored: the product itself no longer has one.
   monthlyCapacity: integer("monthly_capacity"),
   // Own markup (%) for this presentation (#321). NULL means "use the business
   // default". The product markup is not used once the product has presentations.

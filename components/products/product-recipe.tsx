@@ -5,10 +5,6 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
 import type { ProductItem } from "@/lib/schemas/products/products";
-import {
-  formatMonthlyCapacity,
-  MONTHLY_CAPACITY_EMPTY_LABEL,
-} from "@/components/products/monthly-capacity";
 import { VariableCostResult } from "./variable-cost-result";
 
 type ProductRecipeProps = {
@@ -20,12 +16,6 @@ type ProductRecipeProps = {
 // follows the catalog table pattern: editable data on top, calculated result in
 // its own read-only block (#288).
 export function ProductRecipe({ product, onEdit }: ProductRecipeProps) {
-  const capacity = formatMonthlyCapacity(product.monthlyCapacity);
-  const capacityLabel =
-    capacity === MONTHLY_CAPACITY_EMPTY_LABEL
-      ? capacity
-      : `${capacity} unidades`;
-
   return (
     <section aria-label={`Receta de ${product.name}`} className="space-y-4">
       <header className="space-y-0.5">
@@ -72,10 +62,6 @@ export function ProductRecipe({ product, onEdit }: ProductRecipeProps) {
               ? "Sin rendimiento cargado"
               : `${product.yieldQuantity} ${product.yieldQuantity === "1" ? "unidad" : "unidades"}`}
           </dd>
-        </div>
-        <div className="rounded-2xl border border-border-default bg-surface px-3 py-2.5 text-sm">
-          <dt className="text-xs font-semibold text-fg-muted">Capacidad mensual</dt>
-          <dd className="mt-0.5 font-semibold text-fg">{capacityLabel}</dd>
         </div>
       </dl>
 

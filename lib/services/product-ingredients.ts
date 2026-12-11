@@ -71,7 +71,6 @@ async function recordRecipeChange(
 
   const fields = {
     name: product.name,
-    monthlyCapacity: product.monthlyCapacity,
     yieldQuantity: product.yieldQuantity,
   };
 
