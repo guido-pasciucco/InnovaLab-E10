@@ -82,15 +82,21 @@ export function PresentationsManager({ view, packaging }: PresentationsManagerPr
     setStatus(null);
     setError(null);
     startDelete(async () => {
-      const result = await deletePresentation(undefined, {
-        id: presentation.id,
-        productId: product.id,
-      });
-      if (!result.ok) {
-        setError(result.message);
-        return;
+      try {
+        const result = await deletePresentation(undefined, {
+          id: presentation.id,
+          productId: product.id,
+        });
+        if (!result.ok) {
+          setError(result.message);
+          return;
+        }
+        setStatus(`«${presentation.name}» se quitó.`);
+      } catch {
+        // A rejected action (offline, 503, deploy in progress) never returns a
+        // result: show the failure instead of failing silently.
+        setError("No pudimos quitar la presentación. Revisá tu conexión e intentá de nuevo.");
       }
-      setStatus(`«${presentation.name}» se quitó.`);
     });
   };
 

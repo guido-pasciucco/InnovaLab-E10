@@ -131,28 +131,34 @@ export function ProductsCatalog({
     setError(null);
 
     startDelete(async () => {
-      const result = await deleteProduct(undefined, { id: product.id });
+      try {
+        const result = await deleteProduct(undefined, { id: product.id });
 
-      if (!result.ok) {
-        setError(result.message);
-        return;
+        if (!result.ok) {
+          setError(result.message);
+          return;
+        }
+
+        setProducts((current) =>
+          current.filter((item) => item.id !== product.id),
+        );
+        setSummaries((current) => {
+          const next = { ...current };
+          delete next[product.id];
+          return next;
+        });
+
+        if (editing?.id === product.id) {
+          setEditing(null);
+          setShowForm(false);
+        }
+
+        setStatus(`«${product.name}» se borró del catálogo.`);
+      } catch {
+        // A rejected action (offline, 503, deploy in progress) never returns a
+        // result: without this the user sees nothing and the row stays there.
+        setError("No pudimos borrar el producto. Revisá tu conexión e intentá de nuevo.");
       }
-
-      setProducts((current) =>
-        current.filter((item) => item.id !== product.id),
-      );
-      setSummaries((current) => {
-        const next = { ...current };
-        delete next[product.id];
-        return next;
-      });
-
-      if (editing?.id === product.id) {
-        setEditing(null);
-        setShowForm(false);
-      }
-
-      setStatus(`«${product.name}» se borró del catálogo.`);
     });
   };
 
