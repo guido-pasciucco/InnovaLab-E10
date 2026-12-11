@@ -29,23 +29,25 @@ export default async function SupplierPanelPage() {
       <SupplierNotices notices={notices} />
       <Card title={`Licitaciones (${tenders.length})`}>
         {tenders.length === 0 ? (
-          <p className="text-sm text-fg-muted">Todavía no hay licitaciones activas.</p>
+          <div className="rounded-2xl border border-border-default bg-surface-tint px-4 py-8 text-center">
+            <p className="text-sm text-fg-muted">Todavía no hay licitaciones activas.</p>
+          </div>
         ) : (
           <ul className="divide-y divide-border-default">
             {tenders.map((tender) => (
-              <li key={tender.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <li key={tender.id} className="flex flex-col gap-2 py-3 transition-colors hover:bg-surface-tint/70 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <Link
                     href={`/proveedor/licitaciones/${tender.id}`}
-                    className="text-base font-semibold text-brand-green-700 underline"
+                    className="rounded-md text-base font-semibold text-brand-green-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
                     Licitación N° {tender.number}
                   </Link>
-                  <p className="text-sm text-fg-muted">
+                  <p className="text-sm tabular-nums text-fg-muted">
                     {tender.ownerName} · Del {formatDateTime(tender.startsAt)} al {formatDateTime(tender.endsAt)}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 text-sm text-fg-muted">
+                <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
                   {roundLabel(tender.currentRound, tender.roundCount)}
                   <PhaseBadge phase={tender.phase} />
                 </div>

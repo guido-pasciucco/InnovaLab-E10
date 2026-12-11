@@ -23,7 +23,7 @@ export function SupplierRegistrationForm({ mode }: SupplierRegistrationFormProps
   const sentTo = mode === "signup" && state?.ok ? (state.data as { email: string }).email : null;
   if (sentTo) {
     return (
-      <div role="status" className="space-y-2 rounded-2xl bg-success-subtle p-4 text-sm text-fg">
+      <div role="status" className="space-y-2 rounded-2xl border border-success/20 bg-success-subtle p-4 text-sm text-fg">
         <p className="font-semibold">Revisá tu mail</p>
         <p>
           Te mandamos un enlace a <strong>{sentTo}</strong> para confirmar tu cuenta. Cuando lo abras, vas a quedar
@@ -51,13 +51,18 @@ export function SupplierRegistrationForm({ mode }: SupplierRegistrationFormProps
       />
       {mode === "signup" && (
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Mail" name="email" type="email" autoComplete="email" error={fieldErrors.email} required />
+          <TextField label="Correo electrónico" name="email" type="email" autoComplete="email" spellCheck={false} error={fieldErrors.email} required />
           <PasswordInput id="supplier-password" label="Contraseña" name="password" autoComplete="new-password" hint="Al menos 8 caracteres." error={fieldErrors.password} />
         </div>
       )}
       <div className="space-y-1">
         <label className="flex items-start gap-2 text-sm text-fg">
-          <input type="checkbox" name="acceptTerms" className="mt-1 size-4" aria-invalid={fieldErrors.acceptTerms ? true : undefined} />
+          <input
+            type="checkbox"
+            name="acceptTerms"
+            className="mt-1 size-4 rounded border-border-control accent-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            aria-invalid={fieldErrors.acceptTerms ? true : undefined}
+          />
           <span>
             Acepto los términos de uso. Los avisos de las licitaciones los vas a ver en tu panel de la aplicación: no
             mandamos mails ni mensajes por eso.
@@ -70,7 +75,7 @@ export function SupplierRegistrationForm({ mode }: SupplierRegistrationFormProps
         )}
       </div>
       <FormBanner message={formError} />
-      <PrimaryButton type="submit" disabled={pending}>
+      <PrimaryButton type="submit" disabled={pending} className="w-full sm:w-auto">
         {pending ? "Enviando…" : mode === "signup" ? "Crear cuenta de proveedor" : "Registrarme como proveedor"}
       </PrimaryButton>
     </form>

@@ -73,28 +73,28 @@ export default async function SupplierTenderPage({ params }: SupplierTenderPageP
       </Card>
 
       <Card title="Insumos" id="insumos">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="text-fg-muted">
-              <tr>
-                <th scope="col" className="py-2 pr-4 font-medium">Insumo</th>
-                <th scope="col" className="py-2 pr-4 font-medium">Cantidad</th>
-                <th scope="col" className="py-2 pr-4 font-medium">Precio de partida</th>
-                <th scope="col" className="py-2 font-medium">Precio objetivo vigente</th>
+        <div className="overflow-x-auto rounded-2xl border border-border-default">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-border-default bg-surface-tint text-xs font-semibold tracking-wide text-fg-muted uppercase">
+                <th scope="col" className="px-3 py-2.5">Insumo</th>
+                <th scope="col" className="px-3 py-2.5 text-right whitespace-nowrap">Cantidad</th>
+                <th scope="col" className="px-3 py-2.5 text-right whitespace-nowrap">Precio de partida</th>
+                <th scope="col" className="px-3 py-2.5 text-right whitespace-nowrap">Precio objetivo vigente</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-default">
               {tender.items.map((item) => (
-                <tr key={item.id} className="align-top">
-                  <td className="py-2 pr-4 text-fg">
+                <tr key={item.id} className="align-top transition-colors hover:bg-surface-tint/70">
+                  <td className="px-3 py-3 text-fg">
                     <span className="font-semibold">{item.supplyName}</span>
                     {item.specs && <span className="block text-fg-muted">{item.specs}</span>}
                   </td>
-                  <td className="py-2 pr-4 text-fg">
+                  <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums text-fg">
                     {formatQuantity(item.quantity)} {item.unit}
                   </td>
-                  <td className="py-2 pr-4 text-fg">{formatMoney(item.startingPrice)}</td>
-                  <td className="py-2 font-semibold text-brand-green-700">
+                  <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums text-fg">{formatMoney(item.startingPrice)}</td>
+                  <td className="px-3 py-3 text-right whitespace-nowrap font-semibold tabular-nums text-brand-green-700">
                     {item.currentTarget ? formatMoney(item.currentTarget) : "—"}
                   </td>
                 </tr>
@@ -122,7 +122,7 @@ export default async function SupplierTenderPage({ params }: SupplierTenderPageP
                   <p className="font-semibold text-fg">{item.supplyName}</p>
                   <ul className="text-fg-muted">
                     {item.myOffers.map((offer, index) => (
-                      <li key={index}>
+                      <li key={index} className="tabular-nums">
                         Ronda {offer.round}: {formatMoney(offer.unitPrice)} · {formatDateTime(offer.createdAt)}
                       </li>
                     ))}

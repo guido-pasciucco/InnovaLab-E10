@@ -31,11 +31,13 @@ export default async function SuppliersPage() {
     >
       <Card title={`Registro público (${suppliers.length})`} id="proveedores">
         {suppliers.length === 0 ? (
-          <p className="text-sm text-fg-muted">Todavía no hay proveedores registrados.</p>
+          <div className="rounded-2xl border border-border-default bg-surface-tint px-4 py-8 text-center">
+            <p className="text-sm text-fg-muted">Todavía no hay proveedores registrados.</p>
+          </div>
         ) : (
           <ul className="divide-y divide-border-default">
             {suppliers.map((supplier) => (
-              <li key={supplier.userId} className="py-3 text-sm">
+              <li key={supplier.userId} className="py-3 text-sm transition-colors hover:bg-surface-tint/70">
                 <p className="font-semibold text-fg">{supplier.businessName}</p>
                 <p className="text-fg-muted">
                   CUIT {formatCuit(supplier.cuit)} · {supplier.contactName} · {supplier.phone} · {supplier.email}
