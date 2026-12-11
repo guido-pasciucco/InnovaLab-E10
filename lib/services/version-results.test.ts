@@ -50,4 +50,47 @@ describe("deriveVersionResults", () => {
     expect(result.unitCost).toBe("100.00");
     expect(result.suggestedPrice).toBeNull();
   });
+
+  it("keeps the product markup in versions saved before presentations existed", () => {
+    const historical: ReconstructedBusinessState = {
+      ...state,
+      products: [
+        {
+          id: "pan",
+          fields: { name: "Pan", yieldQuantity: "10", markupPercent: "50" },
+        },
+      ],
+    };
+
+    const [result] = deriveVersionResults(historical);
+    expect(result.unitCost).toBe("100.00");
+    expect(result.suggestedPrice).toBe("150");
+  });
+
+  it("prefers the presentation markup when the version has presentations", () => {
+    const withPresentation: ReconstructedBusinessState = {
+      ...state,
+      products: [
+        {
+          id: "pan",
+          fields: { name: "Pan", yieldQuantity: "10", markupPercent: "50" },
+        },
+      ],
+      presentations: [
+        {
+          id: "pan-unit",
+          fields: {
+            productId: "pan",
+            name: "Unidad",
+            unitsPerPresentation: "1",
+            markupPercent: "20",
+          },
+        },
+      ],
+    };
+
+    const [result] = deriveVersionResults(withPresentation);
+    expect(result.unitCost).toBe("100.00");
+    expect(result.suggestedPrice).toBe("120");
+  });
 });

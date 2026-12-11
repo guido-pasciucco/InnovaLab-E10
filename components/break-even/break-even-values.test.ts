@@ -44,6 +44,7 @@ function result(overrides: Partial<BreakEven> = {}): BreakEven {
       closingContribution: "150000.00",
     },
     excluded: [],
+    skipped: [],
     hasNegativeContribution: false,
     ...overrides,
   };

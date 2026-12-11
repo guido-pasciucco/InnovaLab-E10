@@ -96,7 +96,8 @@ async function verify(client: postgres.Sql, url: string, hadHelp: boolean) {
     ["f", "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE", true],
     ["p", "PRIMARY KEY (user_id)", true],
   ]);
-  expect((await client`select relrowsecurity from pg_class where oid = 'public.help_usage'::regclass`)[0].relrowsecurity).toBe(true);
+  expect((await client`select relrowsecurity from pg_class where oid = 'public.help_usage'::regclass`)[0].relrowsecurity).toBe(false);
+  expect(await client`select polname from pg_policy where polrelid = 'public.help_usage'::regclass`).toEqual([]);
   for (const role of ["anon", "authenticated"]) {
     const [p] = await client`select
       has_table_privilege(${role}, 'public.help_usage', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') as table_grant,

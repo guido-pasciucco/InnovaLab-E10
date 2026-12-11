@@ -2,6 +2,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 
+import { presentations } from "@/lib/db/business/table";
+import { eq } from "drizzle-orm";
+
 import { createUser, deleteUser, type CreatedUser } from "../../tests/support/factories/user";
 import { loadTestEnv } from "../../tests/support/test-env";
 import type { VerifiedUserId } from "./auth";
@@ -10,6 +13,7 @@ import { addPeriodCostLineService } from "./business-cost";
 import { getPricingService, saveDefaultMarkupPercentService } from "./pricing";
 import { createProductService } from "./products";
 import { createSupplyService } from "./supplies";
+import { updatePresentationService } from "./presentations";
 
 // Integration tests of the break-even service with the real pricing service
 // (#246) against the local Supabase stack. deleteUser cascades the business,
@@ -60,16 +64,27 @@ async function makeUser(): Promise<CreatedUser> {
 
 async function makeProduct(user: CreatedUser, name: string, capacity: number) {
   const supply = await createSupplyService(user.id, flour, db);
-  return createProductService(
+  const product = await createProductService(
     user.id,
     {
       name,
-      monthlyCapacity: capacity,
       yieldQuantity: "12",
       recipe: [{ supplyId: supply.id, quantity: "250", unit: "g" }],
     },
     db,
   );
+  const [presentation] = await db
+    .select()
+    .from(presentations)
+    .where(eq(presentations.productId, product.id));
+  await updatePresentationService(user.id, presentation!.id, {
+    name: "Unidad",
+    unitsPerPresentation: "1",
+    monthlyCapacity: capacity,
+    packaging: [],
+  }, db);
+
+  return product;
 }
 
 function breakEvenOf(userId: VerifiedUserId) {

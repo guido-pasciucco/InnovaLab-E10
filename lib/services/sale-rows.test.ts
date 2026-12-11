@@ -6,9 +6,6 @@ function product(overrides: Partial<SaleRowProduct> = {}): SaleRowProduct {
   return {
     productId: "alfajor",
     productName: "Alfajor",
-    productCapacity: 999,
-    productMarkupPercent: "80.00",
-    baseVariableUnit: "100",
     variableUnavailableCode: null,
     presentations: [],
     ...overrides,
@@ -16,8 +13,8 @@ function product(overrides: Partial<SaleRowProduct> = {}): SaleRowProduct {
 }
 
 describe("buildSaleRows", () => {
-  it("turns each presentation into its own row and ignores the product capacity", () => {
-    const rows = buildSaleRows([
+  it("turns each presentation into its own row and uses the presentation capacity", () => {
+    const { rows, skipped } = buildSaleRows([
       product({
         presentations: [
           {
@@ -38,6 +35,7 @@ describe("buildSaleRows", () => {
       }),
     ]);
 
+    expect(skipped).toEqual([]);
     expect(rows).toEqual([
       {
         rowId: "unit",
@@ -64,35 +62,35 @@ describe("buildSaleRows", () => {
     ]);
   });
 
-  it("keeps a product without presentations as one row", () => {
-    const rows = buildSaleRows([
+  // #340 agreed with @alelex10: skip and tell, never fail the read, because one
+  // orphan product would take down every screen that reads this list.
+  it("skips a product without presentations and reports it instead of throwing", () => {
+    const { rows, skipped } = buildSaleRows([
+      product({ presentations: [] }),
       product({
-        productId: "budin",
-        productName: "Budín",
-        productCapacity: 20,
-        productMarkupPercent: "30.00",
-        baseVariableUnit: "500",
+        productId: "factura",
+        productName: "Factura",
+        presentations: [
+          { id: "unit", name: "Unidad", capacity: 10, markupPercent: null, variableUnit: "5" },
+        ],
       }),
     ]);
 
-    expect(rows).toEqual([
-      expect.objectContaining({
-        rowId: "budin",
-        presentationId: null,
-        name: "Budín",
-        capacity: 20,
-        ownMarkupPercent: "30.00",
-        variableUnit: "500",
-        editHref: "/products",
-      }),
+    expect(rows.map((row) => row.name)).toEqual(["Factura · Unidad"]);
+    expect(skipped).toEqual([
+      {
+        productId: "alfajor",
+        productName: "Alfajor",
+        notice:
+          "El producto Alfajor no tiene presentaciones y no se incluyó en el cálculo. Agregale una presentación.",
+      },
     ]);
   });
 
   it("keeps a presentation that has no capacity yet", () => {
-    const rows = buildSaleRows([
+    const { rows } = buildSaleRows([
       product({
         variableUnavailableCode: "MISSING_YIELD",
-        baseVariableUnit: null,
         presentations: [
           {
             id: "box",

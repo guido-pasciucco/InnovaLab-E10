@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/auth/require-user";
-import { listPresentationNamesByProductService } from "@/lib/services/presentations";
+import { listPresentationSummariesByProductService } from "@/lib/services/presentations";
 import { listProductsService } from "@/lib/services/products";
 import { ProductsCatalog } from "@/components/products/products-catalog";
 
@@ -8,9 +8,9 @@ import { ProductsCatalog } from "@/components/products/products-catalog";
 // optimistic list while it stays on this screen.
 export default async function ProductsPage() {
   const user = await requireUser();
-  const [products, presentationNames] = await Promise.all([
+  const [products, presentationSummaries] = await Promise.all([
     listProductsService(user.id),
-    listPresentationNamesByProductService(user.id),
+    listPresentationSummariesByProductService(user.id),
   ]);
 
   return (
@@ -27,7 +27,7 @@ export default async function ProductsPage() {
 
         <ProductsCatalog
           initialProducts={products}
-          presentationNames={presentationNames}
+          presentationSummaries={presentationSummaries}
         />
       </div>
     </main>

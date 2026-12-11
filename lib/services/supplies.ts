@@ -18,35 +18,26 @@ import {
 } from "@/lib/db/supplies/validation";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 import { AppError } from "@/lib/errors/app-error";
-import { getSupplyUnit, getSupplyUnitFamily } from "@/lib/schemas/supplies/units";
+import {
+  getSupplyUnit,
+  getSupplyUnitFamily,
+} from "@/lib/schemas/supplies/units";
 import type { VerifiedUserId } from "@/lib/services/auth";
 import { recordChanges } from "./change-log";
 import { getOrCreateDefaultBusiness } from "./calculations";
 import { isSupplyUsedByPresentation } from "./presentations";
 import { suppliesOwnedBy } from "./supply-ownership";
 
-// Supply catalog persistence (ADR 0005: the catalog lives server-side only).
+// Supply catalog persistence (the catalog lives server-side only).
 // Input is validated with the server gate from lib/db, never with the client
 // form contract. Owner scoping: every query and write filters by the caller's
-// userId (VerifiedUserId, ADR 03). The service throws (ZodError, AppError);
+// userId (VerifiedUserId). The service throws (ZodError, AppError);
 // doors translate. No try/catch.
 
 // The gate already rejected units outside the catalog; this stores the
 // canonical spelling ("kilo" → "kg").
 function canonicalPurchaseUnit(purchaseUnit: string): string {
   return getSupplyUnit(purchaseUnit)?.value ?? purchaseUnit;
-}
-
-export async function listSuppliesService(
-  userId: VerifiedUserId,
-  db: Db = getDrizzleClient(),
-): Promise<SupplyRow[]> {
-  const rows = await db
-    .select()
-    .from(supplies)
-    .where(suppliesOwnedBy(userId))
-    .orderBy(supplies.createdAt, supplies.id);
-  return rows;
 }
 
 export async function createSupplyService(

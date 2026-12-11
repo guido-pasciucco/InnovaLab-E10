@@ -23,8 +23,8 @@ Alcance: costos, precios y punto de equilibrio de productos físicos. **No** cub
 | **Producto** | Algo que el negocio fabrica y vende. Tiene nombre, una receta y un rendimiento. |
 | **Receta** | Lista de renglones: cada renglón es un insumo del catálogo + cantidad usada + unidad. Un producto puede existir sin receta; en ese caso no tiene costo variable. |
 | **Rendimiento** | Cuántas unidades vendibles se obtienen de una ejecución completa de la receta. Es un solo valor para toda la receta. Debe ser un entero mayor que cero. |
-| **Presentación** | La forma concreta en que se vende un producto ("una unidad", "caja x6", "pack x12"). Es la **unidad de costeo**: todos los resultados se expresan por presentación, no por unidad de medida de insumo. Si el producto no tiene presentaciones, la unidad de venta es el producto en su unidad base. |
-| **Capacidad mensual** | Cuántas unidades de ese producto/presentación el negocio planea fabricar en el mes. Es la "producción planeada", no producción real. Entero ≥ 0; vacía o 0 significa "no cargada". |
+| **Presentación** | La forma concreta en que se vende un producto ("una unidad", "caja x6", "pack x12"). Es la **unidad de costeo**: todos los resultados se expresan por presentación, no por unidad de medida de insumo. Todo producto tiene al menos una (#340): al crearlo se genera la `Unidad` y no se puede borrar la última. |
+| **Capacidad mensual** | Cuántas **presentaciones** de ese producto el negocio planea fabricar en el mes. Es la "producción planeada", no producción real. Vive **solo en la presentación** (#340), no en el producto. Entero ≥ 0; vacía o 0 significa "no cargada". |
 | **Gasto del período** | Costo fijo e indirecto del mes (alquiler, servicios, sueldos, trabajo propio del emprendedor). Se carga una sola vez por negocio, no por producto. |
 | **Costo variable unitario (CVU)** | Lo que cuesta fabricar una unidad de venta, considerando solo insumos y packaging. Excluye los gastos del período. |
 | **Costo total unitario** | CVU + la porción de gastos del mes que le toca absorber a esa unidad. |
@@ -73,7 +73,7 @@ Reglas derivadas:
 
 - Nombre obligatorio. Un producto puede guardarse **sin receta**: simplemente no tiene costo variable hasta que se la cargue.
 - **Rendimiento**: entero > 0, un solo valor para toda la receta. Todas las cantidades de la receta se cargan para ese rendimiento ("con esta receta obtengo N unidades").
-- **Capacidad mensual**: opcional, entero ≥ 0. Vacía y 0 significan lo mismo: "todavía no lo definí". No es producción real ni un plan separado: es la respuesta a "¿cuántas pensás fabricar este mes?".
+- **Capacidad mensual**: opcional, entero ≥ 0. Vacía y 0 significan lo mismo: "todavía no lo definí". No es producción real ni un plan separado: es la respuesta a "¿cuántas pensás fabricar este mes?". **Desde #340 no es un dato del producto**: se carga en cada presentación, y el producto no tiene campo de capacidad.
 
 ### Receta
 
@@ -88,7 +88,7 @@ Reglas derivadas:
 - **Unidades por presentación**: entero > 0 (ej.: "caja x6" = 6). No se admiten fracciones.
 - **Packaging opcional**: lista de ítems del catálogo tipo packaging, cada uno con cantidad (> 0) y unidad de la misma familia del packaging. Un mismo packaging no puede repetirse dentro de una presentación.
 - Cada presentación tiene **su propia capacidad mensual** y **su propio recargo** (ver §7 y §8).
-- **Regla de capacidad:** si el producto tiene presentaciones, la capacidad y el recargo se cargan **por presentación**; los del producto dejan de participar en costos, precios y equilibrio. Si no tiene presentaciones, la fila que se costea es el producto mismo en su unidad base, con la capacidad y el recargo del producto.
+- **Regla de capacidad (#340):** la capacidad y el recargo se cargan **por presentación** y es lo único que participa en costos, precios y equilibrio. Todo producto tiene al menos una presentación (se genera `Unidad` al crearlo), así que no hay fila de producto suelta. Si aun así un producto quedara sin presentaciones, se saltea del cálculo con un aviso en pantalla, nunca rompe la pantalla.
 - En las vistas de costo, precio y equilibrio **cada presentación es una fila independiente** ("Producto · Caja x6").
 
 ## 6. Cálculo del costo variable
@@ -147,7 +147,7 @@ margen real     = ganancia ÷ precio sugerido
 ```
 
 - El usuario carga un **recargo** (markup), no un margen. El margen real se calcula y se informa aparte: con costo $7.000 y recargo 30 %, el precio es $9.100 y el margen real es 23,08 %.
-- **Recargo por defecto del negocio + override por fila:** existe un recargo por defecto que aplica a todas las filas de venta. Cada fila (presentación, o producto sin presentaciones) puede tener un recargo propio que lo pisa; puede volver al del negocio borrando el propio. Motivo: cada producto compite en un mercado distinto.
+- **Recargo por defecto del negocio + override por fila:** existe un recargo por defecto que aplica a todas las filas de venta. Cada fila (una presentación) puede tener un recargo propio que lo pisa; puede volver al del negocio borrando el propio. Motivo: cada producto compite en un mercado distinto.
 - Solo se guarda el **porcentaje** del recargo. El precio, la ganancia y el margen real **no se guardan**: se derivan en cada lectura del costo total vigente. Cambiar el precio de un insumo, un packaging, una capacidad o un gasto del mes cambia el precio sugerido sin guardar nada más.
 - Reglas del recargo: número > 0 (cero o negativo dejaría el precio igual o por debajo del costo y se rechaza), hasta **1000 %**, hasta 2 decimales.
 - Filas sin costo total o sin recargo aplicable muestran "No disponible" con el motivo, nunca un precio inventado.

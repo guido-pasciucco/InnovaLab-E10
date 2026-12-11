@@ -16,7 +16,7 @@ Los servicios **lanzan** errores; las puertas (Route Handlers y Server Actions) 
 3. Envolvé la puerta:
    - Ruta: `export const POST = handleRouteErrors(async (req) => { ... })`
    - Action: `export const miAction = handleActionErrors(async (prev, data) => miServicio(...))`
-4. Testeá el servicio verificando que lanza el código correcto (ver `lib/services/auth.test.ts`, la sección [Tests](#tests) y la guía compartida [`../../TEST.md`](../../TEST.md)).
+4. Testeá el servicio verificando que lanza el código correcto (ver la sección [Tests](#tests) y la guía compartida [`../../TEST.md`](../../TEST.md)).
 
 ## Cómo viaja un error
 

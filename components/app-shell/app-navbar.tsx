@@ -5,10 +5,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { navSections, sectionFromPathname } from "./nav-sections";
+import { SessionControls } from "./session-controls";
 
 // Section menu (catalog, tenders, and the chat tab when its flag is on).
 // The sidebar lists the pages of the section chosen here.
-export function AppNavbar({ chatDatosEnabled }: { chatDatosEnabled: boolean }) {
+export function AppNavbar({ chatDatosEnabled, userName, userEmail }: {
+  chatDatosEnabled: boolean;
+  userName: string;
+  userEmail: string;
+}) {
   const pathname = usePathname();
   const sections = navSections({ chatDatosEnabled });
   const current = sectionFromPathname(pathname, sections);
@@ -37,6 +42,7 @@ export function AppNavbar({ chatDatosEnabled }: { chatDatosEnabled: boolean }) {
           })}
         </ul>
       </nav>
+      <SessionControls userName={userName} userEmail={userEmail} className="hidden md:flex" />
     </header>
   );
 }

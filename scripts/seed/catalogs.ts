@@ -20,7 +20,6 @@ const pasteleria: SeedCatalog = {
   products: [
     {
       name: "Alfajores de maicena",
-      monthlyCapacity: 480,
       yieldQuantity: "24",
       recipe: [
         { supply: "Harina 000", quantity: "500", unit: "g" },
@@ -33,11 +32,13 @@ const pasteleria: SeedCatalog = {
         {
           name: "Unidad",
           unitsPerPresentation: "1",
+          monthlyCapacity: 240,
           packaging: [{ supply: "Bolsa kraft", quantity: "1", unit: "unidad" }],
         },
         {
           name: "Caja x6",
           unitsPerPresentation: "6",
+          monthlyCapacity: 20,
           packaging: [
             { supply: "Caja de cartón", quantity: "1", unit: "unidad" },
             { supply: "Etiqueta", quantity: "1", unit: "unidad" },
@@ -47,6 +48,7 @@ const pasteleria: SeedCatalog = {
         {
           name: "Caja x12",
           unitsPerPresentation: "12",
+          monthlyCapacity: 10,
           packaging: [
             { supply: "Caja de cartón", quantity: "1", unit: "unidad" },
             { supply: "Etiqueta", quantity: "2", unit: "unidad" },
@@ -57,7 +59,6 @@ const pasteleria: SeedCatalog = {
     },
     {
       name: "Budín de vainilla",
-      monthlyCapacity: 60,
       yieldQuantity: "1",
       recipe: [
         { supply: "Harina 000", quantity: "300", unit: "g" },
@@ -69,6 +70,7 @@ const pasteleria: SeedCatalog = {
         {
           name: "Unidad",
           unitsPerPresentation: "1",
+          monthlyCapacity: 60,
           packaging: [
             { supply: "Bolsa kraft", quantity: "1", unit: "unidad" },
             { supply: "Etiqueta", quantity: "1", unit: "unidad" },
@@ -111,7 +113,6 @@ const panaderia: SeedCatalog = {
   products: [
     {
       name: "Pan lactal de avena",
-      monthlyCapacity: 96,
       yieldQuantity: "6",
       recipe: [
         { supply: "Harina", quantity: "1800", unit: "g" },
@@ -126,13 +127,13 @@ const panaderia: SeedCatalog = {
         {
           name: "1 unidad",
           unitsPerPresentation: "1",
+          monthlyCapacity: 96,
           packaging: [{ supply: "Bolsas plásticas pan lactal", quantity: "1", unit: "unidad" }],
         },
       ],
     },
     {
       name: "Pan de hamburguesas",
-      monthlyCapacity: 690,
       yieldQuantity: "15",
       recipe: [
         { supply: "Harina", quantity: "1100", unit: "g" },
@@ -146,23 +147,25 @@ const panaderia: SeedCatalog = {
         {
           name: "Bolsa x 4",
           unitsPerPresentation: "4",
+          monthlyCapacity: 60,
           packaging: [{ supply: "Bolsas panes hamburguesa x 4", quantity: "1", unit: "unidad" }],
         },
         {
           name: "Bolsa x 6",
           unitsPerPresentation: "6",
+          monthlyCapacity: 40,
           packaging: [{ supply: "Bolsas panes de hamburguesa x 6", quantity: "1", unit: "unidad" }],
         },
         {
           name: "Bolsa x 15",
           unitsPerPresentation: "15",
+          monthlyCapacity: 14,
           packaging: [{ supply: "Bolsas panes de hamburguesa x 15", quantity: "1", unit: "unidad" }],
         },
       ],
     },
     {
       name: "Focaccia",
-      monthlyCapacity: 50,
       yieldQuantity: "8",
       recipe: [
         { supply: "Harina", quantity: "1000", unit: "g" },
@@ -175,6 +178,7 @@ const panaderia: SeedCatalog = {
         {
           name: "Focaccia",
           unitsPerPresentation: "1",
+          monthlyCapacity: 50,
           packaging: [{ supply: "Bolsa cristal 20x25", quantity: "1", unit: "unidad" }],
         },
       ],
@@ -209,7 +213,6 @@ const cafeteria: SeedCatalog = {
   products: [
     {
       name: "Café con leche",
-      monthlyCapacity: 600,
       yieldQuantity: "20",
       recipe: [
         { supply: "Café en grano", quantity: "200", unit: "g" },
@@ -220,6 +223,7 @@ const cafeteria: SeedCatalog = {
         {
           name: "Vaso 300 ml",
           unitsPerPresentation: "1",
+          monthlyCapacity: 600,
           packaging: [
             { supply: "Vaso descartable 300 ml", quantity: "1", unit: "unidad" },
             { supply: "Servilleta", quantity: "1", unit: "unidad" },
@@ -229,7 +233,6 @@ const cafeteria: SeedCatalog = {
     },
     {
       name: "Torta de chocolate",
-      monthlyCapacity: 30,
       yieldQuantity: "1",
       recipe: [
         { supply: "Harina 000", quantity: "300", unit: "g" },
@@ -242,6 +245,7 @@ const cafeteria: SeedCatalog = {
         {
           name: "Caja x1",
           unitsPerPresentation: "1",
+          monthlyCapacity: 30,
           packaging: [{ supply: "Caja para torta", quantity: "1", unit: "unidad" }],
         },
       ],
@@ -267,7 +271,6 @@ const jugueria: SeedCatalog = {
   products: [
     {
       name: "Jugo de naranja natural",
-      monthlyCapacity: 300,
       yieldQuantity: "20",
       recipe: [
         { supply: "Naranjas", quantity: "4", unit: "kg" },
@@ -278,18 +281,19 @@ const jugueria: SeedCatalog = {
         {
           name: "Vaso 300 ml",
           unitsPerPresentation: "1",
+          monthlyCapacity: 150,
           packaging: [{ supply: "Vaso descartable 300 ml", quantity: "1", unit: "unidad" }],
         },
         {
           name: "Botella 500 ml",
           unitsPerPresentation: "1",
+          monthlyCapacity: 150,
           packaging: [{ supply: "Botella plástica 500 ml", quantity: "1", unit: "unidad" }],
         },
       ],
     },
     {
       name: "Jugo mixto",
-      monthlyCapacity: 200,
       yieldQuantity: "20",
       recipe: [
         { supply: "Naranjas", quantity: "2", unit: "kg" },
@@ -301,6 +305,7 @@ const jugueria: SeedCatalog = {
         {
           name: "Vaso 300 ml",
           unitsPerPresentation: "1",
+          monthlyCapacity: 200,
           packaging: [{ supply: "Vaso descartable 300 ml", quantity: "1", unit: "unidad" }],
         },
       ],

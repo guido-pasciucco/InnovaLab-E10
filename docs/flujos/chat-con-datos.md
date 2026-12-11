@@ -6,7 +6,7 @@ Búsqueda sobre la documentación del producto y acceso de solo lectura a los da
 
 ### Qué hay
 
-- La tabla `knowledge_chunks` guarda fragmentos de `docs/producto` con un vector de 1024 dimensiones.
+- La tabla `knowledge_chunks` guarda fragmentos de `docs/producto/agente` con un vector de 1024 dimensiones. El glosario de desarrollo que está en el resto de `docs/producto` no se indexa: la ingesta lo saca si todavía estaba.
 - Los documentos son globales: no tienen dueño.
 - La ingesta se corre aparte de las migraciones. Volver a correrla no vuelve a calcular los fragmentos que no cambiaron.
 
@@ -54,14 +54,24 @@ Las vistas llevan `security_barrier`, para que una función escrita por el model
 
 | Vista | Qué contiene |
 | --- | --- |
-| `analyst.products` | Productos, capacidad mensual y costo variable |
+| `analyst.products` | Productos (nombre, rendimiento y recargo propio); la capacidad mensual vive en `analyst.presentations` |
 | `analyst.supplies` | Insumos y envases, con precio y unidades de compra |
 | `analyst.recipe_lines` | Recetas: un renglón por insumo de cada producto |
 | `analyst.business_expenses` | Gastos del negocio por mes (`AAAA-MM`) |
-| `analyst.presentations` | Formas de vender cada producto y cuántas unidades entran |
+| `analyst.presentations` | Formas de vender cada producto, unidades, capacidad mensual y recargo propio |
 | `analyst.presentation_packaging` | Envase de cada presentación |
+| `analyst.business` | Nombre del negocio y recargo por defecto |
+| `analyst.tenders` | Licitaciones publicadas: rondas, baja y fechas |
+| `analyst.tender_items` | Insumos pedidos, con el precio de referencia del emprendedor |
+| `analyst.tender_negotiations` | Pedidos de negociación a un proveedor, solo con el nombre comercial |
+| `analyst.tender_offers` | Ofertas. La vigente de un proveedor para un insumo es la de fecha más reciente |
+| `analyst.tender_awards` | Adjudicaciones. La vigente de un insumo es la de fecha más reciente |
+| `analyst.purchase_orders` | Órdenes de compra emitidas |
+| `analyst.purchase_order_lines` | Renglones de esas órdenes |
+| `analyst.tender_drafts` | Condiciones del borrador sin publicar |
+| `analyst.tender_draft_items` | Insumos guardados en ese borrador |
 
-Fuera de las vistas: licitaciones, proveedores, órdenes de compra, `profiles` y las notas de texto libre de los gastos. Cálculos, escenarios, precio sugerido y punto de equilibrio no tienen tabla en el esquema vigente: el agente no puede consultarlos. El recargo sí se guarda (`businesses.default_markup_percent` y `products.markup_percent`), pero las vistas no lo exponen. Las pantallas Precios y Equilibrio calculan el precio y el equilibrio en cada lectura y no los guardan. Cada vista y cada columna tienen un comentario en español: es lo que el modelo lee para interpretar los datos, así que se revisa como documentación.
+Fuera de las vistas: `profiles`, las notas de texto libre de los gastos, el directorio completo de proveedores y los datos de contacto. El precio sugerido y el punto de equilibrio no tienen tabla: la herramienta `get_break_even` llama al mismo servicio que la pantalla `/equilibrio` y devuelve el cálculo del catálogo de hoy. No hay cierre de mes. Cada vista y cada columna tienen un comentario en español: es lo que el modelo lee para interpretar los datos, así que se revisa como documentación.
 
 ### Regla para el equipo
 
@@ -84,14 +94,14 @@ Antes de borrar o cambiar el tipo de una de esas columnas, recreá la vista en l
 | Se permite | Se rechaza |
 | --- | --- |
 | Una sola sentencia `SELECT` o `WITH ... SELECT`, con `UNION`, `JOIN`, subconsultas y ventanas | Dos o más sentencias en un mismo texto, y toda sentencia que no sea un `SELECT`: por ejemplo `INSERT`, `UPDATE`, `DELETE`, `DROP`, `TRUNCATE`, `CREATE`, `SET`, `COPY`, `EXPLAIN` y `DO`. También un `DELETE` escondido dentro de un `WITH` |
-| Las 6 vistas de `analyst`, con o sin el prefijo `analyst.` | Cualquier otra relación: `pg_catalog`, `information_schema`, `public`, `auth`, `extensions` |
+| Las vistas de `analyst` listadas en `lib/analyst/views.ts`, con o sin el prefijo `analyst.` | Cualquier otra relación: `pg_catalog`, `information_schema`, `public`, `auth`, `extensions` |
 | Agregados, redondeo, fechas, texto y ventanas (lista en `sql-guard.ts`) | `set_config`, `current_setting`, `pg_sleep`, `pg_read_file`, funciones en `FROM` (`generate_series`, `dblink`) y toda función fuera de la lista |
 | Conversiones a números, texto, fechas e intervalos | `regclass`, `regproc`, arreglos, `current_user`, `session_user` |
 | Operadores aritméticos, de comparación, `LIKE` y `BETWEEN` | `WITH RECURSIVE`, `SELECT INTO`, `FOR UPDATE`, parámetros (`$1`), operadores con esquema |
 
 Las razones del rechazo están escritas en español y para el modelo: dicen qué cambiar, por ejemplo qué vistas existen.
 
-Un nombre sin esquema solo se acepta si es una de las 6 vistas o un `WITH` definido en el mismo alcance. Esto importa: con `search_path = analyst`, Postgres busca primero en `pg_catalog`, así que `select * from pg_roles` llegaría al catálogo si el validador no lo frenara.
+Un nombre sin esquema solo se acepta si es una de las vistas de `lib/analyst/views.ts` o un `WITH` definido en el mismo alcance. Esto importa: con `search_path = analyst`, Postgres busca primero en `pg_catalog`, así que `select * from pg_roles` llegaría al catálogo si el validador no lo frenara.
 
 Devuelve el SQL sin el `;` final, listo para que el ejecutor lo envuelva como `SELECT * FROM (...) LIMIT n`. Las posiciones que da el parser son en **bytes**; el validador lo tiene en cuenta para que las tildes y la `ñ` no corten la consulta. El ejecutor debe poner un salto de línea antes del paréntesis de cierre, para que un comentario `--` al final no se lo coma.
 

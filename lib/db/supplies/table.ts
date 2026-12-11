@@ -53,6 +53,10 @@ export const supplies = pgTable("supplies", {
   check("supplies_purchase_quantity_positive", sql`${table.purchaseQuantity} > 0`),
   check("supplies_kind_valid", sql`${table.kind} in ('supply', 'packaging')`),
   index("supplies_business_id_idx").on(table.businessId),
+  // Paginated reads scope by the owning business and order by (created_at,
+  // id). The composite index covers both so offset/limit does not sort the
+  // whole table.
+  index("supplies_business_created_idx").on(table.businessId, table.createdAt, table.id),
 ]);
 
 // Single source of truth: row types are inferred from the table definitions,

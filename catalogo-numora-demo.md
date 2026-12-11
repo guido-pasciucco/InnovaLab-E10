@@ -123,7 +123,7 @@
 
 - **Publicada**: 22/11/2026, 15:49 hs · **Cerró**: 23/11/2026, 15:49 hs
 - **Términos**: 4 rondas de 6 horas · baja del precio objetivo 5 % por ronda
-- **Proveedor invitado**: carniceria (CUIT 20-94274172-4 · Alejandro Verduguez Vidal)
+- **Proveedor que ofertó**: carniceria (CUIT 20-94274172-4 · Alejandro Verduguez Vidal)
 
 **Insumos** (precio de partida = precio por unidad mínima del catálogo):
 
@@ -149,7 +149,7 @@
 
 - **Publicada**: 30/11/2026, 14:39 hs · **Cierra**: 01/12/2026, 14:39 hs
 - **Términos**: 2 rondas de 12 horas · baja del precio objetivo 10 % por ronda
-- **Proveedor invitado**: carniceria (mismo proveedor de la licitación N° 1)
+- **Proveedor registrado**: carniceria (mismo proveedor de la licitación N° 1); todavía no ofertó
 
 **Insumos**:
 
