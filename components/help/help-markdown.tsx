@@ -108,10 +108,6 @@ const WRAPPING_QUOTES = /^[\s«»"“”'‘’]+|[\s«»"“”'‘’]+$/g;
 // label (optionally wrapped in quotes): **Chateá con tus datos**,
 // *Chateá con tus datos*, «Chateá con tus datos». The model supplies no URL;
 // only the fixed internal route may ever become a link.
-function isChatDatosLabel(value: string): boolean {
-  return value.replace(WRAPPING_QUOTES, "") === CHAT_DATOS_LABEL;
-}
-
 function chatDatosNode(key: string, chatDatosEnabled: boolean): ReactNode {
   if (!chatDatosEnabled) return CHAT_DATOS_LABEL;
   return (
@@ -123,6 +119,22 @@ function chatDatosNode(key: string, chatDatosEnabled: boolean): ReactNode {
       {CHAT_DATOS_LABEL}
     </Link>
   );
+}
+
+function formattedChatDatosLabel(
+  value: string,
+  key: string,
+  chatDatosEnabled: boolean,
+): ReactNode | null {
+  if (value.replace(WRAPPING_QUOTES, "") !== CHAT_DATOS_LABEL) return null;
+
+  const labelStart = value.indexOf(CHAT_DATOS_LABEL);
+  const labelEnd = labelStart + CHAT_DATOS_LABEL.length;
+  return [
+    value.slice(0, labelStart),
+    chatDatosNode(key, chatDatosEnabled),
+    value.slice(labelEnd),
+  ];
 }
 
 function renderInline(text: string, keyPrefix: string, chatDatosEnabled: boolean): ReactNode[] {
@@ -154,9 +166,7 @@ function renderInline(text: string, keyPrefix: string, chatDatosEnabled: boolean
       // inside **…** and *…* instead of rendering as a plain <strong>/<em>.
       const isBold = token.startsWith("**");
       const inner = isBold ? token.slice(2, -2) : token.slice(1, -1);
-      const label = isChatDatosLabel(inner)
-        ? chatDatosNode(key, chatDatosEnabled)
-        : inner;
+      const label = formattedChatDatosLabel(inner, key, chatDatosEnabled) ?? inner;
       nodes.push(
         isBold ? (
           <strong key={key}>{label}</strong>

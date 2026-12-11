@@ -1,11 +1,12 @@
-﻿import { expect, test } from "../fixtures";
+import { isHelpConfigurationValid } from "@/lib/help/config-validation";
+import { expect, test } from "../fixtures";
 
 const LAUNCHER_NAME = "Abrir ayuda de Mora";
 const PUBLIC_ROUTES = ["/", "/login", "/signup", "/reset-password"] as const;
 
-// The standard CI environment leaves Mora disabled.
-// When explicitly enabled, a missing launcher must fail the test.
-const helpExpected = process.env.HELP_ENABLED === "true";
+// Production builds ignore preview. The expectation uses the same pure
+// validation as the server without importing its server-only module.
+const helpExpected = isHelpConfigurationValid(process.env);
 
 for (const viewport of [
   { name: "desktop", width: 1440, height: 900 },

@@ -70,7 +70,7 @@ No sumar alquileres u otros gastos indirectos en este cálculo. No mostrar un ce
 
 ## Producción mensual (P13)
 
-La capacidad mensual indica **cuántas unidades de una presentación se planea fabricar**, no cuántas se vendieron. Se carga exclusivamente en cada presentación desde **Productos > Presentaciones**. Al crear un producto, Numora genera automáticamente la presentación **Unidad**. En **Catálogo** se muestra además la capacidad física total del producto —la suma de la capacidad de cada presentación multiplicada por las unidades que contiene—; no confundir ese total con las capacidades por presentación que usan el reparto y el equilibrio.
+La capacidad mensual indica **cuántas unidades de una presentación se planea fabricar**, no cuántas se vendieron. Se carga exclusivamente en cada presentación desde **Productos > Presentaciones**. Al crear un producto, Numora genera automáticamente la presentación **Unidad**. En **Catálogo**, la columna **«Capacidad mensual»** muestra la capacidad física total del producto: suma la capacidad de cada presentación multiplicada por las unidades que contiene. El total es parcial cuando falta cargar alguna capacidad y Numora informa cuántas presentaciones están pendientes; no confundirlo con las capacidades por presentación que usan el reparto y el equilibrio.
 
 ## Gastos generales y distribución (P14–P15)
 
@@ -117,7 +117,7 @@ La pantalla **Punto de Equilibrio** muestra el resumen del mes —Gastos del mes
 
 ## Chateá con tus datos
 
-Mora puede orientar a la persona hacia Chateá con tus datos cuando la consulta requiere analizar información de su cuenta y esa función está disponible. El agente es de solo lectura: consulta vistas SQL de la base del usuario, calcula precio sugerido y punto de equilibrio en vivo sobre el catálogo vigente y usa la base de conocimiento del producto. Mora no consulta esos datos: quien los analiza es Chateá con tus datos, y así debe decirlo (nunca «te muestro tus números» ni «hacelo conmigo»).
+Chateá con tus datos es el agente de solo lectura que analiza información de la cuenta: consulta vistas SQL de la base del usuario, calcula precio sugerido y punto de equilibrio en vivo sobre el catálogo vigente y usa la base de conocimiento del producto. Mora no consulta esos datos: quien los analiza es Chateá con tus datos, y así debe decirlo (nunca «te muestro tus números» ni «hacelo conmigo»). La disponibilidad para cada persona se define dinámicamente fuera de este corpus.
 
 Capacidades disponibles:
 - Productos: cantidad, nombre, rendimiento y costo variable. La vista de productos ya no contiene la capacidad mensual; el recargo histórico del producto no es el override vigente de Precios.
@@ -131,10 +131,9 @@ Capacidades disponibles:
 
 Limitaciones actuales:
 - No cubre históricos que dependan de funcionalidades aún no implementadas, como cerrar cálculo.
-- La disponibilidad depende de que la función esté habilitada en la aplicación.
 
 ## Advertencias editoriales y validación pendiente
 
 - **Por validar en código/despliegue:** estado exacto P00–P18 y estructura actual de menú.
-- **Por validar funcionalmente:** equivalencias automáticas en P09 y modalidad final de P13.
+- **Por validar funcionalmente:** equivalencias automáticas en P09.
 - Esta guía contiene **resúmenes para ayuda al usuario**, no es una copia fiel ni reemplazo del documento UX/UI original.

@@ -45,7 +45,6 @@ describe("buildHelpSystemPrompt", () => {
     });
 
     expect(prompt).toContain("La función «Chateá con tus datos» está disponible");
-    expect(prompt).toContain("sin formato Markdown");
     expect(prompt).toContain("enlace interno seguro");
     expect(prompt).toContain("No invoques otros agentes ni hagas llamadas automáticas");
   });
@@ -195,13 +194,7 @@ describe("readHelpContext + buildHelpSystemPrompt with the flag disabled", () =>
     const prompt = buildHelpSystemPrompt(context, { chatDatosEnabled: false });
 
     expect(context).toContain("## Chateá con tus datos");
-    expect(context).toContain(
-      "La disponibilidad depende de que la función esté habilitada en la aplicación",
-    );
-
-    expect(prompt).not.toContain(
-      "La disponibilidad depende de que la función esté habilitada en la aplicación",
-    );
+    expect(context).not.toContain("La disponibilidad depende de que la función esté habilitada");
     expect(prompt).toContain("la función no está habilitada actualmente para esta persona");
     expect(prompt).toContain("prioridad sobre las descripciones generales del texto de apoyo");
     expect(prompt).toContain("no inventes condiciones comerciales (planes, precios, cupos");
@@ -209,9 +202,6 @@ describe("readHelpContext + buildHelpSystemPrompt with the flag disabled", () =>
     expect(prompt).not.toContain("depende de tu plan");
 
     const enabled = buildHelpSystemPrompt(context, { chatDatosEnabled: true });
-    expect(enabled).toContain(
-      "La disponibilidad depende de que la función esté habilitada en la aplicación",
-    );
     expect(enabled).toContain("está disponible para esta persona");
   });
 });

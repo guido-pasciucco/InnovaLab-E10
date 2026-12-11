@@ -140,13 +140,34 @@ describe("HelpMarkdown con la denominación formateada (Bedrock real)", () => {
     expect(html).toContain(">Chateá con tus datos</a></em>");
   });
 
-  it("links the label wrapped in quotes", () => {
-    const guillemets = render("Usá «Chateá con tus datos» para analizarlo.", true);
-    const boldQuoted = render("Usá **«Chateá con tus datos»** para analizarlo.", true);
+  it.each([
+    ["angular", "«", "»"],
+    ["single", "'", "'"],
+    ["double", '"', '"'],
+  ])("preserves %s quotes outside the link in bold and italic", (_name, open, close) => {
+    // React escapes quote characters in text nodes, while the link markup is
+    // emitted by us: compare against the escaped form of the quotes so the
+    // assertion checks placement, not serialization.
+    const quote = (value: string) =>
+      value
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#x27;");
+    const quotedOpen = quote(open);
+    const quotedClose = quote(close);
 
-    expect(guillemets).toContain('href="/chat-datos"');
-    expect(boldQuoted).toContain("<strong><a ");
-    expect(boldQuoted).toContain(">Chateá con tus datos</a></strong>");
+    for (const [marker, tag] of [["**", "strong"], ["*", "em"]] as const) {
+      const content = `Usá ${marker}${open}Chateá con tus datos${close}${marker}.`;
+      const enabled = render(content, true);
+      const disabled = render(content, false);
+
+      expect(enabled).toContain(`<${tag}>${quotedOpen}<a `);
+      expect(enabled).toContain(`>Chateá con tus datos</a>${quotedClose}</${tag}>`);
+      expect(disabled).toContain(`<${tag}>${quotedOpen}Chateá con tus datos${quotedClose}</${tag}>`);
+      expect(disabled).not.toContain("href=");
+    }
   });
 
   it("keeps every formatted shape as plain text while the feature is disabled", () => {
@@ -156,6 +177,8 @@ describe("HelpMarkdown con la denominación formateada (Bedrock real)", () => {
       "Usá *Chateá con tus datos* para analizarlo.",
       "Usá «Chateá con tus datos» para analizarlo.",
       "Usá **«Chateá con tus datos»** para analizarlo.",
+      "Usá **'Chateá con tus datos'** para analizarlo.",
+      'Usá *"Chateá con tus datos"* para analizarlo.',
     ];
 
     for (const content of shapes) {

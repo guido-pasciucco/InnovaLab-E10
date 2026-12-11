@@ -302,7 +302,17 @@ describe("readHelpContext", () => {
     // Catalog physical totals are not calculation capacities.
     expect(glosario).toContain("capacidad física total del producto");
     expect(glosario).toContain("no reemplaza las capacidades por presentación usadas en los cálculos");
-    expect(navegacion).toContain("la suma de la capacidad de cada presentación multiplicada por las unidades que contiene");
+    expect(navegacion).toContain("suma la capacidad de cada presentación multiplicada por las unidades que contiene");
+
+    // REV-08: the Catalog column is named and its partial total is explained.
+    expect(navegacion).toContain("la columna **«Capacidad mensual»** muestra la capacidad física total del producto");
+    expect(glosario).toContain("la columna **«Capacidad mensual»** muestra la capacidad física total del producto");
+    expect(navegacion).toContain(
+      "El total es parcial cuando falta cargar alguna capacidad y Numora informa cuántas presentaciones están pendientes",
+    );
+    expect(glosario).toContain(
+      "El total es parcial cuando falta cargar alguna capacidad y Numora informa cuántas presentaciones están pendientes",
+    );
 
     // Chat-data descriptions match the current analyst views and calculation source.
     expect(navegacion).toContain("La vista de productos ya no contiene la capacidad mensual");

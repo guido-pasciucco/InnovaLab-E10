@@ -88,7 +88,7 @@ Numora muestra este costo cuando hay gastos del período, capacidad positiva y c
 
 **Para qué sirve.** Planificar producción, distribuir los gastos del período y definir la mezcla usada por Punto de Equilibrio. Se carga exclusivamente en cada presentación. Sólo las capacidades positivas participan; cero y capacidad faltante quedan fuera.
 
-**Capacidad y unidades físicas.** La capacidad usada para el reparto y el equilibrio se cuenta en la unidad de venta de cada presentación (por ejemplo, cajas). Las unidades físicas elaboradas de un mes son las presentaciones planificadas por las unidades que contiene cada una (500 cajas × 6 = 3.000 alfajores). En **Catálogo**, Numora muestra la capacidad física total del producto sumando esos resultados de todas sus presentaciones; ese total no reemplaza las capacidades por presentación usadas en los cálculos.
+**Capacidad y unidades físicas.** La capacidad usada para el reparto y el equilibrio se cuenta en la unidad de venta de cada presentación (por ejemplo, cajas). Las unidades físicas elaboradas de un mes son las presentaciones planificadas por las unidades que contiene cada una (500 cajas × 6 = 3.000 alfajores). En **Catálogo**, la columna **«Capacidad mensual»** muestra la capacidad física total del producto sumando esos resultados de todas sus presentaciones. El total es parcial cuando falta cargar alguna capacidad y Numora informa cuántas presentaciones están pendientes; no reemplaza las capacidades por presentación usadas en los cálculos.
 
 ## Mezcla de productos
 
@@ -124,15 +124,15 @@ El equilibrio multiproducto está disponible en **Punto de Equilibrio** cuando e
 
 Numora calcula el volumen exacto con la contribución ponderada de la mezcla y muestra también cuotas por fila de venta.
 
-## Cuota en unidades por producto
+## Cuota en unidades por presentación
 
-**Qué es.** Parte del objetivo total de ventas en unidades asignada a cada fila de venta —producto o presentación— conforme a una mezcla teórica.
+**Qué es.** Parte del objetivo total de ventas en unidades asignada a cada fila de venta —siempre una presentación real— conforme a una mezcla teórica.
 
-**Para qué sirve.** Definir metas por producto o presentación dentro del escenario multiproducto.
+**Para qué sirve.** Definir metas por presentación dentro del escenario multiproducto.
 
 Numora muestra la cuota exacta y una cuota entera redondeada hacia arriba. La cuota no es un cálculo independiente: sale del equilibrio total del catálogo y de la mezcla, y cambia si cambia cualquiera de esos insumos. Alcanzarla no garantiza el resultado si cambian precios, mezcla, cantidades o gastos del período.
 
-## Facturación por producto vinculada al equilibrio
+## Facturación por presentación vinculada al equilibrio
 
 **Qué es.** Ingreso de venta asociado a la cuota teórica de unidades de una fila de venta.
 
