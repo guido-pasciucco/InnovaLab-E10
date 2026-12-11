@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-import LogoutButton from "@/components/auth/logout-button";
 import { NumoraLogo } from "@/components/brand/numora-logo";
 
 import { isActivePath, navLinkClassName, navSections, sectionFromPathname } from "./nav-sections";
+import { SessionControls } from "./session-controls";
 
 type AppSidebarProps = {
   userName: string;
@@ -19,22 +18,25 @@ type AppSidebarProps = {
 // Basic sidebar for the new flow (flow 1): the pages of the section chosen in
 // the navbar. Placeholder until the UX/UI redesign defines the final
 // navigation.
-export function AppSidebar({
-  userName,
-  userEmail,
-  businessName,
-  chatDatosEnabled,
-  currentMonthLabel,
-}: AppSidebarProps) {
+export function AppSidebar({ userName, userEmail, businessName, chatDatosEnabled, currentMonthLabel }: AppSidebarProps) {
   const pathname = usePathname();
   const section = sectionFromPathname(pathname, navSections({ chatDatosEnabled, currentMonthLabel }));
 
   return (
     <aside className="flex w-full min-w-0 shrink-0 flex-col gap-5 border-b border-border-default bg-surface p-3.5 print:hidden md:fixed md:inset-y-0 md:left-0 md:h-screen md:w-56 md:border-r md:border-b-0">
       <div className="min-w-0">
-        <Link href="/inicio" aria-label="Numora, ir al inicio" className="block h-8 w-36 overflow-hidden">
-          <NumoraLogo variant="light" />
-        </Link>
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <Link
+            href="/inicio"
+            aria-label="Numora, ir al inicio"
+            className="block h-8 w-36 min-w-0 overflow-hidden md:w-24"
+          >
+            <NumoraLogo variant="light" />
+          </Link>
+
+          <SessionControls userName={userName} userEmail={userEmail} className="flex md:hidden" />
+        </div>
+
         {businessName && <p className="mt-1 truncate text-sm text-fg-muted">{businessName}</p>}
       </div>
 
@@ -58,16 +60,7 @@ export function AppSidebar({
         </ul>
       </nav>
 
-      <section
-        aria-label="Perfil"
-        className="flex flex-col gap-3 rounded-2xl bg-surface-tint p-3 md:mt-auto"
-      >
-        <dl className="min-w-0 text-sm">
-          {userName && <dd className="truncate font-semibold text-fg">{userName}</dd>}
-          {userEmail && <dd className="truncate text-fg-muted">{userEmail}</dd>}
-        </dl>
-        <LogoutButton />
-      </section>
+
     </aside>
   );
 }

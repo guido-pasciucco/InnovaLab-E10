@@ -11,7 +11,6 @@ import {
   type SupplyUnitFamily,
 } from "@/lib/schemas/supplies/units";
 import {
-  monthlyCapacityField,
   recipeQuantityField,
   recipeSupplyField,
   recipeUnitField,
@@ -22,8 +21,10 @@ import {
 // server validates with lib/db/business/validation.ts; both contracts compose
 // the same field rules from ./fields.ts (and productNameField).
 //
-// Scope of issue #240 was name + recipe; #269 added the monthly capacity as one
-// more editable field. Purchase unit and unit cost still stay out of this story.
+// Scope of issue #240 was name + recipe. Since #340 the monthly capacity is not
+// part of the product form: it belongs to each commercial presentation, because
+// a box and a single unit do not share the same capacity unit. Purchase unit and
+// unit cost still stay out of this story.
 //
 // The recipe only accepts supplies that are available in the current catalog:
 // the form builds the schema with `createProductFormSchema(supplies)`, so
@@ -39,7 +40,6 @@ export const recipeItemSchema = z.object({
 // Product-only form: the recipe is edited on its own screen, one line at a time.
 export const productFormSchema = z.object({
   name: productNameField,
-  monthlyCapacity: monthlyCapacityField,
   yieldQuantity: recipeYieldField,
 });
 
@@ -131,8 +131,7 @@ export function createProductFormSchema(
 }
 
 // Single source of truth: types are inferred from the schema, no hand-written
-// interface to keep in sync. The form type is the input side because the
-// capacity travels as text while the user types; the server rule parses it.
+// interface to keep in sync.
 export type ProductFormValues = z.input<typeof productFormSchema>;
 
 // One ingredient line, checked against the catalog snapshot carried by the
@@ -174,7 +173,6 @@ export type ProductRecipeItem = {
 export type ProductItem = {
   id: string;
   name: string;
-  monthlyCapacity: number | null;
   yieldQuantity: string | null;
   recipe: ProductRecipeItem[];
   variableCosts: VariableCostsSuccess | null;

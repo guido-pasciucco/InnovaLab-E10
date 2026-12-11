@@ -5,7 +5,8 @@ import { closeDb } from "@/lib/services/db";
 import { createBedrockEmbedder } from "@/lib/services/knowledge-embeddings";
 import { ingestKnowledgeDocumentsService } from "@/lib/services/knowledge-ingest";
 
-// Loads docs/producto into knowledge_chunks.
+// Loads docs/producto/agente into knowledge_chunks. The rest of docs/producto
+// is a developer glossary and is removed from the index on the next run.
 //
 //   bun run knowledge:ingest            # local database, reads .env.local
 //   bun run knowledge:ingest -- --remote   # hosted database
@@ -13,7 +14,9 @@ import { ingestKnowledgeDocumentsService } from "@/lib/services/knowledge-ingest
 // Re-running it only embeds fragments whose text changed. It does not print
 // credentials. A hosted target requires --remote, same guard as the seed.
 
-const SOURCE_DIR = "docs/producto";
+const SOURCE_DIR = "docs/producto/agente";
+// Wider than SOURCE_DIR on purpose: drops the old docs/producto glossary.
+const DROP_PREFIX = "docs/producto/";
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 async function main(): Promise<void> {
@@ -28,7 +31,7 @@ async function main(): Promise<void> {
     documents,
     createBedrockEmbedder(),
     undefined,
-    `${SOURCE_DIR}/`,
+    DROP_PREFIX,
   );
   console.log(
     `[knowledge] inserted ${result.inserted}, unchanged ${result.unchanged}, removed ${result.removed}.`,

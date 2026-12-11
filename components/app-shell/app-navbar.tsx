@@ -5,15 +5,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { navLinkClassName, navSections, sectionFromPathname } from "./nav-sections";
-
-type AppNavbarProps = {
-  chatDatosEnabled: boolean;
-  currentMonthLabel: string;
-};
+import { SessionControls } from "./session-controls";
 
 // Section menu (current month, tenders, and the chat tab when its flag is on).
 // The sidebar lists the pages of the section chosen here.
-export function AppNavbar({ chatDatosEnabled, currentMonthLabel }: AppNavbarProps) {
+export function AppNavbar({ chatDatosEnabled, currentMonthLabel, userName, userEmail }: {
+  chatDatosEnabled: boolean;
+  currentMonthLabel: string;
+  userName: string;
+  userEmail: string;
+}) {
   const pathname = usePathname();
   const sections = navSections({ chatDatosEnabled, currentMonthLabel });
   const current = sectionFromPathname(pathname, sections);
@@ -38,6 +39,7 @@ export function AppNavbar({ chatDatosEnabled, currentMonthLabel }: AppNavbarProp
           })}
         </ul>
       </nav>
+      <SessionControls userName={userName} userEmail={userEmail} className="hidden md:flex" />
     </header>
   );
 }

@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_PAGE,
   DEFAULT_PAGE_SIZE,
+  MAX_PAGE,
   MAX_PAGE_SIZE,
   filterHref,
+  lastPageFor,
+  paginationSchema,
   paginationHref,
   parsePaginationParams,
   searchParamValue,
@@ -28,8 +31,8 @@ describe("parsePaginationParams", () => {
     expect(pagination).toEqual({ page: 3, pageSize: 10, offset: 20 });
   });
 
-  it.each(["0", "-1", "1.5", "abc", ""])(
-    "falls back to page %s when it is not a positive integer",
+  it.each(["0", "-1", "1.5", "abc", "", String(MAX_PAGE + 1), "99999999999999999999"])(
+    "falls back to page %s when it is not an integer within 1..MAX_PAGE",
     (page) => {
       expect(parsePaginationParams({ page }).page).toBe(DEFAULT_PAGE);
     },
@@ -124,5 +127,37 @@ describe("filterHref", () => {
     expect(filterHref("/supplies", { page: "2", q: "sal" }, { q: undefined })).toBe(
       "/supplies?page=1&pageSize=20",
     );
+  });
+});
+
+describe("paginationSchema", () => {
+  it.each([
+    { page: 0, pageSize: 20 },
+    { page: 1.5, pageSize: 20 },
+    { page: MAX_PAGE + 1, pageSize: 20 },
+    { page: 1, pageSize: 0 },
+    { page: 1, pageSize: MAX_PAGE_SIZE + 1 },
+  ])("rejects %o", (params) => {
+    expect(paginationSchema.safeParse(params).success).toBe(false);
+  });
+
+  it("accepts the bounds", () => {
+    expect(paginationSchema.parse({ page: MAX_PAGE, pageSize: MAX_PAGE_SIZE })).toEqual({
+      page: MAX_PAGE,
+      pageSize: MAX_PAGE_SIZE,
+    });
+  });
+});
+
+describe("lastPageFor", () => {
+  it.each([
+    { total: 0, pageSize: 20, expected: 1 },
+    { total: 1, pageSize: 20, expected: 1 },
+    { total: 20, pageSize: 20, expected: 1 },
+    { total: 21, pageSize: 20, expected: 2 },
+    { total: 5, pageSize: 1, expected: 5 },
+    { total: MAX_PAGE * 10, pageSize: 1, expected: MAX_PAGE },
+  ])("returns $expected for $total rows of $pageSize", ({ total, pageSize, expected }) => {
+    expect(lastPageFor(total, pageSize)).toBe(expected);
   });
 });

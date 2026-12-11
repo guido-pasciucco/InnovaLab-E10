@@ -14,7 +14,7 @@ import { listChangesInRangeService } from "@/lib/services/change-log";
 import { getPricingService } from "@/lib/services/pricing";
 import { listProductsService } from "@/lib/services/products";
 import { isSupplierOnlyService } from "@/lib/services/suppliers";
-import { listAllSuppliesService } from "@/lib/services/supplies";
+import { listAllSuppliesService } from "@/lib/services/supply-list";
 
 import { currentMonth } from "../current-month";
 import { getShellIdentity } from "../shell-identity";
@@ -56,6 +56,7 @@ export default async function InicioPage({ searchParams }: InicioPageProps) {
     products,
     periodCostLineCount: periodCosts.lines.length,
     pricingRows: pricing.rows,
+    skipped: pricing.skipped,
     breakEven,
   });
   const activity = buildMonthlyActivity({
@@ -280,6 +281,11 @@ function taskLink(task: HomePendingTask): { href: string; label: string } {
       return { href: "/supplies", label: "Cargar tus insumos y packaging" };
     case "createFirstProduct":
       return { href: "/products", label: "Crear tu primer producto y su receta" };
+    case "addPresentations":
+      return {
+        href: "/products",
+        label: `Agregar presentaciones a ${plural(task.count, "producto", "productos")} para que entre en el cálculo`,
+      };
     case "completeRecipes":
       return {
         href: "/products",
@@ -295,7 +301,7 @@ function taskLink(task: HomePendingTask): { href: string; label: string } {
     case "loadCapacity":
       return {
         href: task.href,
-        label: `Cargar la capacidad mensual de ${plural(task.count, "producto", "productos")}`,
+        label: `Cargar la capacidad mensual de ${plural(task.count, "presentación", "presentaciones")}`,
       };
     case "loadMarkup":
       return {

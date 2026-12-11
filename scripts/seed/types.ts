@@ -14,12 +14,12 @@ export type SeedLine = { supply: string; quantity: string; unit: string };
 export type SeedPresentation = {
   name: string;
   unitsPerPresentation: string;
+  monthlyCapacity: number;
   packaging: SeedLine[];
 };
 
 export type SeedProduct = {
   name: string;
-  monthlyCapacity: number;
   yieldQuantity: string;
   recipe: SeedLine[];
   presentations: SeedPresentation[];

@@ -16,13 +16,16 @@ import {
 } from "./products";
 import { removeSupplyFromProductService } from "./product-ingredients";
 import {
-  countSuppliesByKindService,
   createSupplyService,
   deleteSupplyService,
-  listAllSuppliesService,
-  listSuppliesService,
   updateSupplyService,
 } from "./supplies";
+import {
+  countSuppliesByKindService,
+  countSuppliesService,
+  listAllSuppliesService,
+  listSuppliesService,
+} from "./supply-list";
 
 // Integration tests against the local Supabase stack (.env.test URLs are
 // local-only; loadTestEnv throws otherwise). One db client (one postgres-js
@@ -79,17 +82,20 @@ async function makeUser(): Promise<CreatedUser> {
 
 // Rows created before the catalog rollout may hold a free-text unit. New
 // supplies cannot be created with one anymore, so tests insert it directly.
-async function insertLegacySupply(userId: string) {
+async function insertLegacySupply(
+  userId: string,
+  overrides: { name?: string; purchaseUnit?: string } = {},
+) {
   const [row] = await db
     .insert(supplies)
     .values({
       userId,
       businessId: await defaultBusinessId(db, userId),
       kind: "supply",
-      name: "Harina vieja",
+      name: overrides.name ?? "Harina vieja",
       purchasePrice: "1000.00",
       purchaseQuantity: "1",
-      purchaseUnit: "bolsa",
+      purchaseUnit: overrides.purchaseUnit ?? "bolsa",
     })
     .returning();
 
@@ -287,6 +293,134 @@ describe("supplies service", () => {
     expect(result.hasMore).toBe(false);
   });
 
+  it.each([
+    { query: "ml", purchaseUnit: "L", name: "Aceite QA" },
+    { query: "mm", purchaseUnit: "cm", name: "Cinta QA" },
+    { query: "unidad", purchaseUnit: "docena", name: "Huevos QA" },
+  ])("finds $name by the derived minimum unit when searching $query", async ({ query, purchaseUnit, name }) => {
+    const user = await makeUser();
+    const other = await makeUser();
+    await createSupplyService(user.id, { ...validInput, name, purchaseUnit }, db);
+    await createSupplyService(
+      other.id,
+      { ...validInput, name: `Ajena ${name}`, purchaseUnit },
+      db,
+    );
+
+    const result = await listSuppliesService(user.id, { ...firstPage, q: query }, db);
+
+    expect(result.items.map((row) => row.name)).toEqual([name]);
+    await expect(countSuppliesService(user.id, { q: query }, db)).resolves.toBe(1);
+  });
+
+  it.each([
+    { name: "Pañal", query: "panal" },
+    { name: "Pañal", query: "PAÑAL" },
+    { name: "Ácido cítrico", query: "acido" },
+    { name: "Ñandú", query: "nandu" },
+    { name: "Óleo", query: "oleo" },
+  ])("finds $name ignoring accents and case when searching $query", async ({ name, query }) => {
+    const user = await makeUser();
+    await createSupplyService(user.id, { ...validInput, name }, db);
+    await createSupplyService(user.id, validInput, db);
+
+    const result = await listSuppliesService(user.id, { ...firstPage, q: query }, db);
+
+    expect(result.items.map((row) => row.name)).toEqual([name]);
+    await expect(countSuppliesService(user.id, { q: query }, db)).resolves.toBe(1);
+  });
+
+  it.each([
+    { query: "%", expected: "Mezcla 50%" },
+    { query: "_", expected: "Sal_fina" },
+  ])("treats $query as a literal character, not a LIKE wildcard", async ({ query, expected }) => {
+    const user = await makeUser();
+    await createSupplyService(user.id, { ...validInput, name: "Mezcla 50%" }, db);
+    await createSupplyService(user.id, { ...validInput, name: "Sal_fina" }, db);
+    await createSupplyService(user.id, validInput, db);
+
+    const result = await listSuppliesService(user.id, { ...firstPage, q: query }, db);
+
+    expect(result.items.map((row) => row.name)).toEqual([expected]);
+    await expect(countSuppliesService(user.id, { q: query }, db)).resolves.toBe(1);
+  });
+
+  it("caps an overlong search instead of failing", async () => {
+    const user = await makeUser();
+    await createSupplyService(user.id, validInput, db);
+
+    const result = await listSuppliesService(
+      user.id,
+      { ...firstPage, q: "harina".repeat(1000) },
+      db,
+    );
+
+    expect(result.items).toEqual([]);
+  });
+
+  it("counts the matches of the selected tab only", async () => {
+    const user = await makeUser();
+    await createSupplyService(user.id, validInput, db);
+    await createSupplyService(
+      user.id,
+      { ...validInput, kind: "packaging", name: "Bolsa kraft", purchaseUnit: "docena" },
+      db,
+    );
+    await createSupplyService(
+      user.id,
+      { ...validInput, kind: "packaging", name: "Caja kraft", purchaseUnit: "docena" },
+      db,
+    );
+
+    await expect(countSuppliesService(user.id, { kind: "packaging" }, db)).resolves.toBe(2);
+    await expect(
+      countSuppliesService(user.id, { kind: "packaging", q: "caja" }, db),
+    ).resolves.toBe(1);
+    await expect(countSuppliesService(user.id, {}, db)).resolves.toBe(1);
+  });
+
+  it("rejects an unknown tab at the service boundary", async () => {
+    const user = await makeUser();
+
+    await expect(
+      listSuppliesService(
+        user.id,
+        { ...firstPage, kind: "bogus" as unknown as "supply" },
+        db,
+      ),
+    ).rejects.toBeInstanceOf(ZodError);
+  });
+
+  it("finds a legacy unit alias by its derived minimum unit", async () => {
+    const user = await makeUser();
+    await insertLegacySupply(user.id, { name: "Aceite viejo", purchaseUnit: "litros" });
+    await createSupplyService(user.id, validInput, db);
+
+    const result = await listSuppliesService(user.id, { ...firstPage, q: "ml" }, db);
+
+    expect(result.items.map((row) => row.name)).toEqual(["Aceite viejo"]);
+  });
+
+  it("returns an empty page past the end after the last row is deleted", async () => {
+    const user = await makeUser();
+    await createSupplyService(user.id, validInput, db);
+    const second = await createSupplyService(
+      user.id,
+      { ...validInput, name: "Azúcar" },
+      db,
+    );
+
+    const page = await listSuppliesService(user.id, { page: 2, pageSize: 1 }, db);
+    expect(page.items.map((row) => row.id)).toEqual([second.id]);
+
+    await deleteSupplyService(user.id, second.id, db);
+
+    await expect(
+      listSuppliesService(user.id, { page: 2, pageSize: 1 }, db),
+    ).resolves.toMatchObject({ items: [], hasMore: false });
+    await expect(countSuppliesService(user.id, {}, db)).resolves.toBe(1);
+  });
+
   it("keeps counts scoped to the owner", async () => {
     const userA = await makeUser();
     const userB = await makeUser();
@@ -312,6 +446,14 @@ describe("supplies service", () => {
 
     await expect(
       listSuppliesService(user.id, { page: 1, pageSize: 101 }, db),
+    ).rejects.toBeInstanceOf(ZodError);
+  });
+
+  it("rejects a page above the bound at the service boundary", async () => {
+    const user = await makeUser();
+
+    await expect(
+      listSuppliesService(user.id, { page: 10_001, pageSize: 20 }, db),
     ).rejects.toBeInstanceOf(ZodError);
   });
 

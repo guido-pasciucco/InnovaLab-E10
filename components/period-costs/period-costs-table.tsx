@@ -6,82 +6,84 @@ import type { PeriodCostLineView } from "./period-costs-values";
 
 type PeriodCostsTableProps = {
   lines: PeriodCostLineView[];
-  // Sum of every saved line of the month, as a decimal string from the server
-  // (recomputed on the client after each mutation so the total reacts at once).
-  total: string;
   busy?: boolean;
   searchActive?: boolean;
-  // Whether the month has any saved line. A search can hide every row without
-  // emptying the catalog, and the total must not turn into a dash in that case.
-  hasLines?: boolean;
+  onNew: () => void;
+  onClearSearch: () => void;
   onEdit: (line: PeriodCostLineView) => void;
   onDelete: (line: PeriodCostLineView) => void;
 };
 
-// Read-only table of the period expenses catalog (#285). It mirrors the
-// Insumos/Productos lists: one card, a header row, one row per line with its
-// actions on the right, and an empty state that explains what to do next.
+// Read-only table of the period expenses catalog (#285, redesigned in #389).
+// It mirrors the Insumos/Productos lists: one card, a header row, one row per
+// line with its actions on the right, and an empty state that explains what to
+// do next. The period total lives in the summary above the table, so it is
+// never repeated (and announced twice) here.
 export function PeriodCostsTable({
   lines,
-  total,
   busy = false,
   searchActive = false,
-  hasLines = true,
+  onNew,
+  onClearSearch,
   onEdit,
   onDelete,
 }: PeriodCostsTableProps) {
-  const totalText = hasLines ? formatARSCompact(total) || "—" : "—";
-
   if (lines.length === 0) {
     return (
-      <div className="rounded-[24px] bg-surface p-8 text-center shadow-sm">
+      <div className="rounded-[24px] border border-border-default bg-surface p-8 text-center shadow-sm">
         {searchActive ? (
           <>
-            <p className="text-fg-muted">No encontramos gastos con esa búsqueda.</p>
+            <p className="font-semibold text-fg">No encontramos gastos con esa búsqueda.</p>
             <p className="mt-1 text-sm text-fg-muted">Probá con otro concepto.</p>
+            <Button
+              variant="outline"
+              size="md"
+              type="button"
+              onClick={onClearSearch}
+              className="mt-4"
+            >
+              Limpiar búsqueda
+            </Button>
           </>
         ) : (
           <>
-            <p className="text-fg-muted">Todavía no cargaste gastos de este mes.</p>
+            <p className="font-semibold text-fg">Todavía no cargaste gastos de este mes.</p>
             <p className="mt-1 text-sm text-fg-muted">
-              Tocá &ldquo;+ Nuevo&rdquo; para cargar el alquiler, los servicios u otro gasto fijo.
+              Cargá el alquiler, los servicios u otro gasto fijo una sola vez para todo tu
+              catálogo.
             </p>
+            <Button variant="primary" size="md" type="button" onClick={onNew} className="mt-4">
+              Cargar el primer gasto
+            </Button>
           </>
         )}
-        {/* Keep the total visible (and announced) even with an empty list. */}
-        <div className="mt-6 flex flex-wrap items-baseline justify-center gap-2 border-t border-border-default pt-4">
-          <span className="text-sm font-semibold text-fg">
-            Total de gastos del período
-          </span>
-          <span
-            aria-label={`Total de gastos del período ${totalText}`}
-            aria-live="polite"
-            className="text-lg font-bold text-brand-green-600"
-          >
-            {totalText}
-          </span>
-        </div>
       </div>
     );
   }
 
   return (
-    <div className="overflow-x-auto rounded-[24px] bg-surface shadow-sm">
-      <table className="w-full text-left text-sm">
+    <div className="overflow-x-auto rounded-[24px] border border-border-default bg-surface shadow-sm">
+      <table className="w-full min-w-[560px] text-left text-sm">
+        <caption className="sr-only">
+          Gastos cargados en el período, con su importe del mes y sus acciones
+        </caption>
         <thead>
           <tr className="border-b border-border-control">
-            <th scope="col" className="min-w-48 px-3 py-3 font-semibold text-fg-muted">
+            <th
+              scope="col"
+              className="min-w-48 px-4 py-3 text-xs font-semibold tracking-wide text-fg-muted uppercase"
+            >
               Concepto
             </th>
             <th
               scope="col"
-              className="px-3 py-3 whitespace-nowrap text-right font-semibold text-fg-muted"
+              className="px-4 py-3 text-right text-xs font-semibold tracking-wide whitespace-nowrap text-fg-muted uppercase"
             >
               Importe del mes
             </th>
             <th
               scope="col"
-              className="px-3 py-3 whitespace-nowrap text-right font-semibold text-fg-muted"
+              className="px-4 py-3 text-right text-xs font-semibold tracking-wide whitespace-nowrap text-fg-muted uppercase"
             >
               Acciones
             </th>
@@ -89,12 +91,17 @@ export function PeriodCostsTable({
         </thead>
         <tbody>
           {lines.map((line) => (
-            <tr key={line.id} className="border-b border-border-control last:border-0">
-              <td className="min-w-48 px-3 py-3 text-fg">{line.concept}</td>
-              <td className="px-3 py-3 whitespace-nowrap text-right text-fg">
+            <tr
+              key={line.id}
+              className="border-b border-border-default transition-colors last:border-0 hover:bg-surface-tint/70"
+            >
+              <td className="min-w-48 px-4 py-3 font-medium break-words text-fg">
+                {line.concept}
+              </td>
+              <td className="px-4 py-3 text-right whitespace-nowrap text-fg tabular-nums">
                 {formatARSCompact(line.amountPeriod)}
               </td>
-              <td className="px-3 py-3 whitespace-nowrap text-right">
+              <td className="px-4 py-3 text-right whitespace-nowrap">
                 <div className="inline-flex gap-2">
                   <Button
                     variant="outline"
@@ -119,21 +126,6 @@ export function PeriodCostsTable({
             </tr>
           ))}
         </tbody>
-        <tfoot>
-          <tr className="border-t border-border-default bg-surface-tint">
-            <th scope="row" className="px-3 py-3 text-left font-semibold text-fg">
-              Total de gastos del período
-            </th>
-            <td
-              aria-label={`Total de gastos del período ${totalText}`}
-              aria-live="polite"
-              colSpan={2}
-              className="px-3 py-3 whitespace-nowrap text-right text-lg font-bold text-brand-green-600"
-            >
-              {totalText}
-            </td>
-          </tr>
-        </tfoot>
       </table>
     </div>
   );

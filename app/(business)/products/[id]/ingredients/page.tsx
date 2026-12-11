@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/require-user";
 import { toRecipeSupplyOptions } from "@/lib/schemas/products/products";
 import { getProductService } from "@/lib/services/products";
-import { listAllSuppliesService } from "@/lib/services/supplies";
+import { listAllSuppliesService } from "@/lib/services/supply-list";
 import { IngredientsManager } from "@/components/products/ingredients-manager";
 
 export default async function ProductIngredientsPage({

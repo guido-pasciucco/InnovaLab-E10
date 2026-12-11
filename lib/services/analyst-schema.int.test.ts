@@ -30,6 +30,14 @@ afterAll(async () => {
   }
 });
 
+// `business` is a prefix of `business_expenses`, so the header must end at
+// the colon or the line break. A plain startsWith would read the wrong view.
+function blockFor(description: string, view: string): string | undefined {
+  return description
+    .split("\n\n")
+    .find((block) => block.startsWith(`Vista ${view}:`) || block.startsWith(`Vista ${view}\n`));
+}
+
 describe("getAnalystSchemaDescriptionService", () => {
   it("describes every allowed view and every one of its columns", async () => {
     const description = await getAnalystSchemaDescriptionService(db);
@@ -41,10 +49,10 @@ describe("getAnalystSchemaDescriptionService", () => {
 
     expect([...columns].length).toBeGreaterThan(ANALYST_VIEWS.length);
     for (const view of ANALYST_VIEWS) {
-      expect(description).toContain(`Vista ${view}`);
+      expect(blockFor(description, view), view).toBeDefined();
     }
     for (const { table_name, column_name } of columns) {
-      const viewBlock = description.split("\n\n").find((block) => block.startsWith(`Vista ${table_name}`));
+      const viewBlock = blockFor(description, table_name);
       expect(viewBlock, `${table_name}.${column_name}`).toContain(`  - ${column_name} (`);
     }
   });

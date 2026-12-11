@@ -44,7 +44,8 @@ test("asks for a markup in Precios while the products have no price", async ({ a
   await expect(banner.getByRole("link", { name: "Ir a precios" })).toHaveAttribute("href", "/precios");
 
   const excluded = authedPage.getByRole("region", { name: "Productos a revisar" });
-  await expect(excluded).toContainText("Pan flauta: Sin precio: cargale un recargo.");
+  // #340: every sale row is a presentation, so the name carries both parts.
+  await expect(excluded).toContainText("Pan flauta · Unidad: Sin precio: cargale un recargo.");
   await expect(excluded.getByRole("link", { name: "Ir a precios" })).toHaveAttribute("href", "/precios");
   await expect(authedPage.getByRole("heading", { name: "Punto de equilibrio", level: 3 })).toHaveCount(0);
 });

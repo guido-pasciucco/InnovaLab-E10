@@ -73,12 +73,12 @@ describe("T1 verifier probes", () => {
     const businessB = await defaultBusinessId(ownerB.id);
     const productA = await createProductService(
       ownerA.id,
-      { name: "Pan", monthlyCapacity: 100, yieldQuantity: "10" },
+      { name: "Pan", yieldQuantity: "10" },
       db,
     );
     const productB = await createProductService(
       ownerB.id,
-      { name: "Factura", monthlyCapacity: 50, yieldQuantity: "20" },
+      { name: "Factura", yieldQuantity: "20" },
       db,
     );
     if (!productA || !productB) throw new Error("product missing");

@@ -14,9 +14,13 @@ const QUERY: QueryView = {
   truncated: false,
 };
 
-function render(view: Partial<AnswerView>, finished = true): string {
+function render(
+  view: Partial<AnswerView>,
+  finished = true,
+  extra: { suggestions?: readonly string[]; onSelectSuggestion?: (question: string) => void } = {},
+): string {
   const full: AnswerView = { text: "", sources: [], queries: [], working: false, ...view };
-  return renderToStaticMarkup(createElement(Answer, { view: full, finished }));
+  return renderToStaticMarkup(createElement(Answer, { view: full, finished, ...extra }));
 }
 
 describe("Answer", () => {
@@ -62,6 +66,25 @@ describe("Answer", () => {
     expect(html).toContain("Harina");
     // Numeric text from the database stays as it came in a plain data table.
     expect(html).toContain("1234.50");
+  });
+
+  it("formats the columns the tool declares and leaves the rest as they came", () => {
+    const html = render({
+      queries: [
+        {
+          columns: ["producto", "precio", "cuota", "ventas"],
+          rows: [{ producto: "Alfajor", precio: "663.00", cuota: "7", ventas: "4641.00" }],
+          truncated: false,
+          formats: { precio: "currency", cuota: "units", ventas: "currency" },
+        },
+      ],
+    });
+
+    expect(html).toContain("$ 663,00");
+    expect(html).toContain("7 u.");
+    expect(html).toContain("$ 4.641,00");
+    expect(html).toContain("Alfajor");
+    expect(html).toContain("Ver los datos");
   });
 
   it("notes when the result was cut", () => {
@@ -124,6 +147,26 @@ describe("Answer", () => {
 
     expect(html).toContain('aria-label="Gráfico: Precio por insumo"');
     expect(html).toContain("Ver los datos");
+  });
+
+  it("labels results as an estimate and uses tabular numbers", () => {
+    const html = render({ queries: [QUERY] });
+
+    expect(html).toContain("Estimación");
+    expect(html).toContain("tabular-nums");
+    expect(render({ text: "Solo texto" })).not.toContain("Estimación");
+  });
+
+  it("offers follow-up suggestions only when the answer is finished", () => {
+    const suggestions = ["¿Cuántos productos tengo?", "¿Cuáles son mis gastos?"] as const;
+    const onSelectSuggestion = () => {};
+
+    const finished = render({ text: "Listo." }, true, { suggestions, onSelectSuggestion });
+    expect(finished).toContain("Preguntas sugeridas");
+    for (const suggestion of suggestions) expect(finished).toContain(suggestion);
+
+    const streaming = render({ text: "Listo." }, false, { suggestions, onSelectSuggestion });
+    expect(streaming).not.toContain("Preguntas sugeridas");
   });
 
   it("lists the documents the answer relied on", () => {

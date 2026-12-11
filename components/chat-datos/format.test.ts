@@ -1,6 +1,25 @@
 import { describe, expect, it } from "vitest";
 
-import { formatChartValue } from "./format";
+import { formatChartValue, formatTableValue } from "./format";
+
+describe("formatTableValue", () => {
+  it("writes a money column in pesos, even when it arrived as text", () => {
+    expect(formatTableValue("663.00", "currency")).toBe("$ 663,00");
+    expect(formatTableValue("4641.00", "currency")).toBe("$ 4.641,00");
+  });
+
+  it("writes a units column with its suffix", () => {
+    expect(formatTableValue("7", "units")).toBe("7 u.");
+    expect(formatTableValue("1250", "units")).toBe("1.250 u.");
+    expect(formatTableValue(6.5, "units")).toBe("6,5 u.");
+  });
+
+  it("leaves text and missing values as the plain table does", () => {
+    expect(formatTableValue("Alfajor", "units")).toBe("Alfajor");
+    expect(formatTableValue(null, "units")).toBe("—");
+    expect(formatTableValue(null, "currency")).toBe("—");
+  });
+});
 
 describe("formatChartValue", () => {
   it("writes pesos the Argentine way", () => {

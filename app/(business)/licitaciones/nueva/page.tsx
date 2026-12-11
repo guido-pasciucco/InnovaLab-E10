@@ -7,10 +7,17 @@ import { getTenderFormDataService } from "@/lib/services/tenders";
 
 const linkClass = "font-semibold text-brand-green-700 underline";
 
-// Publish a tender (RN-01 to RN-05), or save it as a draft to publish later.
-export default async function NewTenderPage() {
+// Publish a tender (RN-01 to RN-05), or continue one of the saved drafts
+// chosen from the tender list (N-31).
+export default async function NewTenderPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ borrador?: string | string[]; guardado?: string | string[] }>;
+}) {
   const user = await requireUser();
-  const data = await getTenderFormDataService(user.id);
+  const { borrador, guardado } = await searchParams;
+  const draftId = typeof borrador === "string" ? borrador : null;
+  const data = await getTenderFormDataService(user.id, draftId);
   const links = [{ href: "/licitaciones", label: "Volver a licitaciones" }];
 
   if (data.supplies.length === 0) {
@@ -30,7 +37,8 @@ export default async function NewTenderPage() {
   }
 
   // The form is always available to load and save a draft; publishing waits
-  // for a linked supplier and for the active tender to end (RN-03, RN-05).
+  // for the active tender to end (RN-03). Every registered supplier may
+  // participate, so there is no supplier selection (#309).
   const publishBlocked = data.activeTender ? (
     <p>
       Ya tenés en curso la{" "}
@@ -39,21 +47,19 @@ export default async function NewTenderPage() {
       </Link>
       . Por ahora puede haber una sola por vez: guardá el borrador y publicalo cuando cierre o la canceles.
     </p>
-  ) : data.suppliers.length === 0 ? (
-    <p>Para publicar necesitás al menos un proveedor registrado con vos. Mientras tanto, guardá el borrador.</p>
   ) : null;
 
   return (
     <PageShell
       eyebrow="Licitaciones"
       title="Nueva licitación"
-      description="Elegí los insumos, cuánto necesitás y el precio máximo. Tus proveedores ofertan por rondas sin ver los precios de los demás."
+      description="Elegí los insumos, cuánto necesitás y el precio máximo. Los proveedores registrados ofertan por rondas sin ver los precios de los demás."
       links={links}
     >
       <PublishTenderForm
         supplies={data.supplies}
-        suppliers={data.suppliers}
         draft={data.draft}
+        saved={guardado === "1"}
         publishBlocked={publishBlocked}
       />
     </PageShell>

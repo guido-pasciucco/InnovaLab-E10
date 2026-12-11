@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, eq, inArray, or, sql, type AnyColumn } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import {
   businesses,
@@ -10,7 +10,6 @@ import {
   products,
 } from "@/lib/db/business/table";
 import { supplies } from "@/lib/db/supplies/table";
-import type { SupplyKind } from "@/lib/schemas/supplies/fields";
 import type { SupplyUsage } from "@/lib/schemas/supplies/supply-usage";
 import {
   createSupplyInputSchema,
@@ -19,114 +18,26 @@ import {
 } from "@/lib/db/supplies/validation";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 import { AppError } from "@/lib/errors/app-error";
-import { z } from "zod";
 import {
-  paginationSchema,
-  toPaginated,
-  type Paginated,
-  type PaginationParams,
-} from "@/lib/pagination";
-import { getSupplyUnit, getSupplyUnitFamily } from "@/lib/schemas/supplies/units";
+  getSupplyUnit,
+  getSupplyUnitFamily,
+} from "@/lib/schemas/supplies/units";
 import type { VerifiedUserId } from "@/lib/services/auth";
 import { recordChanges } from "./change-log";
 import { getOrCreateDefaultBusiness } from "./calculations";
 import { isSupplyUsedByPresentation } from "./presentations";
 import { suppliesOwnedBy } from "./supply-ownership";
 
-// Supply catalog persistence (ADR 0005: the catalog lives server-side only).
+// Supply catalog persistence (the catalog lives server-side only).
 // Input is validated with the server gate from lib/db, never with the client
 // form contract. Owner scoping: every query and write filters by the caller's
-// userId (VerifiedUserId, ADR 03). The service throws (ZodError, AppError);
+// userId (VerifiedUserId). The service throws (ZodError, AppError);
 // doors translate. No try/catch.
 
 // The gate already rejected units outside the catalog; this stores the
 // canonical spelling ("kilo" → "kg").
 function canonicalPurchaseUnit(purchaseUnit: string): string {
   return getSupplyUnit(purchaseUnit)?.value ?? purchaseUnit;
-}
-
-// Search and the Insumos/Packaging tabs also live in the URL. They are applied
-// BEFORE the limit so they see the whole catalog, not just the current page.
-export const supplyListKindSchema = z.enum(["supply", "packaging"]);
-export type SupplyListParams = PaginationParams & {
-  kind?: string;
-  q?: string;
-};
-
-// Same accent/case-insensitive normalization as the catalog search box. Postgres
-// `translate` handles the Spanish accents without needing the unaccent extension.
-function normalizeSearch(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
-function matchesSearch(column: AnyColumn, query: string) {
-  const escaped = query.replace(/[\\%_]/g, "\\$&");
-  return sql`lower(translate(${column}, 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouuanAEIOUAN')) like ${`%${escaped}%`}`;
-}
-
-export async function listSuppliesService(
-  userId: VerifiedUserId,
-  params: SupplyListParams,
-  db: Db = getDrizzleClient(),
-): Promise<Paginated<SupplyRow>> {
-  // Re-validate at the service boundary: the page normalizes the URL, but a
-  // service can also be called directly and pageSize must stay bounded.
-  const { page, pageSize } = paginationSchema.parse(params);
-  const kind = supplyListKindSchema.catch("supply").parse(params.kind);
-  const query = normalizeSearch(params.q ?? "");
-
-  const conditions = [suppliesOwnedBy(userId), eq(supplies.kind, kind)];
-  if (query) {
-    const search = or(matchesSearch(supplies.name, query), matchesSearch(supplies.purchaseUnit, query));
-    if (search) conditions.push(search);
-  }
-
-  const rows = await db
-    .select()
-    .from(supplies)
-    .where(and(...conditions))
-    .orderBy(supplies.createdAt, supplies.id)
-    .limit(pageSize + 1)
-    .offset((page - 1) * pageSize);
-  // Owner filter and deterministic order are unchanged: no row from another
-  // user can enter a page, and pages do not overlap on equal timestamps.
-  return toPaginated(rows, { page, pageSize });
-}
-
-// Full-catalog counters for the tabs. They ignore `q` on purpose: the labels
-// say how many items the user owns of each kind, not how many are on a page.
-export async function countSuppliesByKindService(
-  userId: VerifiedUserId,
-  db: Db = getDrizzleClient(),
-): Promise<Record<SupplyKind, number>> {
-  const rows = await db
-    .select({ kind: supplies.kind, total: count() })
-    .from(supplies)
-    .where(suppliesOwnedBy(userId))
-    .groupBy(supplies.kind);
-
-  const totals: Record<SupplyKind, number> = { supply: 0, packaging: 0 };
-  for (const row of rows) totals[row.kind] = Number(row.total);
-  return totals;
-}
-
-// For non-list-view consumers (home summary) that need the whole catalog.
-// Owner-scoped and ordered like the paginated reader, but explicitly NOT a
-// list view: do not use it to render a catalog. Those pages move to their own
-// pagination in the rollout tickets.
-export async function listAllSuppliesService(
-  userId: VerifiedUserId,
-  db: Db = getDrizzleClient(),
-): Promise<SupplyRow[]> {
-  return db
-    .select()
-    .from(supplies)
-    .where(suppliesOwnedBy(userId))
-    .orderBy(supplies.createdAt, supplies.id);
 }
 
 export async function createSupplyService(
