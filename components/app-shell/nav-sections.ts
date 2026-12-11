@@ -40,6 +40,22 @@ export const NAV_SECTIONS: readonly NavSection[] = [
   },
 ];
 
+// Cross-section shortcuts shown in the sidebar no matter which section is
+// active. They are filtered against the current section so a page never
+// appears twice in the same menu.
+export const SIDEBAR_SHORTCUTS: readonly NavItem[] = [
+  { href: "/licitaciones", label: "Licitaciones", icon: Gavel },
+];
+
+export function sidebarShortcuts(
+  section: NavSection,
+  shortcuts: readonly NavItem[] = SIDEBAR_SHORTCUTS,
+): readonly NavItem[] {
+  return shortcuts.filter(
+    (shortcut) => !section.items.some((item) => item.href === shortcut.href),
+  );
+}
+
 // Only listed when CHAT_DATOS_ENABLED is on (see navSections).
 export const CHAT_DATOS_SECTION: NavSection = {
   id: "chat-datos",

@@ -31,7 +31,23 @@ test("el navbar cambia a licitaciones y el sidebar muestra sus páginas", async 
   await monthTab.click();
   await expect(authedPage).toHaveURL("/inicio");
   await expect(monthTab).toHaveAttribute("aria-current", "page");
-  await expect(sidebar.getByRole("link")).toHaveCount(8);
+  await expect(sidebar.getByRole("link")).toHaveCount(9);
+
+  const expectedRoutes = [
+    "/inicio",
+    "/supplies",
+    "/products",
+    "/period-costs",
+    "/total-costs",
+    "/precios",
+    "/equilibrio",
+    "/versiones",
+    "/licitaciones",
+  ];
+
+  for (const href of expectedRoutes) {
+    await expect(sidebar.locator(`a[href="${href}"]`)).toHaveCount(1);
+  }
   await expect(sidebar.getByRole("link", { name: "Productos" })).toBeVisible();
 });
 

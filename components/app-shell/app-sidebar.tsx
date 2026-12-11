@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NumoraLogo } from "@/components/brand/numora-logo";
 
-import { isActivePath, navLinkClassName, navSections, sectionFromPathname } from "./nav-sections";
+import { isActivePath, navLinkClassName, navSections, sectionFromPathname, sidebarShortcuts } from "./nav-sections";
 import { SessionControls } from "./session-controls";
 
 type AppSidebarProps = {
@@ -21,6 +21,7 @@ type AppSidebarProps = {
 export function AppSidebar({ userName, userEmail, businessName, chatDatosEnabled, currentMonthLabel }: AppSidebarProps) {
   const pathname = usePathname();
   const section = sectionFromPathname(pathname, navSections({ chatDatosEnabled, currentMonthLabel }));
+  const items = [...section.items, ...sidebarShortcuts(section)];
 
   return (
     <aside className="flex w-full min-w-0 shrink-0 flex-col gap-5 border-b border-border-default bg-surface p-3.5 print:hidden md:fixed md:inset-y-0 md:left-0 md:h-screen md:w-56 md:border-r md:border-b-0">
@@ -42,7 +43,7 @@ export function AppSidebar({ userName, userEmail, businessName, chatDatosEnabled
 
       <nav aria-label="Principal">
         <ul className="flex max-w-full gap-1.5 overflow-x-auto md:flex-col md:overflow-visible">
-          {section.items.map(({ href, label, icon: Icon }) => {
+          {items.map(({ href, label, icon: Icon }) => {
             const active = isActivePath(pathname, href);
             return (
               <li key={href}>
