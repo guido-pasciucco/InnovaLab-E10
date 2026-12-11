@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 
 import { AppNavbar } from "@/components/app-shell/app-navbar";
 import { AppSidebar } from "@/components/app-shell/app-sidebar";
+import { HelpWidget } from "@/components/help/help-widget";
 import { requireUser } from "@/lib/auth/require-user";
 import { isChatDatosEnabled } from "@/lib/chat-datos/config";
+import { isHelpEnabled, isHelpPreviewEnabled } from "@/lib/help/config";
 
 import { currentMonth } from "./current-month";
 import { getShellIdentity } from "./shell-identity";
@@ -14,6 +16,8 @@ export default async function FlowOneLayout({ children }: { children: ReactNode 
   const { displayName, businessName } = await getShellIdentity(user.id);
   // Read on the server: a switched-off deploy never ships the tab.
   const chatDatosEnabled = isChatDatosEnabled();
+  const helpEnabled = isHelpEnabled();
+  const helpPreview = !helpEnabled && isHelpPreviewEnabled();
   const { label: currentMonthLabel } = currentMonth();
 
   return (
@@ -34,6 +38,12 @@ export default async function FlowOneLayout({ children }: { children: ReactNode 
         />
         {children}
       </div>
+      <HelpWidget
+        enabled={helpEnabled}
+        preview={helpPreview}
+        userId={user.id}
+        chatDatosEnabled={chatDatosEnabled}
+      />
     </div>
   );
 }

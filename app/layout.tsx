@@ -1,9 +1,5 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { HelpWidget } from "@/components/help/help-widget";
-import { isChatDatosEnabled } from "@/lib/chat-datos/config";
-import { isHelpEnabled, isHelpPreviewEnabled } from "@/lib/help/config";
-import { getOptionalUser } from "@/lib/auth/optional-user";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -21,16 +17,11 @@ export const metadata: Metadata = {
   description: "Calculá tus costos, definí tus precios y encontrá tu punto de equilibrio.",
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const helpEnabled = isHelpEnabled();
-  const helpPreview = !helpEnabled && isHelpPreviewEnabled();
-  const user = helpEnabled || helpPreview ? await getOptionalUser() : null;
-  const chatDatosEnabled = Boolean(user) && isChatDatosEnabled();
-
   return (
     <html lang="es" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased overflow-x-clip`}>
       <body 
@@ -96,12 +87,6 @@ export default async function RootLayout({
           className="relative z-10 flex min-h-full min-w-0 flex-1 flex-col outline-none"
         >
           {children}
-          <HelpWidget
-            enabled={helpEnabled}
-            preview={helpPreview}
-            userId={user?.id ?? null}
-            chatDatosEnabled={chatDatosEnabled}
-          />
         </div>
       </body>
     </html>

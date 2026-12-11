@@ -142,6 +142,7 @@ describe("POST /api/help", () => {
     expect(system).toContain("Sos Mora");
     expect(system).toContain("Margen: parte del precio de venta que no es costo.");
     expect(system).toContain("no está disponible para esta persona");
+    expect(system).not.toContain("Chateá con tus datos");
   });
 
   it("allows recommending the data agent only when the shared feature flag is enabled", async () => {
@@ -155,7 +156,7 @@ describe("POST /api/help", () => {
 
     await POST(post(validThread));
 
-    expect(system).toContain("La función «Hablá con tus datos» está disponible");
+    expect(system).toContain("La función «Chateá con tus datos» está disponible");
     expect(system).toContain("enlace interno seguro");
   });
 

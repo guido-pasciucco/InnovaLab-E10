@@ -19,7 +19,7 @@ El **recorrido funcional diseñado** sigue este orden:
 7. Revisar costo variable, distribución de gastos y costo total; evaluar precio sugerido.
 8. Consultar contribución y punto de equilibrio, y luego los resultados del catálogo.
 
-**Disponibilidad:** es el flujo objetivo de la guía UX/UI, **no** una garantía de que se pueda completar hoy de principio a fin. En la revisión del 23/11/2026 se habían identificado rutas de insumos y productos, licitaciones/proveedores y pantallas del calculador histórico. La organización exacta del menú de fase 2 todavía debe verificarse en la versión desplegada.
+**Disponibilidad:** el recorrido de costos, precios y equilibrio está implementado. Para funciones ajenas a este recorrido, comprobar la pantalla vigente antes de indicar pasos concretos y no inventar URLs, botones o menús.
 
 ## Acceso a Numora (P00–P06)
 
@@ -66,68 +66,74 @@ Una presentación comercial especifica cómo se vende una receta: una unidad, un
 
 Ejemplo ilustrativo del acuerdo financiero: si una receta cuesta $24.000 y rinde 24 alfajores, cada alfajor tiene $1.000 de costo variable de elaboración; una caja de seis con caja de $450 y etiqueta de $50 cuesta $6.500 en variables.
 
-No sumar alquileres u otros gastos indirectos en este cálculo. No mostrar un cero como resultado válido cuando faltan datos. **Estado:** diseño/contrato de fase 2; verificar qué parte está integrada y visible antes de dar pasos concretos.
+No sumar alquileres u otros gastos indirectos en este cálculo. No mostrar un cero como resultado válido cuando faltan datos. Las presentaciones y su costo variable están integrados; si falta una receta, rendimiento, precio de insumo o packaging requerido, explicar que el costo no está disponible hasta completar esos datos.
 
 ## Producción mensual (P13)
 
-La capacidad mensual indica **cuántas unidades se planea fabricar**, no cuántas se vendieron. La guía propone usarla para continuar con otros productos y después distribuir gastos. Sigue **por definir** si esta función será una pantalla propia o una pestaña dentro de P12. No indicar al usuario una pestaña específica como si ya existiera.
+La capacidad mensual indica **cuántas unidades de una presentación se planea fabricar**, no cuántas se vendieron. Se carga exclusivamente en cada presentación desde **Productos > Presentaciones**. Al crear un producto, Numora genera automáticamente la presentación **Unidad**. En **Catálogo**, la columna **«Capacidad mensual»** muestra la capacidad física total del producto: suma la capacidad de cada presentación multiplicada por las unidades que contiene. El total es parcial cuando falta cargar alguna capacidad y Numora informa cuántas presentaciones están pendientes; no confundirlo con las capacidades por presentación que usan el reparto y el equilibrio.
 
 ## Gastos generales y distribución (P14–P15)
 
-Los gastos de estructura o indirectos del período —por ejemplo alquiler y servicios— se ingresan **una sola vez para el negocio**, no por receta. Después se estima qué parte corresponde a cada producto para obtener un costo total por unidad o presentación.
+Los gastos de estructura o indirectos del período —por ejemplo alquiler y servicios— se ingresan **una sola vez para el negocio**, no por receta. Después se estima qué parte le corresponde a cada fila de venta para obtener un costo total por unidad o presentación.
 
-**Estado:** la regla definitiva de reparto entre productos estaba pendiente de validación. No afirmar que Numora distribuye actualmente esos gastos con un porcentaje o criterio particular ni improvisar una fórmula.
+Una **fila de venta** es cada presentación real de un producto; el nombre que muestra Numora es «Producto · Presentación». No existe una fila sintética para productos sin presentaciones: si queda un producto antiguo en ese estado, se excluye del cálculo y se muestra un aviso. El reparto, la mezcla, el precio y las cuotas de Punto de Equilibrio se calculan por presentación, según su unidad de venta.
+
+Numora distribuye los gastos entre las presentaciones con capacidad mensual positiva. La participación de cada una es su capacidad dividida por la suma de capacidades positivas; una capacidad faltante o igual a cero deja esa fila fuera del reparto. Si no hay ninguna capacidad positiva, no se calcula el reparto. Si no hay gastos cargados o el total es cero, no hay nada que distribuir. Una fila sin costo variable puede absorber su parte del gasto, pero no muestra costo total unitario hasta completar su receta. El reparto usa la capacidad propia de cada presentación, no el total de unidades físicas que muestra Catálogo.
+
+El sueldo o trabajo propio se carga como un concepto en **Gastos del período**, igual que otros gastos mensuales del negocio; no existe un campo separado de horas y valor por hora.
 
 ## Precio sugerido (P16)
 
 Se debe separar el **margen sobre el precio** del **recargo sobre el costo**.
 
-- **Comportamiento actual verificado en la auditoría técnica:** el motor histórico calcula el precio sugerido a partir de un margen aplicado sobre el precio de venta; el recargo equivalente aparece como información.
-- **Convención acordada para fase 2:** precio sugerido mediante recargo porcentual sobre el costo total. Ejemplo: $7.000 con 30 % de recargo = $9.100.
+- **Comportamiento vigente:** precio sugerido mediante recargo porcentual sobre el costo total. Ejemplo: $7.000 con 30 % de recargo = $9.100.
+- El recargo propio corresponde a cada presentación; si no tiene uno, se usa el recargo por defecto del negocio.
+- El **margen real** se calcula después como ganancia dividida por precio; no es el porcentaje de recargo cargado.
 
-**No presentar el recargo como la fórmula vigente hasta confirmar la integración del cambio.** Un precio sugerido es una referencia; no garantiza rentabilidad ni sustituye una decisión comercial.
+Un precio sugerido es una referencia; no garantiza rentabilidad ni sustituye una decisión comercial.
 
 ## Contribución y equilibrio (P17)
 
 La **contribución unitaria** es el precio de venta menos el costo variable unitario; sirve para cubrir gastos de estructura. No equivale a ganancia neta. El **punto de equilibrio** estima las ventas necesarias para cubrir los costos del período.
 
-La guía diseña un equilibrio de **catálogo multiproducto**, usando mezcla, contribuciones y cuotas por producto. **Estado:** no disponible en la implementación de ayuda auditada; la descripción de fase 2 no autoriza a afirmar que el usuario ya puede consultarlo.
+El equilibrio de **catálogo multiproducto** está disponible en **Punto de Equilibrio**. Usa las capacidades mensuales positivas de las presentaciones para formar la mezcla, calcula la contribución ponderada y muestra el equilibrio total en ventas junto con cuotas exactas y enteras por fila de venta. Las cuotas enteras se redondean hacia arriba. La contribución ponderada interviene en el cálculo: es un número intermedio y la pantalla no tiene un indicador propio para ella.
+
+Para calcularlo se necesitan gastos del período, al menos una capacidad positiva y, para todas las filas que integran la mezcla, costo variable y precio sugerido. Las filas con capacidad faltante o cero quedan excluidas. Si la contribución ponderada es cero o negativa, no existe un punto de equilibrio alcanzable con esa mezcla.
 
 ## Tablero global de resultados (P18)
 
-La guía propone un tablero multiproducto con costos totales, contribución, margen, cuotas mínimas y un gráfico de equilibrio en pesos. Es un **diseño de fase 2**, no un compromiso de disponibilidad. Las comparaciones de escenarios y cambios de mezcla están fuera del alcance de esa pantalla según la guía.
+La pantalla **Punto de Equilibrio** muestra el resumen del mes —Gastos del mes, Unidades para equilibrar y Equilibrio en ventas—, un gráfico, y una tabla por presentación con precio sugerido, costo variable, contribución por unidad, margen real, mezcla y cuota de equilibrio; cuando corresponde, también la prueba de cierre y los productos a revisar. Son los indicadores efectivamente visibles: no prometer otros, como la contribución ponderada, que se calcula pero no se muestra. El margen de cada presentación se ve además en **Precios**, con las columnas «Ganancia (por unidad)» y «Margen real». Las comparaciones de escenarios y cambios manuales de mezcla no forman parte de esa pantalla.
 
 ## Reglas para responder preguntas de navegación
 
 - **«¿Dónde cargo harina?»** Explicar que corresponde al catálogo de **Insumos**; no inventar la URL ni confirmar un botón cuya existencia no se verificó.
 - **«¿Dónde cargo cajas?»** Explicar que el packaging se registra como material de presentación en el recorrido diseñado; si la pestaña aún no existe, reconocerlo.
 - **«¿Cómo creo una caja de seis?»** Explicar la diferencia entre la receta del producto y una **presentación comercial** de seis unidades con packaging; comprobar si el formulario correspondiente está disponible.
-- **«¿Dónde cargo el alquiler?»** Explicar que es un gasto de estructura o indirecto mensual; el destino diseñado es la sección de gastos generales, pero no asegurar la existencia de esa pantalla.
-- **«¿Dónde veo el equilibrio de todo mi catálogo?»** Informar que el tablero multiproducto pertenece a la fase 2 y que la ayuda actual no certifica su disponibilidad.
+- **«¿Dónde cargo el alquiler?»** Explicar que es un gasto de estructura o indirecto mensual y se registra en **Gastos del período**.
+- **«¿Dónde veo mi margen o cuánto gano por unidad?»** Indicar **Precios**, donde cada presentación muestra «Ganancia (por unidad)» y «Margen real»; no inventar otra pantalla ni otra denominación.
+- **«¿Dónde cargo mi sueldo o el trabajo propio?»** Indicar **Gastos del período** y registrarlo como un concepto mensual; no inventar un formulario separado.
+- **«¿Dónde veo el equilibrio de todo mi catálogo?»** Indicar la pantalla **Punto de Equilibrio**, donde se muestran la mezcla, las contribuciones, las cuotas por fila de venta y el equilibrio total en ventas.
 - Cuando la persona pregunte por un botón, error o ruta no documentados, decir que no se dispone de información verificada, en lugar de inventar un recorrido.
 
-## Chatea con tus datos
+## Chateá con tus datos
 
-Mora puede orientar a la persona hacia **Hablá con tus datos** cuando la consulta requiere analizar información de su cuenta y esa función está disponible. El agente es de solo lectura y consulta vistas SQL y la base de conocimiento del producto.
+Chateá con tus datos es el agente de solo lectura que analiza información de la cuenta: consulta vistas SQL de la base del usuario, calcula precio sugerido y punto de equilibrio en vivo sobre el catálogo vigente y usa la base de conocimiento del producto. Mora no consulta esos datos: quien los analiza es Chateá con tus datos, y así debe decirlo (nunca «te muestro tus números» ni «hacelo conmigo»). La disponibilidad para cada persona se define dinámicamente fuera de este corpus.
 
 Capacidades disponibles:
-- Productos: cantidad, nombre, capacidad mensual y costo variable.
+- Productos: cantidad, nombre, rendimiento y costo variable. La vista de productos ya no contiene la capacidad mensual; el recargo histórico del producto no es el override vigente de Precios.
 - Insumos y packaging: nombre, precio y unidades de compra.
 - Recetas: insumos utilizados y sus cantidades.
-- Presentaciones: formas de venta, unidades incluidas y envases.
+- Presentaciones: formas de venta, unidades incluidas, envases, capacidad mensual y recargo propio; si una presentación no tiene recargo, Precios usa el recargo por defecto del negocio.
 - Gastos mensuales identificados por AAAA-MM: concepto, importe y comparaciones entre meses.
+- Precio sugerido y punto de equilibrio: calculados en vivo con la herramienta de precios y equilibrio, sobre el catálogo vigente.
+- Licitaciones y compras: ofertas, rondas de proveedores y resultados, a partir de las vistas de licitaciones.
 - Listados, totales y gráficos simples de los datos anteriores.
 
 Limitaciones actuales:
-- No dispone de datos suficientes para margen real, recargo real, contribución ni punto de equilibrio.
-- No dispone de información específica de Licitaciones.
 - No cubre históricos que dependan de funcionalidades aún no implementadas, como cerrar cálculo.
-- La disponibilidad depende de que la función esté habilitada en la aplicación.
-
-Nombres equivalentes: «Chatea con tus datos» y «Hablá con tus datos».
 
 ## Advertencias editoriales y validación pendiente
 
 - **Por validar en código/despliegue:** estado exacto P00–P18 y estructura actual de menú.
-- **Por validar funcionalmente:** equivalencias automáticas en P09, modalidad final de P13, prorrateo P15 y transición efectiva a recargo en P16.
+- **Por validar funcionalmente:** equivalencias automáticas en P09.
 - Esta guía contiene **resúmenes para ayuda al usuario**, no es una copia fiel ni reemplazo del documento UX/UI original.

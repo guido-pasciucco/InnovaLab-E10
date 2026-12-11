@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isHelpEnabled, isHelpPreviewEnabled, readHelpConfig } from "./config";
+import { isHelpConfigurationValid } from "./config-validation";
 
 const enabled = {
   HELP_ENABLED: "true",
@@ -17,16 +18,37 @@ describe("readHelpConfig", () => {
 
   it("stays off when the flag is missing", () => {
     expect(isHelpEnabled({ ...enabled, HELP_ENABLED: "false" })).toBe(false);
+    expect(isHelpConfigurationValid({ ...enabled, HELP_ENABLED: "false" })).toBe(false);
   });
 
-  it("stays off when a credential is missing", () => {
-    expect(readHelpConfig({ ...enabled, AWS_SECRET_ACCESS_KEY: "" })).toBeNull();
+  it.each(["AWS_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"] as const)(
+    "stays off when %s is missing",
+    (key) => {
+      expect(readHelpConfig({ ...enabled, [key]: "" })).toBeNull();
+    },
+  );
+
+  it("stays off when the model is missing", () => {
+    expect(readHelpConfig({ ...enabled, HELP_MODEL: "" })).toBeNull();
   });
 
   it("stays off when the model is not an inference profile", () => {
     expect(
       readHelpConfig({ ...enabled, HELP_MODEL: "anthropic.claude-haiku-4-5-20251001-v1:0" }),
     ).toBeNull();
+  });
+
+  it("stays off for an invalid inference-profile ARN", () => {
+    expect(
+      readHelpConfig({
+        ...enabled,
+        HELP_MODEL: "arn:aws:bedrock:us-east-1:123:application-inference-profile/abc-123",
+      }),
+    ).toBeNull();
+  });
+
+  it("stays off for an incompatible provider", () => {
+    expect(readHelpConfig({ ...enabled, HELP_PROVIDER: "openai" })).toBeNull();
   });
 });
 

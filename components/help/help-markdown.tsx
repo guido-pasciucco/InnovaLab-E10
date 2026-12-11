@@ -93,12 +93,49 @@ export function parseHelpMarkdown(source: string): Block[] {
 // visible as text, which is what a half-streamed message needs.
 // Only this fixed internal destination may become a link. The model never
 // supplies a URL; the phrase is replaced by a validated Next.js route.
-const CHAT_DATOS_LABEL = "Hablá con tus datos";
+const CHAT_DATOS_LABEL = "Chateá con tus datos";
 const CHAT_DATOS_HREF = "/chat-datos";
 const INLINE_PATTERN = new RegExp(
   `(\\*\\*[^*]+\\*\\*|\\*[^*\\n]+\\*|\`[^\`]+\`|${CHAT_DATOS_LABEL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`,
   "g",
 );
+
+// Quote characters the model wraps the label in. They are part of the
+// sentence, never of the name, so they must not hide the authorized label.
+const WRAPPING_QUOTES = /^[\s«»"“”'‘’]+|[\s«»"“”'‘’]+$/g;
+
+// True when the inner text of a formatting token is exactly the authorized
+// label (optionally wrapped in quotes): **Chateá con tus datos**,
+// *Chateá con tus datos*, «Chateá con tus datos». The model supplies no URL;
+// only the fixed internal route may ever become a link.
+function chatDatosNode(key: string, chatDatosEnabled: boolean): ReactNode {
+  if (!chatDatosEnabled) return CHAT_DATOS_LABEL;
+  return (
+    <Link
+      key={key}
+      href={CHAT_DATOS_HREF}
+      className="font-medium text-brand-green-700 underline underline-offset-2 hover:text-brand-green-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+    >
+      {CHAT_DATOS_LABEL}
+    </Link>
+  );
+}
+
+function formattedChatDatosLabel(
+  value: string,
+  key: string,
+  chatDatosEnabled: boolean,
+): ReactNode | null {
+  if (value.replace(WRAPPING_QUOTES, "") !== CHAT_DATOS_LABEL) return null;
+
+  const labelStart = value.indexOf(CHAT_DATOS_LABEL);
+  const labelEnd = labelStart + CHAT_DATOS_LABEL.length;
+  return [
+    value.slice(0, labelStart),
+    chatDatosNode(key, chatDatosEnabled),
+    value.slice(labelEnd),
+  ];
+}
 
 function renderInline(text: string, keyPrefix: string, chatDatosEnabled: boolean): ReactNode[] {
   const nodes: ReactNode[] = [];
@@ -116,21 +153,7 @@ function renderInline(text: string, keyPrefix: string, chatDatosEnabled: boolean
     const token = match[0];
     const key = `${keyPrefix}-${order}`;
     if (token === CHAT_DATOS_LABEL) {
-      if (chatDatosEnabled) {
-        nodes.push(
-          <Link
-            key={key}
-            href={CHAT_DATOS_HREF}
-            className="font-medium text-brand-green-700 underline underline-offset-2 hover:text-brand-green-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-          >
-            {CHAT_DATOS_LABEL}
-          </Link>,
-        );
-      } else {
-        pushText(CHAT_DATOS_LABEL);
-      }
-    } else if (token.startsWith("**")) {
-      nodes.push(<strong key={key}>{token.slice(2, -2)}</strong>);
+      nodes.push(chatDatosNode(key, chatDatosEnabled));
     } else if (token.startsWith("`")) {
       nodes.push(
         <code key={key} className="rounded bg-surface px-1 font-mono text-[0.9em]">
@@ -138,7 +161,19 @@ function renderInline(text: string, keyPrefix: string, chatDatosEnabled: boolean
         </code>,
       );
     } else {
-      nodes.push(<em key={key}>{token.slice(1, -1)}</em>);
+      // Bold or italic. The label keeps its formatting and still becomes the
+      // fixed internal link (QA362-09): the authorized name is recognized
+      // inside **…** and *…* instead of rendering as a plain <strong>/<em>.
+      const isBold = token.startsWith("**");
+      const inner = isBold ? token.slice(2, -2) : token.slice(1, -1);
+      const label = formattedChatDatosLabel(inner, key, chatDatosEnabled) ?? inner;
+      nodes.push(
+        isBold ? (
+          <strong key={key}>{label}</strong>
+        ) : (
+          <em key={key}>{label}</em>
+        ),
+      );
     }
     order += 1;
     cursor = match.index + token.length;

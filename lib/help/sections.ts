@@ -100,10 +100,10 @@ export const HELP_TOPIC_RULES: readonly HelpTopicRule[] = [
     glosario: [
       "Equilibrio en pesos",
       "Unidades de equilibrio de una mezcla",
-      "Cuota en unidades por producto",
+      "Cuota en unidades por presentación",
       "Contribución ponderada",
       "Mezcla de productos",
-      "Facturación por producto vinculada al equilibrio",
+      "Facturación por presentación vinculada al equilibrio",
     ],
     navegacion: ["Tablero global de resultados", "Contribución y equilibrio"],
   },
