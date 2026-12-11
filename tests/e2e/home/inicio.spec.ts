@@ -175,3 +175,50 @@ test("el historial no altera los gastos ni las tareas actuales", async ({
     activity.getByText("Gastos del mes", { exact: true }).locator(".."),
   ).toContainText("$ 150.000,00");
 });
+
+// QA384-02: los períodos inválidos deben recuperar el mes actual.
+for (const { scenario, query } of [
+  { scenario: "texto inválido", query: "period=invalido" },
+  { scenario: "mes inexistente", query: "period=2026-13" },
+  { scenario: "valor vacío", query: "period=" },
+  {
+    scenario: "parámetros duplicados",
+    query: "period=2025-01&period=2025-02",
+  },
+]) {
+  test(`Inicio recupera el mes actual ante ${scenario}`, async ({
+    authedPage,
+  }) => {
+    const current = argentinaMonth();
+    const label = `${current.label} de ${current.period.slice(0, 4)}`;
+
+    await authedPage.goto(`/inicio?${query}`);
+
+    await expect(
+      authedPage.getByRole("heading", {
+        name: `Actividad de ${label}`,
+        exact: true,
+      }),
+    ).toBeVisible();
+
+    await expect(
+      authedPage.getByText("Mes actual", { exact: true }),
+    ).toBeVisible();
+
+    const selector = authedPage.getByRole("navigation", {
+      name: "Consultar otro mes",
+    });
+
+    await expect(
+      selector.getByRole("link", { name: label, exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+
+    await expect(
+      selector.locator('[aria-current="page"]'),
+    ).toHaveCount(1);
+
+    await expect(
+      authedPage.getByRole("link", { name: "Volver al mes actual" }),
+    ).toHaveCount(0);
+  });
+}
