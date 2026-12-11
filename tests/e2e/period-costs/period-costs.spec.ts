@@ -81,8 +81,10 @@ test("a cancelled delete keeps the expense, a confirmed one removes it from the 
   await periodCosts.addLine("Alquiler", "150000");
   await periodCosts.addLine("Servicios", "25.000,50");
 
-  authedPage.once("dialog", (dialog) => dialog.dismiss());
   await authedPage.getByRole("button", { name: "Borrar Alquiler" }).click();
+  await expect(periodCosts.dialog).toBeVisible();
+  await periodCosts.dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(periodCosts.dialog).toHaveCount(0);
   await expect(periodCosts.rows).toHaveCount(2);
 
   await periodCosts.deleteLine("Alquiler");
