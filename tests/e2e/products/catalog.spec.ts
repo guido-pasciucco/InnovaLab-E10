@@ -1,5 +1,42 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
 import { createProductWithIngredient } from "../helpers/product";
+
+// QA412: simulate a rejected Server Action on the current page.
+async function simulateDelete503(page: Page) {
+  const current = new URL(page.url());
+  const matches = (url: URL) =>
+    url.origin === current.origin &&
+    url.pathname === current.pathname;
+
+  let failures = 0;
+
+  await page.route(matches, async (route) => {
+    const request = route.request();
+
+    if (
+      request.method() === "POST" &&
+      request.headers()["next-action"]
+    ) {
+      failures += 1;
+      await route.fulfill({
+        status: 503,
+        contentType: "text/plain",
+        body: "Service unavailable",
+      });
+      return;
+    }
+
+    await route.fallback();
+  });
+
+  return async () => {
+    await page.unroute(matches);
+    expect(failures).toBe(1);
+  };
+}
+
+
 
 test("el catálogo de productos comparte el patrón de insumos", async ({
   authedPage,
@@ -153,10 +190,17 @@ test("edita y borra un producto desde las acciones de la fila", async ({
     authedPage.getByRole("cell", { name: "Pan flauta", exact: true }),
   ).toHaveCount(0);
 
+  // Cerrar el detalle con backdrop devuelve el foco al disparador.
+  const viewRecipe = authedPage.getByRole("button", { name: "Ver receta de Pan de campo" });
+  await viewRecipe.click();
+  const recipeDialog = authedPage.getByRole("dialog", { name: "Pan de campo" });
+  await expect(recipeDialog).toBeVisible();
+  await recipeDialog.locator("..").click({ position: { x: 5, y: 5 } });
+  await expect(authedPage.getByRole("dialog")).toHaveCount(0);
+  await expect(viewRecipe).toBeFocused();
+
   // "Editar receta" desde el detalle pasa al formulario de edición.
-  await authedPage
-    .getByRole("button", { name: "Ver receta de Pan de campo" })
-    .click();
+  await viewRecipe.click();
   await authedPage.getByRole("button", { name: "Editar receta" }).click();
   const editFromDetail = authedPage.getByRole("dialog", {
     name: "Editar producto",
@@ -175,6 +219,43 @@ test("edita y borra un producto desde las acciones de la fila", async ({
     name: "¿Borrar «Pan de campo»?",
   });
   await expect(deleteDialog).toBeVisible();
+
+  const restoreProductNetwork = await simulateDelete503(authedPage);
+
+  await deleteDialog.getByRole("button", {
+    name: "Borrar producto",
+    exact: true,
+  }).click();
+
+  await expect(
+    authedPage.getByRole("alert").filter({
+      hasText: "No pudimos borrar el producto.",
+    }),
+  ).toBeVisible();
+
+  await expect(
+    authedPage.getByRole("cell", {
+      name: "Pan de campo",
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  await expect(
+    authedPage.getByRole("status").filter({
+      hasText: "se borró del catálogo",
+    }),
+  ).toHaveCount(0);
+
+  await restoreProductNetwork();
+
+  const retryProduct = authedPage.getByRole("button", {
+    name: "Borrar Pan de campo",
+  });
+
+  await expect(retryProduct).toBeEnabled();
+  await retryProduct.click();
+  await expect(deleteDialog).toBeVisible();
+
   await deleteDialog.getByRole("button", { name: "Borrar producto", exact: true }).click();
   await expect(deleteDialog).toHaveCount(0);
   await expect(
@@ -295,6 +376,33 @@ test("confirma el borrado sin permitir quitar la ultima presentacion", async ({
   await expect(confirmation).toHaveCount(0);
   await expect(box).toBeVisible();
 
+  await remove.click();
+
+  const restorePresentationNetwork = await simulateDelete503(authedPage);
+
+  await confirmation.getByRole("button", {
+    name: "Quitar presentación",
+    exact: true,
+  }).click();
+
+  await expect(
+    authedPage.getByRole("alert").filter({
+      hasText: "No pudimos quitar la presentación.",
+    }),
+  ).toBeVisible();
+
+  await expect(box).toBeVisible();
+  await expect(unit).toBeVisible();
+
+  await expect(
+    authedPage.getByRole("status").filter({
+      hasText: "«Caja x6» se quitó.",
+    }),
+  ).toHaveCount(0);
+
+  await restorePresentationNetwork();
+
+  await expect(remove).toBeEnabled();
   await remove.click();
 
   await confirmation.getByRole("button", {
