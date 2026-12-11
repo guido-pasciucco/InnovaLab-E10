@@ -16,13 +16,25 @@ type CostDistributionScreenProps = {
   hasProducts: boolean;
 };
 
-function Figure({ value, emphasis = false }: { value: string; emphasis?: boolean }) {
+function Figure({
+  value,
+  emphasis = false,
+  align = "right",
+}: {
+  value: string;
+  emphasis?: boolean;
+  align?: "left" | "right";
+}) {
   const missing = value === NOT_AVAILABLE;
 
   return (
     <span
       className={
-        missing ? "text-fg-muted" : emphasis ? "font-bold text-fg" : "text-fg"
+        missing
+          ? `text-fg-muted ${align === "right" ? "tabular-nums" : ""}`
+          : emphasis
+            ? "font-bold text-fg tabular-nums"
+            : "text-fg tabular-nums"
       }
     >
       {value}
@@ -30,10 +42,36 @@ function Figure({ value, emphasis = false }: { value: string; emphasis?: boolean
   );
 }
 
+function SummaryCard({
+  label,
+  value,
+  detail,
+  emphasis = false,
+}: {
+  label: string;
+  value: string;
+  detail?: string;
+  emphasis?: boolean;
+}) {
+  return (
+    <div className="rounded-[24px] border border-border-default bg-surface p-5 shadow-sm">
+      <p className="text-xs font-semibold tracking-wide text-fg-muted uppercase">{label}</p>
+      <p
+        className={`mt-2 text-2xl font-bold break-words tabular-nums ${
+          emphasis ? "text-brand-green-700" : "text-fg"
+        }`}
+      >
+        {value}
+      </p>
+      {detail && <p className="mt-1 text-sm text-fg-muted">{detail}</p>}
+    </div>
+  );
+}
+
 function ProductRow({ row }: { row: DistributionRowView }) {
   return (
-    <tr className="border-b border-border-control align-top last:border-0">
-      <th scope="row" className="min-w-40 px-2 py-3 text-left font-semibold text-fg">
+    <tr className="border-b border-border-default align-top transition-colors last:border-0 hover:bg-surface-tint/70">
+      <th scope="row" className="min-w-40 px-3 py-3 text-left font-semibold text-fg">
         {row.name}
         {row.note && (
           <span className="mt-1 block text-xs font-normal text-warning">
@@ -46,31 +84,31 @@ function ProductRow({ row }: { row: DistributionRowView }) {
           </span>
         )}
       </th>
-      <td className="px-2 py-3 whitespace-nowrap text-fg-muted">{row.capacity}</td>
-      <td className="px-2 py-3 whitespace-nowrap">
-        <Figure value={row.share} />
+      <td className="px-3 py-3 whitespace-nowrap text-fg-muted tabular-nums">{row.capacity}</td>
+      <td className="px-3 py-3 whitespace-nowrap">
+        <Figure value={row.share} align="left" />
       </td>
-      <td className="px-2 py-3 whitespace-nowrap text-right">
+      <td className="px-3 py-3 text-right whitespace-nowrap">
         <Figure value={row.fixedShare} />
       </td>
-      <td className="px-2 py-3 whitespace-nowrap text-right">
+      <td className="px-3 py-3 text-right whitespace-nowrap">
         <Figure value={row.variableUnit} />
       </td>
-      <td className="px-2 py-3 whitespace-nowrap text-right">
+      <td className="px-3 py-3 text-right whitespace-nowrap">
         <Figure value={row.indirectUnit} />
       </td>
-      <td className="px-2 py-3 whitespace-nowrap text-right">
+      <td className="px-3 py-3 text-right whitespace-nowrap">
         <Figure value={row.unitCost} emphasis />
       </td>
     </tr>
   );
 }
 
-// Presentation of the cost distribution screen (#244, guide P15): which part of
-// the month's expenses each product absorbs and the total cost of one unit. It
-// takes the view the page built from the server data, so it renders the same
-// with real data and with a preview. The page shell, with the left sidebar of
-// flow 1, comes from the (business) layout.
+// Presentation of the cost distribution screen (#244, guide P15; redesigned in
+// #389): which part of the month's expenses each product absorbs and the total
+// cost of one unit. It takes the view the page built from the server data, so
+// it renders the same with real data and with a preview. The page shell, with
+// the left sidebar of flow 1, comes from the (business) layout.
 export function CostDistributionScreen({ view, hasProducts }: CostDistributionScreenProps) {
   const { banner, rows, explanation } = view;
 
@@ -103,9 +141,42 @@ export function CostDistributionScreen({ view, hasProducts }: CostDistributionSc
           </div>
         )}
 
+        {view.skippedNotices.length > 0 && (
+          <div
+            role="status"
+            className="space-y-1.5 rounded-[16px] bg-warning-subtle p-4 text-sm text-fg"
+          >
+            <p className="font-semibold">Algunos productos quedaron fuera del cálculo</p>
+            <ul className="space-y-1.5 text-fg-muted">
+              {view.skippedNotices.map((notice, index) => (
+                <li key={index}>{notice}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <section aria-label="Resumen del costo" className="grid gap-3 sm:grid-cols-3">
+          <SummaryCard
+            label="Gastos del período"
+            value={view.totalExpenses}
+            detail={view.periodLabel}
+            emphasis
+          />
+          <SummaryCard
+            label="Capacidad mensual total"
+            value={view.capacitySum}
+            detail="Unidades o presentaciones con capacidad cargada"
+          />
+          <SummaryCard
+            label="Gasto indirecto por unidad"
+            value={explanation?.indirectUnit ?? NOT_AVAILABLE}
+            detail="Gastos repartidos entre la capacidad"
+          />
+        </section>
+
         <section
           aria-labelledby="cost-distribution-heading"
-          className="space-y-4 rounded-3xl bg-surface p-5 shadow-sm sm:p-6"
+          className="space-y-4 rounded-[24px] border border-border-default bg-surface p-5 shadow-sm sm:p-6"
         >
           <div className="flex flex-col gap-1 border-b border-border-default pb-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -119,7 +190,9 @@ export function CostDistributionScreen({ view, hasProducts }: CostDistributionSc
             </div>
             <p className="text-sm text-fg-muted">
               Gastos del mes:{" "}
-              <span className="text-base font-bold whitespace-nowrap text-fg">{view.totalExpenses}</span>
+              <span className="text-base font-bold whitespace-nowrap text-fg tabular-nums">
+                {view.totalExpenses}
+              </span>
             </p>
           </div>
 
@@ -131,60 +204,92 @@ export function CostDistributionScreen({ view, hasProducts }: CostDistributionSc
               </Link>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <caption className="sr-only">
-                  Reparto de los gastos del período y costo total por unidad de cada producto
-                </caption>
-                <thead>
-                  <tr className="border-b border-border-control">
-                    <th scope="col" className="px-2 py-3 font-semibold text-fg-muted">
-                      Producto
-                    </th>
-                    <th scope="col" className="px-2 py-3 font-semibold text-fg-muted">
-                      Capacidad mensual
-                    </th>
-                    <th scope="col" className="px-2 py-3 font-semibold text-fg-muted">
-                      Participación
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-2 py-3 text-right font-semibold text-fg-muted"
-                    >
-                      Gasto asignado (mes)
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-2 py-3 text-right font-semibold text-fg-muted"
-                    >
-                      Costo variable (por unidad)
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-2 py-3 text-right font-semibold text-fg-muted"
-                    >
-                      Gasto indirecto (por unidad)
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-2 py-3 text-right font-semibold text-fg-muted"
-                    >
-                      Costo total (por unidad)
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <ProductRow key={row.id} row={row} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <p className="text-xs text-fg-muted sm:hidden">
+                Deslizá la tabla para ver todas las columnas.
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[820px] text-left text-sm">
+                  <caption className="sr-only">
+                    Reparto de los gastos del período y costo total por unidad de cada producto
+                  </caption>
+                  <thead>
+                    <tr className="border-b border-border-control">
+                      <th
+                        scope="col"
+                        rowSpan={2}
+                        className="px-3 py-3 text-xs font-semibold tracking-wide text-fg-muted uppercase"
+                      >
+                        Producto
+                      </th>
+                      <th
+                        scope="col"
+                        rowSpan={2}
+                        className="px-3 py-3 text-xs font-semibold tracking-wide whitespace-nowrap text-fg-muted uppercase"
+                      >
+                        Capacidad mensual
+                      </th>
+                      <th
+                        scope="colgroup"
+                        colSpan={2}
+                        className="border-l border-border-default px-3 py-2 text-center text-xs font-semibold tracking-wide text-fg-muted uppercase"
+                      >
+                        Distribución del gasto del mes
+                      </th>
+                      <th
+                        scope="colgroup"
+                        colSpan={3}
+                        className="border-l border-border-default px-3 py-2 text-center text-xs font-semibold tracking-wide text-fg-muted uppercase"
+                      >
+                        Costo por unidad
+                      </th>
+                    </tr>
+                    <tr className="border-b border-border-control">
+                      <th
+                        scope="col"
+                        className="border-l border-border-default px-3 py-3 text-xs font-semibold tracking-wide text-fg-muted uppercase"
+                      >
+                        Participación
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-3 py-3 text-right text-xs font-semibold tracking-wide whitespace-nowrap text-fg-muted uppercase"
+                      >
+                        Gasto asignado (mes)
+                      </th>
+                      <th
+                        scope="col"
+                        className="border-l border-border-default px-3 py-3 text-right text-xs font-semibold tracking-wide whitespace-nowrap text-fg-muted uppercase"
+                      >
+                        Costo variable
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-3 py-3 text-right text-xs font-semibold tracking-wide whitespace-nowrap text-fg-muted uppercase"
+                      >
+                        Gasto indirecto
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-3 py-3 text-right text-xs font-semibold tracking-wide whitespace-nowrap text-fg-muted uppercase"
+                      >
+                        Costo total
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => (
+                      <ProductRow key={row.id} row={row} />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </section>
 
         {explanation && (
-          <details className="rounded-3xl bg-surface p-5 shadow-sm sm:p-6">
+          <details className="rounded-[24px] border border-border-default bg-surface p-5 shadow-sm sm:p-6">
             <summary className="cursor-pointer text-base font-semibold text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
               ¿Cómo se distribuyó?
             </summary>
@@ -197,15 +302,21 @@ export function CostDistributionScreen({ view, hasProducts }: CostDistributionSc
               <dl className="grid gap-2 sm:grid-cols-3">
                 <div className="rounded-[16px] bg-surface-tint p-3">
                   <dt>Gastos del mes</dt>
-                  <dd className="mt-1 text-base font-bold text-fg">{explanation.totalExpenses}</dd>
+                  <dd className="mt-1 text-base font-bold text-fg tabular-nums">
+                    {explanation.totalExpenses}
+                  </dd>
                 </div>
                 <div className="rounded-[16px] bg-surface-tint p-3">
                   <dt>Suma de capacidades</dt>
-                  <dd className="mt-1 text-base font-bold text-fg">{explanation.capacitySum}</dd>
+                  <dd className="mt-1 text-base font-bold text-fg tabular-nums">
+                    {explanation.capacitySum}
+                  </dd>
                 </div>
                 <div className="rounded-[16px] bg-surface-tint p-3">
                   <dt>Gasto indirecto por unidad</dt>
-                  <dd className="mt-1 text-base font-bold text-fg">{explanation.indirectUnit}</dd>
+                  <dd className="mt-1 text-base font-bold text-fg tabular-nums">
+                    {explanation.indirectUnit}
+                  </dd>
                 </div>
               </dl>
               <p>

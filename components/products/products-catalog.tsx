@@ -6,6 +6,10 @@ import { useMemo, useState, useTransition } from "react";
 
 import { deleteProduct } from "@/app/(business)/products/actions";
 import type { ProductItem } from "@/lib/schemas/products/products";
+import {
+  DEFAULT_PRESENTATION_NAME,
+  type PresentationSummaries,
+} from "@/lib/schemas/presentations/presentations";
 import { CatalogModal } from "@/components/ui/catalog-modal";
 import { normalizeForSearch } from "@/components/ui/normalize-search";
 import { ProductForm } from "./product-form";
@@ -14,22 +18,27 @@ import { ProductsTable } from "./products-table";
 
 type ProductsCatalogProps = {
   initialProducts: ProductItem[];
-  presentationNames?: Readonly<Record<string, string[]>>;
+  presentationSummaries?: PresentationSummaries;
 };
+
+const PRODUCT_CATALOG_BASE =
+  "min-w-0 space-y-3.5 rounded-2xl border border-border-default bg-surface p-4 shadow-sm sm:p-5";
 
 // Client wrapper that mirrors the supplies catalog: the section owns the list,
 // the search and the modals, so the form never renders inline below the table.
 export function ProductsCatalog({
   initialProducts,
-  presentationNames = {},
+  presentationSummaries = {},
 }: ProductsCatalogProps) {
   const [products, setProducts] = useState<ProductItem[]>(initialProducts);
+  const [summaries, setSummaries] = useState<PresentationSummaries>(presentationSummaries);
   const [editing, setEditing] = useState<ProductItem | null>(null);
   const [viewingId, setViewingId] = useState<ProductItem["id"] | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ProductItem | null>(null);
   const [isDeleting, startDelete] = useTransition();
 
   const query = normalizeForSearch(search);
@@ -83,47 +92,84 @@ export function ProductsCatalog({
         ? current.map((product) => (product.id === saved.id ? saved : product))
         : [...current, saved];
     });
+
+    // The server creates the "Unidad" presentation in the same transaction as
+    // the product. Reflect it now so the new row does not read "Sin
+    // presentaciones" until a full refresh.
+    setSummaries((current) =>
+      current[saved.id]
+        ? current
+        : {
+            ...current,
+            [saved.id]: {
+              names: [DEFAULT_PRESENTATION_NAME],
+              totalUnits: null,
+              missingCapacityCount: 1,
+            },
+          },
+    );
+
     setEditing(null);
     setShowForm(false);
     setError(null);
     setStatus(editing ? "Producto actualizado." : "Producto guardado en tu catálogo.");
   };
 
+  // Borrar pide confirmación en modal antes de llamar la action (UI-08).
   const handleDelete = (product: ProductItem) => {
-    if (!confirm(`¿Borrar «${product.name}» y su receta?`)) return;
+    setPendingDelete(product);
+    setStatus(null);
+    setError(null);
+  };
 
+  const confirmDelete = () => {
+    const product = pendingDelete;
+    if (!product) return;
+
+    setPendingDelete(null);
     setStatus(null);
     setError(null);
 
     startDelete(async () => {
-      const result = await deleteProduct(undefined, { id: product.id });
+      try {
+        const result = await deleteProduct(undefined, { id: product.id });
 
-      if (!result.ok) {
-        setError(result.message);
-        return;
+        if (!result.ok) {
+          setError(result.message);
+          return;
+        }
+
+        setProducts((current) =>
+          current.filter((item) => item.id !== product.id),
+        );
+        setSummaries((current) => {
+          const next = { ...current };
+          delete next[product.id];
+          return next;
+        });
+
+        if (editing?.id === product.id) {
+          setEditing(null);
+          setShowForm(false);
+        }
+
+        setStatus(`«${product.name}» se borró del catálogo.`);
+      } catch {
+        // A rejected action (offline, 503, deploy in progress) never returns a
+        // result: without this the user sees nothing and the row stays there.
+        setError("No pudimos borrar el producto. Revisá tu conexión e intentá de nuevo.");
       }
-
-      setProducts((current) =>
-        current.filter((item) => item.id !== product.id),
-      );
-
-      if (editing?.id === product.id) {
-        setEditing(null);
-        setShowForm(false);
-      }
-
-      setStatus(`«${product.name}» se borró del catálogo.`);
     });
   };
 
   const formTitle = `${editing ? "Editar" : "Nuevo"} producto`;
 
   return (
-    <div className="min-w-0 space-y-3.5">
+    <div className={PRODUCT_CATALOG_BASE}>
       {error && (
         <p
           role="alert"
-          className="rounded-[16px] bg-danger-subtle px-4 py-3 text-sm font-medium text-danger"
+          className="rounded-2xl bg-danger-subtle px-4 py-3 text-sm font-medium text-danger"
         >
           {error}
         </p>
@@ -132,7 +178,7 @@ export function ProductsCatalog({
       {status && (
         <p
           role="status"
-          className="rounded-[16px] bg-success-subtle px-4 py-3 text-sm font-medium text-success"
+          className="rounded-2xl bg-success-subtle px-4 py-3 text-sm font-medium text-success"
         >
           {status}
         </p>
@@ -171,7 +217,7 @@ export function ProductsCatalog({
 
         <ProductsTable
           products={filtered}
-          presentationNames={presentationNames}
+          presentationSummaries={summaries}
           busy={isDeleting}
           searchActive={query !== ""}
           onView={handleView}
@@ -189,9 +235,6 @@ export function ProductsCatalog({
         >
           <ProductForm
             product={editing}
-            hasPresentations={
-              editing ? (presentationNames[editing.id]?.length ?? 0) > 0 : false
-            }
             onCancel={handleCancel}
             onSaved={handleSaved}
           />
@@ -209,6 +252,35 @@ export function ProductsCatalog({
             product={viewing}
             onEdit={() => handleEdit(viewing)}
           />
+        </CatalogModal>
+      )}
+
+      {pendingDelete && (
+        <CatalogModal
+          title={`¿Borrar «${pendingDelete.name}»?`}
+          description="Se va a borrar el producto y su receta del catálogo. Esta acción no se puede deshacer."
+          onClose={() => setPendingDelete(null)}
+        >
+          <div className="flex flex-wrap justify-end gap-3">
+            <Button
+              variant="outline"
+              size="md"
+              type="button"
+              onClick={() => setPendingDelete(null)}
+              disabled={isDeleting}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="danger"
+              size="md"
+              type="button"
+              onClick={confirmDelete}
+              disabled={isDeleting}
+            >
+              {isDeleting ? "Borrando…" : "Borrar producto"}
+            </Button>
+          </div>
         </CatalogModal>
       )}
     </div>

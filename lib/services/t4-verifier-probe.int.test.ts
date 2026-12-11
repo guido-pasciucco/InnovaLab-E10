@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { eq } from "drizzle-orm";
 
-import { businesses } from "@/lib/db/business/table";
+import { businesses, presentations } from "@/lib/db/business/table";
 import { changes } from "@/lib/db/changes/table";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 import { versions } from "@/lib/db/versions/table";
@@ -14,7 +14,7 @@ import { loadTestEnv } from "../../tests/support/test-env";
 import { addPeriodCostLineService, removePeriodCostLineService } from "./business-cost";
 import { recordChanges } from "./change-log";
 import { createPresentationService, deletePresentationService } from "./presentations";
-import { saveDefaultMarkupPercentService, saveProductMarkupPercentService } from "./pricing";
+import { saveDefaultMarkupPercentService, saveSaleRowMarkupPercentService } from "./pricing";
 import { createProductService } from "./products";
 import { createSupplyService, deleteSupplyService } from "./supplies";
 import { createVersionService, getVersionService, listVersionsService } from "./versions";
@@ -157,15 +157,22 @@ describe("independent phase 2 probes", () => {
       db,
     );
     if (!presentation || !product) throw new Error("fixture missing");
+    // #340: the product is born with its default "Unidad" presentation, and the
+    // own markup lives there — the product row no longer has one.
+    const [unit] = await db
+      .select()
+      .from(presentations)
+      .where(eq(presentations.productId, product.id));
+    if (!unit) throw new Error("default presentation missing");
     const rent = await addPeriodCostLineService(
       user.id,
       { period: "2026-11", concept: "Alquiler", amountPeriod: "120000.00" },
       db,
     );
     await saveDefaultMarkupPercentService(user.id, { defaultMarkupPercent: "30" }, db);
-    const firstMarkup = await saveProductMarkupPercentService(
+    const firstMarkup = await saveSaleRowMarkupPercentService(
       user.id,
-      product.id,
+      { productId: product.id, presentationId: unit.id },
       { markupPercent: "20" },
       db,
     );
@@ -174,9 +181,9 @@ describe("independent phase 2 probes", () => {
     await createSupplyService(user.id, supply("Azucar"), db);
     const temporal = await createSupplyService(user.id, supply("Temporal"), db);
     await deleteSupplyService(user.id, temporal.id, db);
-    const secondMarkup = await saveProductMarkupPercentService(
+    const secondMarkup = await saveSaleRowMarkupPercentService(
       user.id,
-      product.id,
+      { productId: product.id, presentationId: unit.id },
       { markupPercent: "40" },
       db,
     );
@@ -194,11 +201,11 @@ describe("independent phase 2 probes", () => {
     expect(first.supplies.map((row) => row.fields.name)).toContain("Harina 000");
     expect(first.supplies.map((row) => row.fields.name)).not.toContain("Azucar");
     expect(first.products).toHaveLength(1);
-    expect(String(first.products[0].fields.markupPercent)).toBe(
-      String(firstMarkup).replace(/\.00$/, ""),
-    );
     expect(first.periodCostLines.map((row) => row.fields.concept)).toEqual(["Alquiler"]);
-    expect(first.presentations).toHaveLength(1);
+    // Default "Unidad" plus the "Caja x6" created for this fixture (#340).
+    expect(first.presentations).toHaveLength(2);
+    const firstUnit = first.presentations.find((row) => row.fields.name === "Unidad");
+    expect(Number(firstUnit?.fields.markupPercent)).toBe(Number(firstMarkup));
     expect(first.recipe).toEqual([
       expect.objectContaining({ productId: product.id, supplyId: flour.id, quantity: "1" }),
     ]);
@@ -213,11 +220,14 @@ describe("independent phase 2 probes", () => {
     const second = (await getVersionService(user.id, businessId, secondVersion.id, db))!.state;
     expect(second.supplies.map((row) => row.fields.name)).toContain("Azucar");
     expect(second.supplies.map((row) => row.fields.name)).not.toContain("Temporal");
-    expect(String(second.products[0].fields.markupPercent)).toBe(
-      String(secondMarkup).replace(/\.00$/, ""),
-    );
+    // The markup lives on the presentation only (#340): writing a sale-row
+    // markup must leave products.markup_percent untouched.
+    expect(second.products[0].fields.markupPercent ?? null).toBeNull();
     expect(second.periodCostLines.map((row) => row.fields.concept)).toEqual(["Luz"]);
-    expect(second.presentations).toHaveLength(0);
+    // Only "Caja x6" was deleted; the default "Unidad" must survive it (#340).
+    expect(second.presentations).toHaveLength(1);
+    const secondUnit = second.presentations.find((row) => row.fields.name === "Unidad");
+    expect(Number(secondUnit?.fields.markupPercent)).toBe(Number(secondMarkup));
     expect(second.packaging).toHaveLength(0);
     expect(secondVersion.markerSequence).toBeGreaterThan(firstVersion.markerSequence);
   });

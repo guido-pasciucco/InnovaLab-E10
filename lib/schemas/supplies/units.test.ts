@@ -7,6 +7,7 @@ import {
   getSupplyUnitsForFamily,
   getSupplyUnitBasis,
   isRecipeUnitAllowed,
+  supplyUnitsMatchingMinimumUnit,
   SUPPLY_UNITS,
 } from "./units";
 
@@ -81,6 +82,28 @@ describe("supply units catalog", () => {
   it("has no basis for a unit outside the catalog", () => {
     expect(getSupplyUnitBasis("caja")).toBeNull();
     expect(getSupplyUnitBasis("")).toBeNull();
+  });
+
+  it("finds the stored spellings whose derived minimum unit matches a search", () => {
+    const ml = supplyUnitsMatchingMinimumUnit("ml");
+    expect(ml).toContain("L");
+    expect(ml).toContain("ml");
+    expect(ml).toContain("litros"); // legacy alias
+    expect(ml).not.toContain("kg");
+
+    const mm = supplyUnitsMatchingMinimumUnit("mm");
+    expect(mm).toContain("cm");
+    expect(mm).toContain("m");
+    expect(mm).not.toContain("L");
+
+    const unidad = supplyUnitsMatchingMinimumUnit("unidad");
+    expect(unidad).toContain("docena");
+    expect(unidad).toContain("media docena");
+    expect(unidad).toContain("par");
+    expect(unidad).toContain("uds");
+    expect(unidad).not.toContain("g");
+
+    expect(supplyUnitsMatchingMinimumUnit("")).toEqual([]);
   });
 
   it("exposes a unique value per catalog entry", () => {

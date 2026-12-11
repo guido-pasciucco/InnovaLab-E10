@@ -50,7 +50,7 @@ test("saves the default markup, overrides it in one product and goes back", asyn
   await authedPage.getByRole("button", { name: "Guardar recargo por defecto" }).click();
 
   await expect(row).toContainText("30,00 %");
-  await expect(row).toContainText("Del negocio");
+  await expect(row).toContainText("Hereda el 30,00 % del negocio");
   await expect(row).toContainText("$ 1.807,82");
   await expect(row).toContainText("$ 417,19");
   await expect(row).toContainText("23,08 %");
@@ -59,13 +59,13 @@ test("saves the default markup, overrides it in one product and goes back", asyn
   await authedPage.getByRole("textbox", { name: "Recargo de Pan flauta" }).fill("50");
   await row.getByRole("button", { name: "Guardar", exact: true }).click();
 
-  await expect(row).toContainText("Propio");
+  await expect(row).toContainText("Recargo propio");
   await expect(row).toContainText("$ 2.085,95");
   await expect(row).toContainText("33,33 %");
 
   await row.getByRole("button", { name: "Usar el del negocio" }).click();
 
-  await expect(row).toContainText("Del negocio");
+  await expect(row).toContainText("Hereda el 30,00 % del negocio");
   await expect(row).toContainText("$ 1.807,82");
 
   await authedPage.reload();

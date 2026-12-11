@@ -19,6 +19,31 @@ export async function openIngredients(page: Page, productName: string) {
   ).toBeVisible();
 }
 
+// #340: capacity stopped being a product field and lives on the presentation.
+// Every product is born with the default "Unidad" presentation, so this edits
+// that one. Leaves the browser back on /products, like the creator does.
+export async function setDefaultPresentationCapacity(
+  page: Page,
+  productName: string,
+  capacity: string,
+) {
+  await page.goto("/products");
+  await page.getByRole("link", { name: `Presentaciones de ${productName}` }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: `Presentaciones de ${productName}` }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Editar Unidad" }).click();
+  const dialog = page.getByRole("dialog", { name: "Editar presentación" });
+  await dialog.getByLabel("Capacidad mensual").fill(capacity);
+  await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Presentación actualizada." }),
+  ).toBeVisible();
+
+  await page.goto("/products");
+}
+
 // The product and its recipe are saved in two steps now. Leaves the browser on
 // /products so callers can assert the catalog row.
 export async function createProductWithIngredient(page: Page, options: CreateProductOptions) {
@@ -36,9 +61,6 @@ export async function createProductWithIngredient(page: Page, options: CreatePro
   const dialog = page.getByRole("dialog", { name: "Nuevo producto" });
   await dialog.getByLabel("Nombre del producto").fill(name);
   await dialog.getByLabel(/obtenés con esta receta/i).fill(yieldQuantity);
-  if (capacity !== undefined) {
-    await dialog.getByLabel("¿Cuántas unidades pensás fabricar este mes?").fill(capacity);
-  }
   await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Producto guardado en tu catálogo." }),
@@ -56,4 +78,7 @@ export async function createProductWithIngredient(page: Page, options: CreatePro
   ).toBeVisible();
 
   await page.goto("/products");
+  if (capacity !== undefined) {
+    await setDefaultPresentationCapacity(page, name, capacity);
+  }
 }

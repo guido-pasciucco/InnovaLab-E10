@@ -5,7 +5,7 @@ import { getDrizzleClient, type Db } from "@/lib/db/client";
 import { AppError } from "@/lib/errors/app-error";
 import type { VerifiedUserId } from "@/lib/services/auth";
 
-import { createLinkedSupplier, createSupply } from "../../tests/support/factories/tender";
+import { createSupply } from "../../tests/support/factories/tender";
 import { createUser, deleteUser, type CreatedUser } from "../../tests/support/factories/user";
 import { loadTestEnv } from "../../tests/support/test-env";
 import { deleteSupplyService } from "./supplies";
@@ -67,18 +67,16 @@ function draftInput(supplyId: string, overrides: Record<string, unknown> = {}) {
     roundCount: "3",
     decrementPercent: "10",
     items: [{ supplyId, quantity: "40", specs: "Marca indistinta", startingPrice: "700" }],
-    excludedSupplierIds: [],
     ...overrides,
   };
 }
 
-function publishInput(supplyId: string, supplierId: string, draftId?: string) {
+function publishInput(supplyId: string, draftId?: string) {
   return {
     roundHours: "12",
     roundCount: "3",
     decrementPercent: "10",
     items: [{ supplyId, quantity: "40", specs: "", startingPrice: "700" }],
-    supplierIds: [supplierId],
     draftId,
   };
 }
@@ -106,7 +104,6 @@ describe("saveTenderDraftService", () => {
       roundCount: "3",
       decrementPercent: "10",
       items: [{ supplyId: flour.id, quantity: "40", specs: "Marca indistinta", startingPrice: "700" }],
-      excludedSupplierIds: [],
     });
     expect((await load(owner.id, draft.id)).draft).toEqual(draft);
   });
@@ -271,11 +268,10 @@ describe("publishing a draft", () => {
     const owner = await makeUser();
     const flour = await createSupply(owner.id, "Harina 000", db);
     const sugar = await createSupply(owner.id, "Azúcar", db);
-    const molino = await createLinkedSupplier(owner, db, track);
     const first = await save(owner.id, draftInput(flour.id));
     const second = await save(owner.id, draftInput(sugar.id));
 
-    await publishTenderService(owner.id, publishInput(flour.id, molino.id, first.id), db);
+    await publishTenderService(owner.id, publishInput(flour.id, first.id), db);
 
     expect((await load(owner.id, first.id)).draft).toBeNull();
     expect((await load(owner.id, second.id)).draft?.items.map((item) => item.supplyId)).toEqual([sugar.id]);
@@ -286,12 +282,12 @@ describe("publishing a draft", () => {
     const owner = await makeUser();
     const flour = await createSupply(owner.id, "Harina 000", db);
     const other = await makeUser();
-    const foreign = await createLinkedSupplier(other, db, track);
+    const foreign = await createSupply(other.id, "Ajena", db);
     const draft = await save(owner.id, draftInput(flour.id));
 
     await expectAppError(
-      publishTenderService(owner.id, publishInput(flour.id, foreign.id, draft.id), db),
-      "TENDER_SUPPLIER_NOT_LINKED",
+      publishTenderService(owner.id, publishInput(foreign.id, draft.id), db),
+      "TENDER_SUPPLY_NOT_FOUND",
     );
 
     expect((await load(owner.id, draft.id)).draft).not.toBeNull();
@@ -300,10 +296,9 @@ describe("publishing a draft", () => {
   it("keeps drafts when publishing without one", async () => {
     const owner = await makeUser();
     const flour = await createSupply(owner.id, "Harina 000", db);
-    const molino = await createLinkedSupplier(owner, db, track);
     const draft: TenderDraft = await save(owner.id, draftInput(flour.id));
 
-    await publishTenderService(owner.id, publishInput(flour.id, molino.id), db);
+    await publishTenderService(owner.id, publishInput(flour.id), db);
 
     expect((await load(owner.id, draft.id)).draft).not.toBeNull();
   });
@@ -313,11 +308,10 @@ describe("publishing a draft", () => {
     const other = await makeUser();
     const flour = await createSupply(owner.id, "Harina 000", db);
     const foreignSupply = await createSupply(other.id, "Azúcar ajena", db);
-    const molino = await createLinkedSupplier(owner, db, track);
     const foreignDraft = await save(other.id, draftInput(foreignSupply.id));
 
     await expectAppError(
-      publishTenderService(owner.id, publishInput(flour.id, molino.id, foreignDraft.id), db),
+      publishTenderService(owner.id, publishInput(flour.id, foreignDraft.id), db),
       "TENDER_DRAFT_NOT_FOUND",
     );
     expect((await load(other.id, foreignDraft.id)).draft).not.toBeNull();

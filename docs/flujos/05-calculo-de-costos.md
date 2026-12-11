@@ -5,7 +5,7 @@ Bloque 3 y 4 del flujo de costos: carga de indirectos, reparto entre productos, 
 ## Recorrido
 
 1. El usuario carga los **gastos del período** una sola vez para todo el catálogo.
-2. El sistema **reparte** esos gastos entre los productos según su capacidad mensual.
+2. El sistema **reparte** esos gastos entre las presentaciones según su capacidad mensual.
 3. El usuario ingresa el **margen** y ve el precio sugerido por producto.
 4. Ve contribución, cuotas y **punto de equilibrio** en unidades y en pesos.
 5. Consulta el **tablero**, de solo lectura, o ajusta el margen.
@@ -19,13 +19,13 @@ Bloque 3 y 4 del flujo de costos: carga de indirectos, reparto entre productos, 
 - Se **permiten líneas repetidas** con el mismo concepto en un mes; el total suma todas.
 - La columna `notes` existe pero no se expone en servicios ni en la UI.
 - Los gastos son fijos e indirectos por definición: el servidor fija esas dimensiones y el cliente no puede cambiarlas.
-- Los gastos generales compartidos se cargan **una vez** en la lista del período, sin elegir producto: un alquiler de $120.000 se cuenta como $120.000, no una vez por producto. Ese total único se reparte entre los productos con capacidad > 0 según su capacidad mensual, y la foto del mes congela el resultado.
+- Los gastos generales compartidos se cargan **una vez** en la lista del período, sin elegir producto: un alquiler de $120.000 se cuenta como $120.000, no una vez por producto. Ese total único se reparte entre las presentaciones con capacidad > 0 según su capacidad mensual, y la foto del mes congela el resultado.
 - Los gastos directos por producto quedan fuera de alcance: no hay carga por producto y todo lo que se guarda se trata como indirecto. Si se quieren, hace falta una forma de medir el uso o el tiempo dedicado a cada producto y una decisión propia.
 - Esta pantalla **no prorratea**, no calcula precio ni equilibrio; esas piezas son etapas separadas.
 
 ## Reparto de indirectos
 
-- Solo entran al reparto los productos con **capacidad > 0**. Sin capacidades o sin gastos no se muestra costo total.
+- Solo entran al reparto las presentaciones con **capacidad > 0**. Sin capacidades o sin gastos no se muestra costo total.
 - Regla vigente del motor de reparto:
 
 ```text
@@ -35,7 +35,8 @@ costo total unitarioᵢ = CVUᵢ + gasto indirecto por unidad
 ```
 
 - Un producto sin CVU absorbe su parte de los gastos, pero su costo total se muestra como **"No disponible"** con el motivo, nunca como `$ 0`.
-- La "cantidad producida" que absorbe los indirectos es la **capacidad normal planeada** que el usuario carga en cada producto ("¿Cuántas unidades pensás fabricar este mes?"). No se usa producción real —ese dato no existe en el catálogo— ni un campo separado de "producción esperada", que sería equivalente y no cambiaría ningún número. Si la producción efectiva se desvía de lo planeado, la foto de "Cerrar cálculo" congela el valor del mes.
+- La "cantidad producida" que absorbe los indirectos es la **capacidad normal planeada** que el usuario carga en cada presentación ("¿Cuántas unidades pensás fabricar este mes?"). No se usa producción real —ese dato no existe en el catálogo— ni un campo separado de "producción esperada", que sería equivalente y no cambiaría ningún número. Si la producción efectiva se desvía de lo planeado, la foto de "Cerrar cálculo" congela el valor del mes.
+- Un producto que no tiene presentaciones **no entra en el cálculo**: en vez de romper la pantalla, se saltea, se registra en el log y las pantallas muestran el aviso "El producto X no tiene presentaciones y no se incluyó en el cálculo. Agregale una presentación." (#340, acuerdo con @alelex10).
 - Queda abierta la regla de "importancia de cada gasto": hoy los indirectos se tratan como un solo total.
 
 ## Precio y margen
@@ -49,15 +50,15 @@ margen real     = (precio sugerido − costo total unitario) ÷ precio sugerido
 
 Con costo total unitario de `$ 7.000` y recargo de `30 %`: precio `$ 9.100`, ganancia `$ 2.100` y margen real `23,08 %`. El recargo y el margen real son números distintos y se muestran por separado: el recargo es lo que el usuario carga, el margen real es lo que efectivamente gana sobre el precio. Un recargo de cero o negativo deja el precio igual o por debajo del costo y se pide corregirlo.
 
-La base es el costo total unitario de lo que se vende. Si el producto tiene presentaciones, cada una es una fila ("Alfajor · Caja x6"): el costo variable es el de esa presentación, packaging incluido, y la parte de los gastos del mes se reparte con la capacidad de la presentación. Si no tiene presentaciones, la fila es el producto en su unidad base. No entran comisiones por venta ni impuestos, y la mano de obra ya está dentro de los gastos del período.
+La base es el costo total unitario de lo que se vende. Cada presentación es una fila ("Alfajor · Caja x6"): el costo variable es el de esa presentación, packaging incluido, y la parte de los gastos del mes se reparte con la capacidad de la presentación. Un producto nace con la presentación `Unidad`, así que siempre hay al menos una fila por producto (#340). No entran comisiones por venta ni impuestos, y la mano de obra ya está dentro de los gastos del período.
 
 ### Recargo por defecto y por fila
 
-- El negocio tiene un **recargo por defecto**. Cada fila puede tener uno **propio** que lo pisa: el de la presentación, o el del producto cuando no tiene presentaciones. Una fila sin recargo propio usa el del negocio, y se puede volver a él borrando el propio.
+- El negocio tiene un **recargo por defecto**. Cada fila puede tener uno **propio** que lo pisa, el de su presentación. Una fila sin recargo propio usa el del negocio, y se puede volver a él borrando el propio.
 - Motivo: cada producto compite en un mercado distinto; con un único recargo, ajustar uno obligaría a cambiar todos. El default evita tener que cargar un recargo por producto.
-- Se guarda solo el porcentaje (`default_markup_percent` en el negocio, `markup_percent` en el producto y en la presentación, anulables). El precio, la ganancia y el margen real **no se guardan**: se calculan en cada lectura con el costo total que surge del reparto vigente. Así, cambiar el precio de un insumo, de un packaging, una capacidad o un gasto del período cambia el precio sugerido sin guardar nada más.
+- Se guarda solo el porcentaje (`default_markup_percent` en el negocio y `markup_percent` en la presentación, anulables). El precio, la ganancia y el margen real **no se guardan**: se calculan en cada lectura con el costo total que surge del reparto vigente. Así, cambiar el precio de un insumo, de un packaging, una capacidad o un gasto del período cambia el precio sugerido sin guardar nada más. El `markup_percent` de `products` quedó sin uso (#340): bajarlo es parte de la issue aparte de markup.
 - El porcentaje se carga como número de porcentaje: `30.00` es 30 %, con hasta dos decimales y un tope de 1000 %. Un recargo de cero o negativo se rechaza porque el precio quedaría igual o por debajo del costo.
-- La pantalla `/precios`, en la sección Catálogo del menú, muestra el recargo por defecto editable y una fila por lo que se vende: Producto · Presentación, o el producto solo si no tiene presentaciones. Columnas: nombre · Costo total · Recargo · Precio sugerido · Ganancia · Margen real. El recargo se edita en la misma fila e indica si es propio o del negocio; si es propio, ofrece volver al del negocio.
+- La pantalla `/precios`, en la sección Catálogo del menú, muestra el recargo por defecto editable y una fila por cada presentación. Columnas: nombre · Costo total · Recargo · Precio sugerido · Ganancia · Margen real. El recargo se edita en la misma fila e indica si es propio o del negocio; si es propio, ofrece volver al del negocio.
 - Recargo y margen real se nombran por separado: el porcentaje cargado nunca se rotula "margen". Los importes se muestran con `formatARS`, los porcentajes con dos decimales y coma.
 - Sin productos, sin capacidades o sin gastos del período se muestra el estado vacío con el enlace a la pantalla donde se carga el dato que falta. Un producto sin costo total muestra "No disponible" con el motivo, nunca `$ 0`; sin recargo cargado pide cargarlo y no muestra precio.
 - La leyenda lo dice explícitamente: el precio no incluye comisiones por venta ni impuestos ("sin costos de venta").
@@ -68,7 +69,7 @@ El trabajo propio del emprendedor es **un gasto fijo más** del período: se car
 
 ## Equilibrio y tablero
 
-La vista **Equilibrio** (`/equilibrio`, sección Catálogo, después de Precios) responde cuánto aporta cada cosa que se vende a cubrir los gastos del mes y cuánto hay que vender para no perder. Es de solo lectura: toma del servicio de precios el precio sugerido, el costo variable, la capacidad de cada fila y los gastos del mes, y no guarda ningún resultado. Una fila es una presentación ("21 cajas x6") o el producto cuando no tiene presentaciones.
+La vista **Equilibrio** (`/equilibrio`, sección Catálogo, después de Precios) responde cuánto aporta cada cosa que se vende a cubrir los gastos del mes y cuánto hay que vender para no perder. Es de solo lectura: toma del servicio de precios el precio sugerido, el costo variable, la capacidad de cada fila y los gastos del mes, y no guarda ningún resultado. Cada fila es una presentación ("21 cajas x6").
 
 ```text
 mezclaᵢ                = capacidadᵢ ÷ Σ capacidades
@@ -85,7 +86,7 @@ margen realᵢ           = (precio sugeridoᵢ − costo total unitarioᵢ) ÷ p
 - **Tabla por producto:** Producto · Precio sugerido · Costo variable (por unidad) · Contribución (por unidad) · Margen real · Mezcla · Cuota (unidades).
 - **Cuotas:** enteras redondeadas hacia arriba, porque no se vende una fracción de producto; el valor exacto se ve en el detalle de la fila.
 - **Prueba de cierre visible:** Σ cuota exacta × contribución contra los gastos del mes.
-- **Productos a revisar:** los que no tienen capacidad quedan excluidos y el resto se calcula. Si un producto con capacidad no tiene costo variable o precio, la vista queda incompleta y no muestra números. Cada uno aparece con el motivo y el enlace a la pantalla donde se corrige.
+- **Productos a revisar:** los que no tienen capacidad quedan excluidos y el resto se calcula. Si un producto con capacidad no tiene costo variable o precio, la vista queda incompleta y no muestra números. Cada uno aparece con el motivo y el enlace a la pantalla donde se corrige. Los productos sin presentaciones, que no llegan a ser ni fila ni exclusión, aparecen en la misma sección con su aviso (#340).
 - **Advertencias:** un producto con precio ≤ costo variable se marca y sigue en la mezcla. Si la contribución ponderada es ≤ 0 se muestra "No se alcanza el punto de equilibrio" en lugar de unidades o pesos.
 - **Estados vacíos:** sin productos, sin capacidades, sin gastos o sin precios se muestra el mensaje con el enlace a Productos, Gastos del período o Precios.
 - **Redondeo:** decimal sin redondeos intermedios; el dinero se muestra con 2 decimales y los porcentajes con 2 decimales y coma. La prueba de cierre se calcula con valores sin redondear.
