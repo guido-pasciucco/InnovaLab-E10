@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { ArrowRightIcon } from "./icons";
-import { container, secondaryButtonOnDark } from "./styles";
+import { container, secondaryButtonOnDark, section } from "./styles";
 
 type FinalCtaProps = {
   title?: string;
@@ -17,7 +17,7 @@ export function FinalCta({
   ctaLabel = "Empezar gratis",
 }: FinalCtaProps) {
   return (
-    <section aria-labelledby="cta-title" className="py-16 sm:py-20">
+    <section aria-labelledby="cta-title" className={section}>
       <div className={container}>
         <div className="relative overflow-hidden rounded-[32px] bg-brand-tile px-6 py-14 text-center text-on-action-primary sm:px-10">
           <div

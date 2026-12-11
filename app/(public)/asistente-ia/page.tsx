@@ -4,7 +4,15 @@ import { FaqSection, type FaqItem } from "@/components/home/faq-section";
 import { FinalCta } from "@/components/home/final-cta";
 import { CheckCircleIcon, SparklesIcon } from "@/components/home/icons";
 import { destinationHref, functionalityPages } from "@/components/home/navigation";
-import { container, eyebrow, sectionLead, sectionTitle } from "@/components/home/styles";
+import {
+  container,
+  eyebrow,
+  section,
+  sectionAlt,
+  sectionLead,
+  sectionTitle,
+} from "@/components/home/styles";
+import { TestimonialsSection } from "@/components/home/testimonials-section";
 import { PageHero } from "@/components/public/page-hero";
 import { getOptionalUser } from "@/lib/auth/optional-user";
 
@@ -63,7 +71,7 @@ export default async function AssistantPage() {
       <section
         id="chat-con-tus-datos"
         aria-labelledby="chat-title"
-        className="scroll-mt-36 border-y border-border-default bg-surface py-16 sm:py-20"
+        className={`scroll-mt-36 ${sectionAlt}`}
       >
         <div className={`${container} grid gap-8 lg:grid-cols-[1fr_1fr] lg:items-start`}>
           <div>
@@ -97,7 +105,7 @@ export default async function AssistantPage() {
         </div>
       </section>
 
-      <section id="mora" aria-labelledby="mora-title" className="scroll-mt-36 py-16 sm:py-20">
+      <section id="mora" aria-labelledby="mora-title" className={`scroll-mt-36 ${section}`}>
         <div className={container}>
           <div className="max-w-3xl">
             <p className={eyebrow}>Mora</p>
@@ -115,7 +123,7 @@ export default async function AssistantPage() {
               "Qué significa el costo total y el margen.",
               "Cómo se llega al punto de equilibrio.",
             ].map((item) => (
-              <li key={item} className="flex items-start gap-3 rounded-2xl border border-border-default bg-surface-tint p-5 text-sm leading-6 text-fg-muted">
+              <li key={item} className="flex items-start gap-3 rounded-2xl border border-border-default bg-surface-tint p-6 text-sm leading-7 text-fg-muted">
                 <CheckCircleIcon className="mt-0.5 h-5 w-5 shrink-0 text-link" />
                 {item}
               </li>
@@ -127,7 +135,7 @@ export default async function AssistantPage() {
       <section
         id="privacidad"
         aria-labelledby="assistant-privacy-title"
-        className="scroll-mt-36 border-y border-border-default bg-surface py-16 sm:py-20"
+        className={`scroll-mt-36 ${sectionAlt}`}
       >
         <div className={`${container} grid gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:items-center`}>
           <div>
@@ -157,6 +165,7 @@ export default async function AssistantPage() {
         </div>
       </section>
 
+      <TestimonialsSection />
       <FaqSection
         title="Sobre el asistente"
         lead="Las dudas más comunes antes de usar el chat."

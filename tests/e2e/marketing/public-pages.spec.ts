@@ -243,3 +243,59 @@ test("a public CTA sends an anonymous visitor through login and back to the dest
 
   await expect(page).toHaveURL("/inicio");
 });
+
+// QA397-01: el CTA responsive debe conservar el destino de cada producto.
+for (const { path, destination } of [
+  { path: "/calculadora-de-costos", destination: "/inicio" },
+  { path: "/licitaciones-de-insumos", destination: "/licitaciones" },
+  { path: "/asistente-ia", destination: "/chat-datos" },
+]) {
+  for (const width of [320, 375]) {
+    test(`${path} conserva el header y su CTA a ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(path);
+
+      const header = page.getByRole("banner");
+
+      const logo = header.getByRole("link", {
+        name: "Numora, ir al inicio",
+      });
+
+      const cta = header.getByRole("link", {
+        name: "Empezar",
+        exact: true,
+      });
+
+      const menu = header.getByRole("button", {
+        name: "Menú",
+      });
+
+      await expect(logo).toBeVisible();
+      await expect(cta).toBeVisible();
+      await expect(menu).toBeVisible();
+
+      const controls = expectSingleRowWithoutOverlap(
+        await boundingBoxes([logo, cta, menu]),
+        width,
+      );
+
+      for (const control of controls.slice(1)) {
+        expect(control.width).toBeGreaterThanOrEqual(44);
+        expect(control.height).toBeGreaterThanOrEqual(44);
+      }
+
+      await expect(cta).toHaveAttribute(
+        "href",
+        `/login?next=${encodeURIComponent(destination)}`,
+      );
+
+      await cta.click();
+
+      await expect(page).toHaveURL(
+        `/login?next=${encodeURIComponent(destination)}`,
+      );
+    });
+  }
+}

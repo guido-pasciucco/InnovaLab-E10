@@ -8,7 +8,14 @@ import {
   SparklesIcon,
   type IconProps,
 } from "@/components/home/icons";
-import { container, eyebrow, sectionLead, sectionTitle } from "@/components/home/styles";
+import {
+  cardPadded,
+  container,
+  eyebrow,
+  sectionAlt,
+  sectionLead,
+  sectionTitle,
+} from "@/components/home/styles";
 
 type Feature = {
   title: string;
@@ -44,7 +51,7 @@ export function FeatureCards() {
     <section
       id="funcionalidades"
       aria-labelledby="features-title"
-      className="scroll-mt-36 border-y border-border-default bg-surface py-16 sm:py-20"
+      className={`scroll-mt-36 ${sectionAlt}`}
     >
       <div className={container}>
         <div className="mx-auto max-w-3xl text-center">
@@ -59,10 +66,7 @@ export function FeatureCards() {
 
         <div className="mt-10 grid gap-5 lg:grid-cols-3">
           {features.map((feature) => (
-            <article
-              key={feature.href}
-              className="flex flex-col rounded-2xl border border-border-default bg-surface-tint p-6"
-            >
+            <article key={feature.href} className={`flex flex-col ${cardPadded}`}>
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-action-tonal text-link">
                 <feature.icon className="h-5 w-5" />
               </span>
