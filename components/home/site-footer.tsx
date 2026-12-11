@@ -13,7 +13,7 @@ type FooterColumnProps = {
   links: readonly FooterLink[];
 };
 
-// Absolute links: the footer is shared by every marketing page, so a bare
+// Absolute links: the footer is shared by every public page, so a bare
 // anchor would point at a section that may not exist on the current page.
 const productLinks: readonly FooterLink[] = [
   { href: "/calculadora-de-costos", label: "Calculadora de costos" },
@@ -24,6 +24,7 @@ const productLinks: readonly FooterLink[] = [
 const accountLinks: readonly FooterLink[] = [
   { href: "/login", label: "Iniciar sesión" },
   { href: "/signup", label: "Crear cuenta" },
+  { href: "/proveedores/registro", label: "Registrarme como proveedor" },
   { href: "/inicio", label: "Ir a mi negocio" },
 ];
 

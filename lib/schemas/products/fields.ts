@@ -50,6 +50,8 @@ export const monthlyCapacityField = z
       .nullable(),
   );
 
+export const RECIPE_SUPPLY_DUPLICATE_MESSAGE = "Ese insumo ya está en la receta.";
+
 export const recipeSupplyField = z
   .string({ error: "Elegí un insumo de tu catálogo." })
   .trim()

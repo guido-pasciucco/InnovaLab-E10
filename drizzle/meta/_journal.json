@@ -267,6 +267,153 @@
       "when": 1795561338230,
       "tag": "20261124230218_presentation_sale_unit",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795725524964,
+      "tag": "20261126203844_large_scarlet_witch",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795933664569,
+      "tag": "20261129062744_silly_fantastic_four",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795933676426,
+      "tag": "20261129062756_changes_append_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795940686095,
+      "tag": "20261129082446_optimal_slayback",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796059750065,
+      "tag": "20261130172910_striped_ghost_rider",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796060768255,
+      "tag": "20261130174608_futuristic_ben_parker",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796393320564,
+      "tag": "20261204140840_changes_business_sequence_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796403473612,
+      "tag": "20261204165753_drop_products_is_active",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796403866891,
+      "tag": "20261204170426_supplies_business_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796403873067,
+      "tag": "20261204170433_analyst_supplies_by_business",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796407058636,
+      "tag": "20261204175738_profile_name_from_oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796569597138,
+      "tag": "20261206150637_condemned_proemial_gods",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796569598138,
+      "tag": "20261201213000_chat_datos_equilibrio_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796752794437,
+      "tag": "20261208175954_disable_public_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796910444435,
+      "tag": "20261210134724_supplies_pagination_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796914800000,
+      "tag": "20261210150000_living_otto_octavius",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796914860000,
+      "tag": "20261210150100_public-suppliers-backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796914920000,
+      "tag": "20261210150200_known_vengeance",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796914980000,
+      "tag": "20261210150300_analyst_supplier_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796920305005,
+      "tag": "20261210163144_products_capacity_moves_to_presentations",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796920310569,
+      "tag": "20261210163150_products_drop_monthly_capacity",
+      "breakpoints": true
     }
   ]
 }

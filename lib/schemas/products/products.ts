@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { productNameField } from "@/lib/schemas/calculator-setup/fields";
-import type { CatalogVariableCostsAdapterErrorCode } from "@/lib/calc/adaptCatalogVariableCosts";
+import type { CatalogSupply, CatalogVariableCostsAdapterErrorCode } from "@/lib/calc/adaptCatalogVariableCosts";
 import type { VariableCostsErrorCode, VariableCostsSuccess } from "@/lib/calc/calculateVariableCosts";
 import { recipeYieldField } from "../recipe-yield/fields";
 import {
@@ -11,7 +11,6 @@ import {
   type SupplyUnitFamily,
 } from "@/lib/schemas/supplies/units";
 import {
-  monthlyCapacityField,
   recipeQuantityField,
   recipeSupplyField,
   recipeUnitField,
@@ -22,8 +21,10 @@ import {
 // server validates with lib/db/business/validation.ts; both contracts compose
 // the same field rules from ./fields.ts (and productNameField).
 //
-// Scope of issue #240 was name + recipe; #269 added the monthly capacity as one
-// more editable field. Purchase unit and unit cost still stay out of this story.
+// Scope of issue #240 was name + recipe. Since #340 the monthly capacity is not
+// part of the product form: it belongs to each commercial presentation, because
+// a box and a single unit do not share the same capacity unit. Purchase unit and
+// unit cost still stay out of this story.
 //
 // The recipe only accepts supplies that are available in the current catalog:
 // the form builds the schema with `createProductFormSchema(supplies)`, so
@@ -36,10 +37,13 @@ export const recipeItemSchema = z.object({
   unit: recipeUnitField,
 });
 
-const productFormObjectSchema = z.object({
+// Product-only form: the recipe is edited on its own screen, one line at a time.
+export const productFormSchema = z.object({
   name: productNameField,
-  monthlyCapacity: monthlyCapacityField,
   yieldQuantity: recipeYieldField,
+});
+
+const productFormObjectSchema = productFormSchema.extend({
   recipe: z
     .array(recipeItemSchema)
     .min(1, { error: "Agregá al menos un insumo a la receta." }),
@@ -57,6 +61,8 @@ export function toRecipeSupplyOptions(
     id: string;
     name: string;
     kind: string;
+    purchasePrice: string;
+    purchaseQuantity: string;
     purchaseUnit: string;
   }[],
 ): RecipeSupplyOption[] {
@@ -67,6 +73,9 @@ export function toRecipeSupplyOptions(
       name: supply.name,
       family: getSupplyUnitFamily(supply.purchaseUnit),
       defaultUnit: getSupplyUnitBasis(supply.purchaseUnit)?.minimumUnit ?? "",
+      purchasePrice: supply.purchasePrice,
+      purchaseQuantity: supply.purchaseQuantity,
+      purchaseUnit: supply.purchaseUnit,
     }));
 }
 
@@ -122,9 +131,35 @@ export function createProductFormSchema(
 }
 
 // Single source of truth: types are inferred from the schema, no hand-written
-// interface to keep in sync. The form type is the input side because the
-// capacity travels as text while the user types; the server rule parses it.
-export type ProductFormValues = z.input<typeof productFormObjectSchema>;
+// interface to keep in sync.
+export type ProductFormValues = z.input<typeof productFormSchema>;
+
+// One ingredient line, checked against the catalog snapshot carried by the
+// ingredient screen. The server repeats these rules in the ingredient service.
+export function createIngredientFormSchema(supplies: readonly RecipeSupplyOption[]) {
+  return recipeItemSchema.superRefine((item, ctx) => {
+    const supply = supplies.find((candidate) => candidate.id === item.supplyId);
+
+    if (!supply) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Ese insumo ya no está disponible en tu catálogo.",
+        path: ["supplyId"],
+      });
+      return;
+    }
+
+    if (!isRecipeUnitAllowed(supply.family, item.unit)) {
+      ctx.addIssue({
+        code: "custom",
+        message: RECIPE_UNIT_FAMILY_MESSAGE,
+        path: ["unit"],
+      });
+    }
+  });
+}
+
+export type IngredientFormValues = z.input<typeof recipeItemSchema>;
 
 // Shape the client needs to list, edit and show a saved recipe. The supply
 // name is a snapshot for the UI, filled by the service join.
@@ -138,7 +173,6 @@ export type ProductRecipeItem = {
 export type ProductItem = {
   id: string;
   name: string;
-  monthlyCapacity: number | null;
   yieldQuantity: string | null;
   recipe: ProductRecipeItem[];
   variableCosts: VariableCostsSuccess | null;
@@ -150,10 +184,26 @@ export type ProductItem = {
     | null;
 };
 
-// Minimal shape the recipe selector needs from the supply catalog.
+// Catalog snapshot for the form: the selector needs the unit family and the
+// live cost preview needs the purchase price, quantity and unit.
 export type RecipeSupplyOption = {
   id: string;
   name: string;
   family: SupplyUnitFamily | null;
   defaultUnit: string;
+  purchasePrice: string;
+  purchaseQuantity: string;
+  purchaseUnit: string;
 };
+
+// The catalog snapshot is enough for both the live preview and the pure cost
+// engine, without importing anything from the server.
+export function toCatalogSupplies(options: readonly RecipeSupplyOption[]): CatalogSupply[] {
+  return options.map((supply) => ({
+    id: supply.id,
+    kind: "supply",
+    purchasePrice: supply.purchasePrice,
+    purchaseQuantity: supply.purchaseQuantity,
+    purchaseUnit: supply.purchaseUnit,
+  }));
+}

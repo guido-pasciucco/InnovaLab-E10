@@ -16,6 +16,20 @@ const DECIMAL_TEXT = /^-?\d+\.\d+$/;
 
 type ChartFormat = ResolvedChart["format"];
 
+// Format a tool declares for one column of its table, so the screen does not
+// guess from the column name. Only for tables: charts keep their own format.
+export const TABLE_COLUMN_FORMATS = ["currency", "units"] as const;
+export type TableColumnFormat = (typeof TABLE_COLUMN_FORMATS)[number];
+
+const NUMERIC_TEXT = /^-?\d+(\.\d+)?$/;
+
+export function formatTableValue(value: ChartCell | undefined, format: TableColumnFormat): string {
+  if (format === "currency") return formatChartValue(value, "currency");
+  if (typeof value === "number") return Number.isFinite(value) ? `${decimalText(value)} u.` : EMPTY;
+  if (typeof value === "string" && NUMERIC_TEXT.test(value)) return `${decimalText(Number(value))} u.`;
+  return formatChartValue(value, "number");
+}
+
 export function formatChartValue(value: ChartCell | undefined, format: ChartFormat): string {
   if (value === null || value === undefined) return EMPTY;
   if (typeof value === "boolean") return value ? "Sí" : "No";

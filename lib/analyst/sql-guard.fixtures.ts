@@ -3,7 +3,7 @@
 // so an accepted query is never one the database cannot execute.
 export const ACCEPTED: [string, string][] = [
   ["a count over a view", "select count(*) from analyst.products"],
-  ["a view without schema", "select name from products where is_active"],
+  ["a view without schema", "select name from products where yield_quantity is null"],
   [
     "a monthly total with grouping and ordering",
     "select period, sum(amount_period) as total from analyst.business_expenses group by period order by period desc",
@@ -26,7 +26,7 @@ export const ACCEPTED: [string, string][] = [
   ],
   [
     "a window function",
-    "select name, rank() over (order by monthly_capacity desc) from analyst.products",
+    "select name, rank() over (order by yield_quantity desc) from analyst.products",
   ],
   [
     "a median",

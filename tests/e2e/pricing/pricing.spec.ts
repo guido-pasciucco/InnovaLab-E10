@@ -1,4 +1,5 @@
 import { expect, test } from "../fixtures";
+import { createProductWithIngredient } from "../helpers/product";
 import { PeriodCostsPage } from "../pages/period-costs.page";
 
 // Issue #312: the pricing screen closes P-06. The business default applies to
@@ -14,16 +15,9 @@ async function arrangeProduct(authedPage: import("@playwright/test").Page) {
   await authedPage.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(authedPage.getByRole("cell", { name: "Harina 000", exact: true })).toBeVisible();
 
-  await authedPage.goto("/products");
-  await authedPage.getByRole("button", { name: "+ Nuevo" }).click();
-  const dialog = authedPage.getByRole("dialog", { name: "Nuevo producto" });
-  await dialog.getByLabel("Nombre del producto").fill("Pan flauta");
-  await dialog.getByLabel("Insumo").selectOption({ label: "Harina 000" });
-  await dialog.getByLabel("Cantidad").fill("250");
-  await dialog.getByLabel("Unidad", { exact: true }).selectOption("g");
-  await dialog.getByLabel(/obtenés con esta receta/i).fill("12");
-  await dialog.getByLabel("¿Cuántas unidades pensás fabricar este mes?").fill("120");
-  await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
+  await createProductWithIngredient(authedPage, {
+    name: "Pan flauta", supply: "Harina 000", capacity: "120",
+  });
   await expect(authedPage.getByRole("cell", { name: "Pan flauta", exact: true })).toBeVisible();
 
   const periodCosts = new PeriodCostsPage(authedPage);
@@ -56,7 +50,7 @@ test("saves the default markup, overrides it in one product and goes back", asyn
   await authedPage.getByRole("button", { name: "Guardar recargo por defecto" }).click();
 
   await expect(row).toContainText("30,00 %");
-  await expect(row).toContainText("Del negocio");
+  await expect(row).toContainText("Hereda el 30,00 % del negocio");
   await expect(row).toContainText("$ 1.807,82");
   await expect(row).toContainText("$ 417,19");
   await expect(row).toContainText("23,08 %");
@@ -65,13 +59,13 @@ test("saves the default markup, overrides it in one product and goes back", asyn
   await authedPage.getByRole("textbox", { name: "Recargo de Pan flauta" }).fill("50");
   await row.getByRole("button", { name: "Guardar", exact: true }).click();
 
-  await expect(row).toContainText("Propio");
+  await expect(row).toContainText("Recargo propio");
   await expect(row).toContainText("$ 2.085,95");
   await expect(row).toContainText("33,33 %");
 
   await row.getByRole("button", { name: "Usar el del negocio" }).click();
 
-  await expect(row).toContainText("Del negocio");
+  await expect(row).toContainText("Hereda el 30,00 % del negocio");
   await expect(row).toContainText("$ 1.807,82");
 
   await authedPage.reload();

@@ -35,6 +35,16 @@ describe("NAV_SECTIONS", () => {
     expect(hrefs?.indexOf("/precios")).toBe((hrefs?.indexOf("/total-costs") ?? -2) + 1);
   });
 
+  it("lists versions right after the break-even", () => {
+    const catalog = NAV_SECTIONS.find((section) => section.id === "catalogo");
+    const hrefs = catalog?.items.map((item) => item.href);
+
+    expect(catalog?.items).toContainEqual(
+      expect.objectContaining({ href: "/versiones", label: "Versiones" }),
+    );
+    expect(hrefs?.indexOf("/versiones")).toBe((hrefs?.indexOf("/equilibrio") ?? -2) + 1);
+  });
+
   it("lists the break-even right after pricing", () => {
     const catalog = NAV_SECTIONS.find((section) => section.id === "catalogo");
     const hrefs = catalog?.items.map((item) => item.href);

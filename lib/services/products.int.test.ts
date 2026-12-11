@@ -12,9 +12,9 @@ import {
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 import { supplies } from "@/lib/db/supplies/table";
 
+import { defaultBusinessId } from "../../tests/support/factories/business";
 import { createUser, deleteUser, type CreatedUser } from "../../tests/support/factories/user";
 import { loadTestEnv } from "../../tests/support/test-env";
-import { backfillProductVariableCosts } from "./product-variable-cost-backfill";
 import {
   createProductService,
   deleteProductService,
@@ -22,7 +22,7 @@ import {
   listProductsService,
   updateProductService,
 } from "./products";
-import { createPresentationService } from "./presentations";
+import { createPresentationService, updatePresentationService } from "./presentations";
 import { createSupplyService, deleteSupplyService } from "./supplies";
 
 // Integration tests against the local Supabase stack (.env.test URLs are
@@ -95,13 +95,11 @@ async function makeProduct(
   supplyId: string,
   unit = "g",
   quantity = "250",
-  monthlyCapacity: string | number | null = null,
 ) {
   return createProductService(
     userId,
     {
       name: "Pan flauta",
-      monthlyCapacity,
       yieldQuantity: "12",
       recipe: [{ supplyId, quantity, unit }],
     },
@@ -109,34 +107,15 @@ async function makeProduct(
   );
 }
 
-async function persistedVariableCosts(productId: string) {
-  const [row] = await db
-    .select({
-      status: products.variableCostStatus,
-      unitAmount: products.variableCostUnitAmount,
-      unitNumerator: products.variableCostUnitNumerator,
-      unitDenominator: products.variableCostUnitDenominator,
-      recipeAmount: products.variableCostRecipeAmount,
-      recipeNumerator: products.variableCostRecipeNumerator,
-      recipeDenominator: products.variableCostRecipeDenominator,
-      unavailableCode: products.variableCostUnavailableCode,
-      calculatedAt: products.variableCostCalculatedAt,
-    })
-    .from(products)
-    .where(eq(products.id, productId));
-
-  if (!row) throw new Error("persisted product not found");
-  return row;
-}
-
-async function businessIdFor(userId: CreatedUser["id"]): Promise<string> {
-  const [business] = await db
-    .select({ id: businesses.id })
-    .from(businesses)
-    .where(eq(businesses.ownerUserId, userId))
-    .limit(1);
-  if (!business) throw new Error("test business was not created");
-  return business.id;
+async function costsOf(userId: CreatedUser["id"], productId: string) {
+  const product = await getProductService(userId, productId, db);
+  if (!product) throw new Error("product not found");
+  return {
+    unitCost: product.variableCosts?.unitCost ?? null,
+    ingredientsCost: product.variableCosts?.ingredientsCost ?? null,
+    exact: product.variableCosts?.exact ?? null,
+    unavailableCode: product.variableCostsUnavailableCode,
+  };
 }
 
 describe("products service", () => {
@@ -161,7 +140,6 @@ describe("products service", () => {
     );
 
     expect(product.name).toBe("Pan flauta");
-    expect(product.monthlyCapacity).toBeNull();
     expect(product.recipe).toEqual([
       {
         supplyId: supply.id,
@@ -172,47 +150,55 @@ describe("products service", () => {
     ]);
   });
 
-  it("creates a product with its monthly capacity", async () => {
+  it("creates a default Unidad presentation without capacity in the same transaction", async () => {
     const user = await makeUser();
     const supply = await makeSupply(user.id);
 
-    const product = await makeProduct(user.id, supply.id, "g", "250", "120");
+    const product = await createProductService(
+      user.id,
+      {
+        name: "Pan flauta",
+        yieldQuantity: "12",
+        recipe: [{ supplyId: supply.id, quantity: "250", unit: "g" }],
+      },
+      db,
+    );
 
-    expect(product.monthlyCapacity).toBe(120);
-    const rows = await listProductsService(user.id, db);
-    expect(rows[0]?.monthlyCapacity).toBe(120);
+    const presentationRows = await db
+      .select()
+      .from(presentations)
+      .where(eq(presentations.productId, product.id));
+    expect(presentationRows).toHaveLength(1);
+    expect(presentationRows[0]?.name).toBe("Unidad");
+    // units_per_presentation is numeric(14,4): the raw row carries the scale.
+    expect(Number(presentationRows[0]?.unitsPerPresentation)).toBe(1);
+    expect(presentationRows[0]?.monthlyCapacity).toBeNull();
   });
 
-  it("stores a zero monthly capacity as zero", async () => {
+  it("creates products without a capacity on their presentations", async () => {
     const user = await makeUser();
     const supply = await makeSupply(user.id);
 
-    const product = await makeProduct(user.id, supply.id, "g", "250", "0");
+    const product = await createProductService(
+      user.id,
+      {
+        name: "Pan flauta",
+        yieldQuantity: "12",
+        recipe: [{ supplyId: supply.id, quantity: "250", unit: "g" }],
+      },
+      db,
+    );
+    const presentation = await createPresentationService(user.id, product.id, {
+      name: "Caja x6",
+      unitsPerPresentation: "6",
+      monthlyCapacity: "120",
+      packaging: [],
+    }, db);
 
-    expect(product.monthlyCapacity).toBe(0);
+    expect(presentation?.monthlyCapacity).toBe(120);
   });
 
-  it("stores an empty monthly capacity as null", async () => {
-    const user = await makeUser();
-    const supply = await makeSupply(user.id);
-
-    const product = await makeProduct(user.id, supply.id, "g", "250", "");
-
-    expect(product.monthlyCapacity).toBeNull();
-  });
-
-  it("rejects a negative monthly capacity before writing the product", async () => {
-    const user = await makeUser();
-    const supply = await makeSupply(user.id);
-
-    await expect(
-      makeProduct(user.id, supply.id, "g", "250", "-5"),
-    ).rejects.toBeInstanceOf(ZodError);
-
-    await expect(listProductsService(user.id, db)).resolves.toHaveLength(0);
-  });
-
-  it("persists rounded and exact current costs without using the rounded CVU as input", async () => {
+  it("computes rounded and exact costs without using the rounded value as input", async () => {
     const user = await makeUser();
     const supply = await makeSupply(user.id, {
       purchasePrice: "1.00",
@@ -231,20 +217,18 @@ describe("products service", () => {
     );
 
     expect(product.variableCosts?.unitCost).toBe("0.33");
-    await expect(persistedVariableCosts(product.id)).resolves.toMatchObject({
-      status: "ready",
-      unitAmount: "0.33",
-      unitNumerator: "1",
-      unitDenominator: "3",
-      recipeAmount: "1.00",
-      recipeNumerator: "1",
-      recipeDenominator: "1",
+    await expect(costsOf(user.id, product.id)).resolves.toMatchObject({
+      unitCost: "0.33",
+      ingredientsCost: "1.00",
+      exact: {
+        unitCost: { numerator: "1", denominator: "3" },
+        ingredientsCost: { numerator: "1", denominator: "1" },
+      },
       unavailableCode: null,
-      calculatedAt: expect.any(Date),
     });
   });
 
-  it("keeps zero as a ready current cost instead of an unavailable cost", async () => {
+  it("keeps zero as a computed cost instead of an unavailable one", async () => {
     const user = await makeUser();
     const supply = await makeSupply(user.id, {
       purchasePrice: "0.00",
@@ -253,16 +237,14 @@ describe("products service", () => {
     });
     const product = await makeProduct(user.id, supply.id, "unidad", "1");
 
-    await expect(persistedVariableCosts(product.id)).resolves.toMatchObject({
-      status: "ready",
-      unitAmount: "0.00",
-      unitNumerator: "0",
-      unitDenominator: "1",
+    await expect(costsOf(user.id, product.id)).resolves.toMatchObject({
+      unitCost: "0.00",
+      exact: { unitCost: { numerator: "0", denominator: "1" } },
       unavailableCode: null,
     });
   });
 
-  it("updates the persisted exact CVU when the recipe yield changes", async () => {
+  it("computes the new exact cost when the recipe yield changes", async () => {
     const user = await makeUser();
     const supply = await makeSupply(user.id, {
       purchasePrice: "1.00",
@@ -282,15 +264,13 @@ describe("products service", () => {
       db,
     );
 
-    await expect(persistedVariableCosts(product.id)).resolves.toMatchObject({
-      status: "ready",
-      unitAmount: "0.33",
-      unitNumerator: "1",
-      unitDenominator: "3",
+    await expect(costsOf(user.id, product.id)).resolves.toMatchObject({
+      unitCost: "0.33",
+      exact: { unitCost: { numerator: "1", denominator: "3" } },
     });
   });
 
-  it("keeps recipe and persisted CVU unchanged when an edit is rejected", async () => {
+  it("keeps the recipe unchanged when an edit is rejected", async () => {
     const user = await makeUser();
     const supply = await makeSupply(user.id, {
       purchasePrice: "1.00",
@@ -298,7 +278,6 @@ describe("products service", () => {
       purchaseUnit: "unidad",
     });
     const product = await makeProduct(user.id, supply.id, "unidad", "1");
-    const before = await persistedVariableCosts(product.id);
 
     await expect(
       updateProductService(
@@ -313,7 +292,6 @@ describe("products service", () => {
       ),
     ).rejects.toMatchObject({ code: "VALIDATION" });
 
-    await expect(persistedVariableCosts(product.id)).resolves.toEqual(before);
     await expect(getProductService(user.id, product.id, db)).resolves.toMatchObject({
       name: product.name,
       yieldQuantity: "12",
@@ -321,7 +299,7 @@ describe("products service", () => {
     });
   });
 
-  it("leaves a historical product pending without fabricating a cost", async () => {
+  it("reports a missing yield for a historical product without fabricating a cost", async () => {
     const user = await makeUser();
     const [business] = await db
       .insert(businesses)
@@ -335,54 +313,10 @@ describe("products service", () => {
       .returning();
     if (!legacy) throw new Error("historical product was not created");
 
-    await expect(persistedVariableCosts(legacy.id)).resolves.toMatchObject({
-      status: "pending",
-      unitAmount: null,
-      unitNumerator: null,
-      unitDenominator: null,
-      recipeAmount: null,
-      unavailableCode: null,
-      calculatedAt: null,
+    await expect(costsOf(user.id, legacy.id)).resolves.toMatchObject({
+      unitCost: null,
+      unavailableCode: "MISSING_YIELD",
     });
-  });
-
-  it("backfills pending products with a yield once and leaves ready results intact", async () => {
-    const user = await makeUser();
-    const supply = await makeSupply(user.id, {
-      purchasePrice: "1.00",
-      purchaseQuantity: "1",
-      purchaseUnit: "unidad",
-    });
-    const product = await makeProduct(user.id, supply.id, "unidad", "1");
-
-    await db
-      .update(products)
-      .set({
-        variableCostStatus: "pending",
-        variableCostUnitAmount: null,
-        variableCostUnitNumerator: null,
-        variableCostUnitDenominator: null,
-        variableCostRecipeAmount: null,
-        variableCostRecipeNumerator: null,
-        variableCostRecipeDenominator: null,
-        variableCostUnavailableCode: null,
-        variableCostCalculatedAt: null,
-      })
-      .where(eq(products.id, product.id));
-
-    const businessId = await businessIdFor(user.id);
-    await expect(backfillProductVariableCosts({ batchSize: 10, businessId }, db)).resolves.toEqual({
-      processed: 1,
-      nextAfterProductId: null,
-    });
-    const afterFirst = await persistedVariableCosts(product.id);
-    expect(afterFirst).toMatchObject({ status: "ready", unitAmount: "0.08" });
-
-    await expect(backfillProductVariableCosts({ batchSize: 10, businessId }, db)).resolves.toEqual({
-      processed: 0,
-      nextAfterProductId: null,
-    });
-    await expect(persistedVariableCosts(product.id)).resolves.toEqual(afterFirst);
   });
 
   it("normalizes a catalog alias to its canonical unit", async () => {
@@ -447,6 +381,7 @@ describe("products service", () => {
         .insert(supplies)
         .values({
           userId: user.id,
+          businessId: await defaultBusinessId(db, user.id),
           kind: "supply",
           name: "Harina a granel",
           purchasePrice: "1000.00",
@@ -521,56 +456,23 @@ describe("products service", () => {
     ]);
   });
 
-  it("persists the changed monthly capacity", async () => {
+  it("persists the changed monthly capacity on the presentation", async () => {
     const user = await makeUser();
     const supply = await makeSupply(user.id);
-    const product = await makeProduct(user.id, supply.id, "g", "250", "120");
+    const product = await makeProduct(user.id, supply.id, "g", "250");
+    const [presentation] = await db
+      .select()
+      .from(presentations)
+      .where(eq(presentations.productId, product.id));
 
-    const updated = await updateProductService(
-      user.id,
-      product.id,
-      {
-        name: product.name,
-        monthlyCapacity: "200",
-        yieldQuantity: "12",
-        recipe: product.recipe.map((item) => ({
-          supplyId: item.supplyId,
-          quantity: item.quantity,
-          unit: item.unit,
-        })),
-      },
-      db,
-    );
+    const updated = await updatePresentationService(user.id, presentation!.id, {
+      name: "Unidad",
+      unitsPerPresentation: "1",
+      monthlyCapacity: "200",
+      packaging: [],
+    }, db);
 
     expect(updated?.monthlyCapacity).toBe(200);
-    const rows = await listProductsService(user.id, db);
-    expect(rows[0]?.monthlyCapacity).toBe(200);
-  });
-
-  it("clears the monthly capacity when the update sends it empty", async () => {
-    const user = await makeUser();
-    const supply = await makeSupply(user.id);
-    const product = await makeProduct(user.id, supply.id, "g", "250", "120");
-
-    const updated = await updateProductService(
-      user.id,
-      product.id,
-      {
-        name: product.name,
-        monthlyCapacity: "",
-        yieldQuantity: "12",
-        recipe: product.recipe.map((item) => ({
-          supplyId: item.supplyId,
-          quantity: item.quantity,
-          unit: item.unit,
-        })),
-      },
-      db,
-    );
-
-    expect(updated?.monthlyCapacity).toBeNull();
-    const rows = await listProductsService(user.id, db);
-    expect(rows[0]?.monthlyCapacity).toBeNull();
   });
 
   it("rejects packaging as a recipe ingredient", async () => {
@@ -625,7 +527,7 @@ describe("products service", () => {
     await expect(listProductsService(user.id, db)).resolves.toHaveLength(0);
   });
 
-  it("soft deletes a product and hides it from the list", async () => {
+  it("deletes a product and hides it from the list", async () => {
     const user = await makeUser();
     const supply = await makeSupply(user.id);
     const product = await makeProduct(user.id, supply.id);
@@ -659,11 +561,11 @@ describe("products service", () => {
 
     expect(await deleteProductService(user.id, product.id, db)).toBe(true);
 
-    const [row] = await db
-      .select({ isActive: products.isActive })
+    const productRows = await db
+      .select({ id: products.id })
       .from(products)
       .where(eq(products.id, product.id));
-    expect(row?.isActive).toBe(false);
+    expect(productRows).toEqual([]);
 
     const ingredients = await db
       .select({ id: productIngredients.id })
@@ -719,14 +621,13 @@ describe("products service", () => {
     const userA = await makeUser();
     const userB = await makeUser();
     const supply = await makeSupply(userA.id);
-    const product = await makeProduct(userA.id, supply.id, "g", "250", "120");
+    const product = await makeProduct(userA.id, supply.id);
 
     const updated = await updateProductService(
       userB.id,
       product.id,
       {
         name: "Hackeado",
-        monthlyCapacity: "999",
         yieldQuantity: "12",
         recipe: [{ supplyId: supply.id, quantity: "1", unit: "g" }],
       },
@@ -736,7 +637,6 @@ describe("products service", () => {
     expect(updated).toBeNull();
     const rows = await listProductsService(userA.id, db);
     expect(rows[0].name).toBe("Pan flauta");
-    expect(rows[0].monthlyCapacity).toBe(120);
   });
 
   it("rejects a unit from another family on update", async () => {
@@ -769,6 +669,7 @@ describe("products service", () => {
       .insert(supplies)
       .values({
         userId: user.id,
+        businessId: await defaultBusinessId(db, user.id),
         kind: "supply",
         name: "Harina a granel",
         purchasePrice: "1000.00",
@@ -802,6 +703,55 @@ describe("products service", () => {
       code: "VALIDATION",
       details: {
         fieldErrors: { recipe: ["Elegí una unidad de medida de la misma familia que el insumo."] },
+      },
+    });
+  });
+
+  it("keeps existing lines on a product-only update", async () => {
+    const user = await makeUser();
+    const supply = await makeSupply(user.id);
+    const created = await makeProduct(user.id, supply.id);
+
+    const updated = await updateProductService(
+      user.id,
+      created.id,
+      { name: "Renombrado", yieldQuantity: "12" },
+      db,
+    );
+
+    expect(updated?.name).toBe("Renombrado");
+    expect(updated?.recipe).toEqual(created.recipe);
+    expect(updated?.variableCosts?.unitCost).toBe(created.variableCosts?.unitCost);
+  });
+
+  it("creates a product without a recipe with null cost and no error code", async () => {
+    const user = await makeUser();
+
+    const created = await createProductService(
+      user.id,
+      { name: "Sin ingredientes", yieldQuantity: "12" },
+      db,
+    );
+
+    expect(created.recipe).toEqual([]);
+    expect(created.variableCosts).toBeNull();
+    expect(created.variableCostsUnavailableCode).toBeNull();
+    await expect(listProductsService(user.id, db)).resolves.toEqual([
+      expect.objectContaining({ name: "Sin ingredientes", recipe: [], variableCosts: null }),
+    ]);
+  });
+
+  it("keeps the VALIDATION details shape for an invalid recipe unit", async () => {
+    const user = await makeUser();
+    const supply = await makeSupply(user.id);
+
+    await expect(makeProduct(user.id, supply.id, "L")).rejects.toMatchObject({
+      code: "VALIDATION",
+      details: {
+        formErrors: [],
+        fieldErrors: {
+          recipe: ["Elegí una unidad de medida de la misma familia que el insumo."],
+        },
       },
     });
   });

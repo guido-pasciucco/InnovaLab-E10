@@ -16,6 +16,7 @@ import { uuidString } from "@/lib/db/formats";
 import { AppError } from "@/lib/errors/app-error";
 import { sumMoney } from "@/lib/money/sum";
 
+import { recordChanges } from "./change-log";
 import { getOrCreateDefaultBusiness } from "./calculations";
 
 // Period expenses of the business catalog (#243). The user loads rent,
@@ -30,7 +31,7 @@ import { getOrCreateDefaultBusiness } from "./calculations";
 // The story does not include prorating these expenses between products (#244)
 // nor the selling price, so this service only stores and reads the period set.
 //
-// Scope decisions closed with #285 (see docs/decisiones.md):
+// Scope decisions closed with #285 (see docs/decisiones-adr.md):
 // - Period: the screen shows the current month in Argentina. `period` stays an
 //   option of the read/add services for future queries, but no selector ships.
 // - `notes`: the column exists but is not part of the catalog; it stays unused.
@@ -162,6 +163,16 @@ export async function addPeriodCostLineService(
       })
       .returning();
 
+    if (created) {
+      await recordChanges(tx, userId, {
+        businessId: business.id,
+        entityType: "PeriodCostLine",
+        entityId: created.id,
+        before: null,
+        after: { period, concept: created.concept, amountPeriod: created.amountPeriod },
+      });
+    }
+
     return created;
   });
 }
@@ -179,22 +190,45 @@ export async function updatePeriodCostLineService(
   const id = requirePeriodCostLineId(lineId);
   const businessId = await requireBusinessId(userId, db);
 
-  const [updated] = await db
-    .update(businessCostLines)
-    .set({ concept, amountPeriod })
-    .where(
-      and(
-        eq(businessCostLines.id, id),
-        eq(businessCostLines.businessId, businessId),
-      ),
-    )
-    .returning();
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(businessCostLines)
+      .where(and(eq(businessCostLines.id, id), eq(businessCostLines.businessId, businessId)))
+      .limit(1);
 
-  if (!updated) {
-    throw new AppError("COST_CATALOG_LINE_NOT_FOUND");
-  }
+    if (!existing) {
+      throw new AppError("COST_CATALOG_LINE_NOT_FOUND");
+    }
 
-  return updated;
+    const [updated] = await tx
+      .update(businessCostLines)
+      .set({ concept, amountPeriod })
+      .where(and(eq(businessCostLines.id, id), eq(businessCostLines.businessId, businessId)))
+      .returning();
+
+    if (!updated) {
+      throw new AppError("COST_CATALOG_LINE_NOT_FOUND");
+    }
+
+    await recordChanges(tx, userId, {
+      businessId,
+      entityType: "PeriodCostLine",
+      entityId: id,
+      before: {
+        period: existing.period,
+        concept: existing.concept,
+        amountPeriod: existing.amountPeriod,
+      },
+      after: {
+        period: updated.period,
+        concept: updated.concept,
+        amountPeriod: updated.amountPeriod,
+      },
+    });
+
+    return updated;
+  });
 }
 
 export async function removePeriodCostLineService(
@@ -205,19 +239,38 @@ export async function removePeriodCostLineService(
   const id = requirePeriodCostLineId(lineId);
   const businessId = await requireBusinessId(userId, db);
 
-  const [removed] = await db
-    .delete(businessCostLines)
-    .where(
-      and(
-        eq(businessCostLines.id, id),
-        eq(businessCostLines.businessId, businessId),
-      ),
-    )
-    .returning();
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(businessCostLines)
+      .where(and(eq(businessCostLines.id, id), eq(businessCostLines.businessId, businessId)))
+      .limit(1);
 
-  if (!removed) {
-    throw new AppError("COST_CATALOG_LINE_NOT_FOUND");
-  }
+    if (!existing) {
+      throw new AppError("COST_CATALOG_LINE_NOT_FOUND");
+    }
 
-  return removed;
+    const [removed] = await tx
+      .delete(businessCostLines)
+      .where(and(eq(businessCostLines.id, id), eq(businessCostLines.businessId, businessId)))
+      .returning();
+
+    if (!removed) {
+      throw new AppError("COST_CATALOG_LINE_NOT_FOUND");
+    }
+
+    await recordChanges(tx, userId, {
+      businessId,
+      entityType: "PeriodCostLine",
+      entityId: id,
+      before: {
+        period: existing.period,
+        concept: existing.concept,
+        amountPeriod: existing.amountPeriod,
+      },
+      after: null,
+    });
+
+    return removed;
+  });
 }

@@ -17,6 +17,7 @@ function emptyResult(
   status: BreakEven["status"],
   totalExpenses: string,
   excluded: BreakEvenExcludedProduct[],
+  skipped: BreakEven["skipped"],
 ): BreakEven {
   return {
     period,
@@ -25,6 +26,7 @@ function emptyResult(
     rows: [],
     totals: null,
     excluded,
+    skipped,
     hasNegativeContribution: false,
   };
 }
@@ -73,21 +75,21 @@ export const getBreakEvenService: GetBreakEven = async (userId, deps) => {
   }
 
   if (pricing.rows.length === 0) {
-    return emptyResult(pricing.period, "no_products", pricing.totalExpenses, excluded);
+    return emptyResult(pricing.period, "no_products", pricing.totalExpenses, excluded, pricing.skipped);
   }
 
   const inMix = pricing.rows.filter((row) => row.capacity !== null && row.capacity !== 0);
   if (inMix.length === 0) {
-    return emptyResult(pricing.period, "no_capacity", pricing.totalExpenses, excluded);
+    return emptyResult(pricing.period, "no_capacity", pricing.totalExpenses, excluded, pricing.skipped);
   }
   if (new Decimal(pricing.totalExpenses).isZero()) {
-    return emptyResult(pricing.period, "no_expenses", pricing.totalExpenses, excluded);
+    return emptyResult(pricing.period, "no_expenses", pricing.totalExpenses, excluded, pricing.skipped);
   }
   if (inMix.every((row) => row.price === null)) {
-    return emptyResult(pricing.period, "no_prices", pricing.totalExpenses, excluded);
+    return emptyResult(pricing.period, "no_prices", pricing.totalExpenses, excluded, pricing.skipped);
   }
   if (inMix.some((row) => row.variableUnit === null || row.price === null)) {
-    return emptyResult(pricing.period, "incomplete", pricing.totalExpenses, excluded);
+    return emptyResult(pricing.period, "incomplete", pricing.totalExpenses, excluded, pricing.skipped);
   }
 
   const products = inMix.map((row) => ({
@@ -108,6 +110,7 @@ export const getBreakEvenService: GetBreakEven = async (userId, deps) => {
       failureStatus(result.code),
       pricing.totalExpenses,
       excluded,
+      pricing.skipped,
     );
   }
 
@@ -125,6 +128,7 @@ export const getBreakEvenService: GetBreakEven = async (userId, deps) => {
     rows,
     totals: result.totals,
     excluded,
+    skipped: pricing.skipped,
     hasNegativeContribution: result.hasNegativeContribution,
   };
 };

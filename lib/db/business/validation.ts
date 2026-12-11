@@ -25,7 +25,7 @@ import {
 } from "./table";
 
 // ---------------------------------------------------------------------------
-// Zod schemas derived from the Drizzle tables (server-side persistence, ADR 02).
+// Zod schemas derived from the Drizzle tables (server-side persistence).
 // Rule: the client sends a public input (no ids, no server-owned FKs, no
 // timestamps). The server injects server-controlled fields (ownerUserId from
 // the session, businessId/calculationId from the route, ids/timestamps from
@@ -66,19 +66,9 @@ export const createBusinessInputSchema = createInsertSchema(businesses, {
 export const createProductInputSchema = createInsertSchema(products, {
   name: productNameField,
   skuOrSlug: z.string().trim().min(1).max(120).nullish(),
-  monthlyCapacity: monthlyCapacityField,
 }).omit({
   id: true,
   businessId: true,
-  variableCostStatus: true,
-  variableCostUnitAmount: true,
-  variableCostUnitNumerator: true,
-  variableCostUnitDenominator: true,
-  variableCostRecipeAmount: true,
-  variableCostRecipeNumerator: true,
-  variableCostRecipeDenominator: true,
-  variableCostUnavailableCode: true,
-  variableCostCalculatedAt: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -131,16 +121,16 @@ export const savePresentationInputSchema = createPresentationInputSchema
 export const saveProductInputSchema = z
   .object({
     name: productNameField,
-    monthlyCapacity: monthlyCapacityField,
     yieldQuantity: recipeYieldField,
-    recipe: z
-      .array(productIngredientInputSchema)
-      .min(1, { error: "Agregá al menos un insumo a la receta." }),
+    // Optional: the product can be created on its own and the recipe is then
+    // managed one line at a time by the ingredient service. A full save may
+    // still send the whole recipe, which the product service delegates.
+    recipe: z.array(productIngredientInputSchema).optional(),
   })
   .superRefine((value, ctx) => {
     const seen = new Set<string>();
 
-    value.recipe.forEach((item, index) => {
+    (value.recipe ?? []).forEach((item, index) => {
       if (seen.has(item.supplyId)) {
         ctx.addIssue({
           code: "custom",

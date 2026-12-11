@@ -18,37 +18,26 @@ import {
 } from "@/lib/db/supplies/validation";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 import { AppError } from "@/lib/errors/app-error";
-import { getSupplyUnit, getSupplyUnitFamily } from "@/lib/schemas/supplies/units";
-import type { VerifiedUserId } from "@/lib/services/auth";
-import { isSupplyUsedByPresentation } from "./presentations";
-import { recalculatePersistedProductVariableCostsTx } from "./products";
 import {
-  lockVariableCostSupplies,
-  runVariableCostTransaction,
-} from "./variable-cost-transaction";
+  getSupplyUnit,
+  getSupplyUnitFamily,
+} from "@/lib/schemas/supplies/units";
+import type { VerifiedUserId } from "@/lib/services/auth";
+import { recordChanges } from "./change-log";
+import { getOrCreateDefaultBusiness } from "./calculations";
+import { isSupplyUsedByPresentation } from "./presentations";
+import { suppliesOwnedBy } from "./supply-ownership";
 
-// Supply catalog persistence (ADR 0005: the catalog lives server-side only).
+// Supply catalog persistence (the catalog lives server-side only).
 // Input is validated with the server gate from lib/db, never with the client
 // form contract. Owner scoping: every query and write filters by the caller's
-// userId (VerifiedUserId, ADR 03). The service throws (ZodError, AppError);
+// userId (VerifiedUserId). The service throws (ZodError, AppError);
 // doors translate. No try/catch.
 
 // The gate already rejected units outside the catalog; this stores the
 // canonical spelling ("kilo" → "kg").
 function canonicalPurchaseUnit(purchaseUnit: string): string {
   return getSupplyUnit(purchaseUnit)?.value ?? purchaseUnit;
-}
-
-export async function listSuppliesService(
-  userId: VerifiedUserId,
-  db: Db = getDrizzleClient(),
-): Promise<SupplyRow[]> {
-  const rows = await db
-    .select()
-    .from(supplies)
-    .where(eq(supplies.userId, userId))
-    .orderBy(supplies.createdAt, supplies.id);
-  return rows;
 }
 
 export async function createSupplyService(
@@ -58,23 +47,41 @@ export async function createSupplyService(
 ): Promise<SupplyRow> {
   const supply = createSupplyInputSchema.parse(input);
 
-  const [row] = await db
-    .insert(supplies)
-    .values({
-      userId,
-      kind: supply.kind,
-      name: supply.name,
-      purchasePrice: supply.purchasePrice,
-      purchaseQuantity: supply.purchaseQuantity,
-      purchaseUnit: canonicalPurchaseUnit(supply.purchaseUnit),
-    })
-    .returning();
+  return db.transaction(async (tx) => {
+    const business = await getOrCreateDefaultBusiness(tx, userId);
+    const [row] = await tx
+      .insert(supplies)
+      .values({
+        userId,
+        businessId: business.id,
+        kind: supply.kind,
+        name: supply.name,
+        purchasePrice: supply.purchasePrice,
+        purchaseQuantity: supply.purchaseQuantity,
+        purchaseUnit: canonicalPurchaseUnit(supply.purchaseUnit),
+      })
+      .returning();
 
-  if (!row) {
-    throw new AppError("INTERNAL", { cause: "createSupplyService: no row returned" });
-  }
+    if (!row) {
+      throw new AppError("INTERNAL", { cause: "createSupplyService: no row returned" });
+    }
 
-  return row;
+    await recordChanges(tx, userId, {
+      businessId: business.id,
+      entityType: "Supply",
+      entityId: row.id,
+      before: null,
+      after: {
+        kind: row.kind,
+        name: row.name,
+        purchasePrice: row.purchasePrice,
+        purchaseQuantity: row.purchaseQuantity,
+        purchaseUnit: row.purchaseUnit,
+      },
+    });
+
+    return row;
+  });
 }
 
 export async function updateSupplyService(
@@ -85,49 +92,12 @@ export async function updateSupplyService(
 ): Promise<SupplyRow | null> {
   const supply = updateSupplyInputSchema.parse(input);
 
-  return runVariableCostTransaction(db, async (tx) => {
-    // Do not reveal recipe usage for a foreign or absent supply.
-    const [preliminaryOwner] = await tx
-      .select({ id: supplies.id })
-      .from(supplies)
-      .where(and(eq(supplies.id, supplyId), eq(supplies.userId, userId)))
-      .limit(1);
-    if (!preliminaryOwner) return null;
-
-    // Read the affected graph before locking it. Serializable isolation makes
-    // a concurrent recipe rewrite retry; the stable supply/product lock order
-    // prevents a stale catalog snapshot from committing.
-    const affectedRows = await tx
-      .select({ productId: products.id })
-      .from(productIngredients)
-      .innerJoin(products, eq(productIngredients.productId, products.id))
-      .innerJoin(businesses, eq(products.businessId, businesses.id))
-      .where(
-        and(
-          eq(productIngredients.supplyId, supplyId),
-          eq(products.isActive, true),
-          eq(businesses.ownerUserId, userId),
-        ),
-      );
-    const affectedProductIds = [...new Set(affectedRows.map((row) => row.productId))].sort();
-    const relatedIngredients =
-      affectedProductIds.length === 0
-        ? []
-        : await tx
-            .select({ supplyId: productIngredients.supplyId })
-            .from(productIngredients)
-            .where(inArray(productIngredients.productId, affectedProductIds));
-
-    const lockedSupplies = await lockVariableCostSupplies(tx, userId, [
-      supplyId,
-      ...relatedIngredients.map((ingredient) => ingredient.supplyId),
-    ]);
-    if (!lockedSupplies.some((locked) => locked.id === supplyId)) return null;
-
+  return db.transaction(async (tx) => {
+    const business = await getOrCreateDefaultBusiness(tx, userId);
     const [existing] = await tx
       .select()
       .from(supplies)
-      .where(and(eq(supplies.id, supplyId), eq(supplies.userId, userId)))
+      .where(and(eq(supplies.id, supplyId), suppliesOwnedBy(userId)))
       .limit(1);
     if (!existing) return null;
 
@@ -147,15 +117,6 @@ export async function updateSupplyService(
       }
     }
 
-    if (affectedProductIds.length > 0) {
-      await tx
-        .select({ id: products.id })
-        .from(products)
-        .where(inArray(products.id, affectedProductIds))
-        .orderBy(products.id)
-        .for("update");
-    }
-
     const [row] = await tx
       .update(supplies)
       .set({
@@ -166,14 +127,31 @@ export async function updateSupplyService(
         purchaseUnit: canonicalPurchaseUnit(supply.purchaseUnit),
         updatedAt: new Date(),
       })
-      .where(and(eq(supplies.id, supplyId), eq(supplies.userId, userId)))
+      .where(and(eq(supplies.id, supplyId), suppliesOwnedBy(userId)))
       .returning();
 
     if (!row) return null;
 
-    for (const productId of affectedProductIds) {
-      await recalculatePersistedProductVariableCostsTx(tx, userId, productId);
-    }
+    // No derived cost is persisted: the next read derives it from this row.
+    await recordChanges(tx, userId, {
+      businessId: business.id,
+      entityType: "Supply",
+      entityId: supplyId,
+      before: {
+        kind: existing.kind,
+        name: existing.name,
+        purchasePrice: existing.purchasePrice,
+        purchaseQuantity: existing.purchaseQuantity,
+        purchaseUnit: existing.purchaseUnit,
+      },
+      after: {
+        kind: row.kind,
+        name: row.name,
+        purchasePrice: row.purchasePrice,
+        purchaseQuantity: row.purchaseQuantity,
+        purchaseUnit: row.purchaseUnit,
+      },
+    });
 
     return row;
   });
@@ -190,7 +168,6 @@ async function getSupplyUsages(
     .select({
       productId: products.id,
       productName: products.name,
-      isActive: products.isActive,
     })
     .from(productIngredients)
     .innerJoin(products, eq(productIngredients.productId, products.id))
@@ -222,7 +199,6 @@ async function getSupplyUsages(
       productName: products.name,
       presentationId: presentations.id,
       presentationName: presentations.name,
-      isActive: products.isActive,
     })
     .from(presentationPackaging)
     .innerJoin(presentations, eq(presentationPackaging.presentationId, presentations.id))
@@ -239,7 +215,6 @@ async function getSupplyUsages(
       productId: row.productId,
       productName: row.productName,
       ingredientCount: ingredientCounts.get(row.productId) ?? 1,
-      isActive: row.isActive,
     })),
     ...presentationRows.map((row) => ({
       kind: "presentation" as const,
@@ -247,7 +222,6 @@ async function getSupplyUsages(
       productName: row.productName,
       presentationId: row.presentationId,
       presentationName: row.presentationName,
-      isActive: row.isActive,
     })),
   ];
 }
@@ -262,9 +236,9 @@ export async function deleteSupplyService(
   // between SUPPLY_IN_USE and false would reveal whether another user's supply
   // is used in a recipe.
   const [existing] = await db
-    .select({ id: supplies.id })
+    .select()
     .from(supplies)
-    .where(and(eq(supplies.id, supplyId), eq(supplies.userId, userId)))
+    .where(and(eq(supplies.id, supplyId), suppliesOwnedBy(userId)))
     .limit(1);
 
   if (!existing) {
@@ -280,12 +254,31 @@ export async function deleteSupplyService(
     throw new AppError("SUPPLY_IN_USE", { usages });
   }
 
-  const [row] = await db
-    .delete(supplies)
-    .where(and(eq(supplies.id, supplyId), eq(supplies.userId, userId)))
-    .returning({ id: supplies.id });
+  return db.transaction(async (tx) => {
+    const business = await getOrCreateDefaultBusiness(tx, userId);
+    const [row] = await tx
+      .delete(supplies)
+      .where(and(eq(supplies.id, supplyId), suppliesOwnedBy(userId)))
+      .returning({ id: supplies.id });
 
-  return row !== undefined;
+    if (row) {
+      await recordChanges(tx, userId, {
+        businessId: business.id,
+        entityType: "Supply",
+        entityId: supplyId,
+        before: {
+          kind: existing.kind,
+          name: existing.name,
+          purchasePrice: existing.purchasePrice,
+          purchaseQuantity: existing.purchaseQuantity,
+          purchaseUnit: existing.purchaseUnit,
+        },
+        after: null,
+      });
+    }
+
+    return row !== undefined;
+  });
 }
 
 export async function getUserDefaultBusiness(

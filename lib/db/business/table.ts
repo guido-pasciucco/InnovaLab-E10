@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import {
-  boolean,
   check,
   index,
   integer,
@@ -16,7 +15,7 @@ import { profiles } from "../profile/table";
 import { supplies } from "../supplies/table";
 
 // ---------------------------------------------------------------------------
-// Server-side persistence (ADR 02): real tables modeled from
+// Server-side persistence: real tables modeled from
 // erd-calculadora-inteligente.mmd. Consumed only by lib/services through
 // getDrizzleClient(); never imported by domain code (lib/calc, lib/money) or client code.
 // Table names are snake_case in Postgres while fields stay camelCase in
@@ -45,37 +44,11 @@ export const products = pgTable("products", {
     .references(() => businesses.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   skuOrSlug: text("sku_or_slug"),
-  // How many units the business plans to make in the month (#269). One number
-  // per product, independent of the calculation period. NULL means "not
-  // loaded" and is stored instead of 0 so the UI can tell empty from zero.
-  monthlyCapacity: integer("monthly_capacity"),
   // Own markup (%) that overrides the business default (#312). NULL means
   // "use the business default"; the percentage is stored as a number.
   markupPercent: numeric("markup_percent", { precision: 7, scale: 2 }),
   // Historical products can lack this source datum. New product writes require it.
   yieldQuantity: integer("yield_quantity"),
-  // Current derived variable costs. These columns are intentionally nullable:
-  // legacy products have no fabricated value until a future explicit backfill.
-  // Monetary columns are only display values; consumers that calculate further
-  // must use the exact numerator/denominator pairs.
-  variableCostStatus: text("variable_cost_status").notNull().default("pending"),
-  variableCostUnitAmount: numeric("variable_cost_unit_amount", {
-    precision: 12,
-    scale: 2,
-  }),
-  variableCostUnitNumerator: text("variable_cost_unit_numerator"),
-  variableCostUnitDenominator: text("variable_cost_unit_denominator"),
-  variableCostRecipeAmount: numeric("variable_cost_recipe_amount", {
-    precision: 12,
-    scale: 2,
-  }),
-  variableCostRecipeNumerator: text("variable_cost_recipe_numerator"),
-  variableCostRecipeDenominator: text("variable_cost_recipe_denominator"),
-  variableCostUnavailableCode: text("variable_cost_unavailable_code"),
-  variableCostCalculatedAt: timestamp("variable_cost_calculated_at", {
-    withTimezone: true,
-  }),
-  isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -84,42 +57,10 @@ export const products = pgTable("products", {
     .defaultNow()
     .$onUpdate(() => new Date()),
 }, (table) => [
-  check("products_monthly_capacity_non_negative", sql`${table.monthlyCapacity} >= 0`),
   // Existing products predate recipe yield, but any present value is positive.
   check(
     "products_yield_quantity_positive",
     sql`${table.yieldQuantity} IS NULL OR ${table.yieldQuantity} > 0`,
-  ),
-  check(
-    "products_variable_cost_status_valid",
-    sql`${table.variableCostStatus} IN ('pending', 'ready', 'unavailable')`,
-  ),
-  check(
-    "products_variable_cost_ready_shape",
-    sql`(
-      ${table.variableCostStatus} = 'ready'
-      AND ${table.variableCostUnitAmount} IS NOT NULL
-      AND ${table.variableCostUnitNumerator} ~ '^[0-9]+$'
-      AND ${table.variableCostUnitDenominator} ~ '^[1-9][0-9]*$'
-      AND ${table.variableCostRecipeAmount} IS NOT NULL
-      AND ${table.variableCostRecipeNumerator} ~ '^[0-9]+$'
-      AND ${table.variableCostRecipeDenominator} ~ '^[1-9][0-9]*$'
-      AND ${table.variableCostUnavailableCode} IS NULL
-      AND ${table.variableCostCalculatedAt} IS NOT NULL
-    ) OR (
-      ${table.variableCostStatus} IN ('pending', 'unavailable')
-      AND ${table.variableCostUnitAmount} IS NULL
-      AND ${table.variableCostUnitNumerator} IS NULL
-      AND ${table.variableCostUnitDenominator} IS NULL
-      AND ${table.variableCostRecipeAmount} IS NULL
-      AND ${table.variableCostRecipeNumerator} IS NULL
-      AND ${table.variableCostRecipeDenominator} IS NULL
-    )`,
-  ),
-  check(
-    "products_variable_cost_amounts_nonnegative",
-    sql`(${table.variableCostUnitAmount} IS NULL OR ${table.variableCostUnitAmount} >= 0)
-      AND (${table.variableCostRecipeAmount} IS NULL OR ${table.variableCostRecipeAmount} >= 0)`,
   ),
 ]);
 
@@ -183,8 +124,8 @@ export const presentations = pgTable("presentations", {
     scale: 4,
   }).notNull(),
   // How many of this presentation the business plans to sell in the month
-  // (#321, D45). NULL means "not loaded". It is not copied from the product:
-  // the product capacity counts base units and this one counts packs.
+  // (#340, D51). NULL means "not loaded", distinct from 0. This is the only
+  // place where a capacity is stored: the product itself no longer has one.
   monthlyCapacity: integer("monthly_capacity"),
   // Own markup (%) for this presentation (#321). NULL means "use the business
   // default". The product markup is not used once the product has presentations.

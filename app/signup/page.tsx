@@ -1,5 +1,8 @@
+import Link from "next/link";
+
 import { AuthHeroPanel } from "@/components/auth/auth-hero-panel";
 import { AuthPageShell } from "@/components/auth/auth-page-shell";
+import GoogleSignInButton, { AuthMethodDivider } from "@/components/auth/google-sign-in-button";
 
 import SignupForm from "./signup-form";
 
@@ -21,6 +24,14 @@ export default function SignupPage() {
       subtitle="Es gratis y te lleva un minuto."
     >
       <SignupForm />
+      <AuthMethodDivider />
+      <GoogleSignInButton />
+      <p className="mt-6 text-center text-sm text-fg-muted">
+        ¿Sos proveedor?{" "}
+        <Link href="/proveedores/registro" className="font-semibold text-link hover:underline">
+          Registrate como proveedor
+        </Link>
+      </p>
     </AuthPageShell>
   );
 }

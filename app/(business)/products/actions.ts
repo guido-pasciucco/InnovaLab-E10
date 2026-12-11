@@ -6,12 +6,8 @@ import { requireUser } from "@/lib/auth/require-user";
 import { AppError } from "@/lib/errors/app-error";
 import { handleActionErrors } from "@/lib/errors/handle-action-errors";
 import type { ProductFormValues } from "@/lib/schemas/products/products";
-import {
-  createProductService,
-  deleteProductService,
-  removeSupplyFromProductService,
-  updateProductService,
-} from "@/lib/services/products";
+import { createProductService, deleteProductService, updateProductService } from "@/lib/services/products";
+import { removeSupplyFromProductService } from "@/lib/services/product-ingredients";
 
 type SaveProductPayload = ProductFormValues & { id?: string };
 

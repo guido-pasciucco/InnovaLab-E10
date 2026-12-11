@@ -24,12 +24,13 @@ import type {
 } from "@/lib/types/pricing";
 
 import { getOrCreateDefaultBusiness } from "./calculations";
+import { recordChanges } from "./change-log";
 import { getCostDistributionService } from "./cost-distribution";
 
 // Suggested prices (#312, D28/D29). Nothing here is stored: the unit cost comes
 // from getCostDistributionService (the single source of the proration) and the
-// markup comes from the business default or the product override. Changing an
-// input price, a capacity or a period expense changes the next read.
+// markup comes from the business default or the presentation override. Changing
+// an input price, a capacity or a period expense changes the next read.
 
 function money(value: string): string {
   return new Decimal(value).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2);
@@ -59,7 +60,7 @@ export async function getPricingService(
     const own = row.ownMarkupPercent;
     const markupPercent = own ?? defaultMarkupPercent;
     const markupSource: MarkupSource =
-      own !== null ? "product" : defaultMarkupPercent !== null ? "business" : "none";
+      own !== null ? "presentation" : defaultMarkupPercent !== null ? "business" : "none";
 
     const base = {
       rowId: row.rowId,
@@ -117,6 +118,7 @@ export async function getPricingService(
     totalExpenses: distribution.totalExpenses,
     defaultMarkupPercent,
     rows,
+    skipped: distribution.skipped,
   };
 }
 
@@ -137,90 +139,68 @@ export async function saveDefaultMarkupPercentService(
       .where(eq(businesses.id, business.id))
       .returning({ defaultMarkupPercent: businesses.defaultMarkupPercent });
 
+    await recordChanges(tx, userId, {
+      businessId: business.id,
+      entityType: "Business",
+      entityId: business.id,
+      before: { defaultMarkupPercent: business.defaultMarkupPercent },
+      after: { defaultMarkupPercent: updated?.defaultMarkupPercent ?? null },
+    });
+
     return updated?.defaultMarkupPercent ?? null;
   });
 }
 
 /**
- * Saves or clears (null) the product's own markup.
- * @throws AppError PRODUCT_NOT_FOUND when the id is invalid, foreign or inactive.
- */
-export async function saveProductMarkupPercentService(
-  userId: VerifiedUserId,
-  productId: string,
-  input: unknown,
-  db: Db = getDrizzleClient(),
-): Promise<string | null> {
-  const { markupPercent } = setProductMarkupInputSchema.parse(input);
-  const id = uuidString.safeParse(productId);
-  if (!id.success) throw new AppError("PRODUCT_NOT_FOUND");
-
-  const [owned] = await db
-    .select({ id: products.id })
-    .from(products)
-    .innerJoin(businesses, eq(products.businessId, businesses.id))
-    .where(
-      and(
-        eq(products.id, id.data),
-        eq(businesses.ownerUserId, userId),
-        eq(products.isActive, true),
-      ),
-    )
-    .limit(1);
-
-  if (!owned) throw new AppError("PRODUCT_NOT_FOUND");
-
-  const [updated] = await db
-    .update(products)
-    .set({ markupPercent, updatedAt: new Date() })
-    .where(eq(products.id, owned.id))
-    .returning({ markupPercent: products.markupPercent });
-
-  return updated?.markupPercent ?? null;
-}
-
-/**
- * Saves the markup of one sale row: the presentation when the row is one,
- * otherwise the product.
- * @throws AppError PRODUCT_NOT_FOUND when the row is invalid, foreign or inactive.
+ * Saves the markup of one sale row: the presentation behind the row.
+ * @throws AppError PRODUCT_NOT_FOUND when the presentation is invalid, foreign or inactive.
  */
 export async function saveSaleRowMarkupPercentService(
   userId: VerifiedUserId,
-  target: { productId: string; presentationId: string | null },
+  target: { productId: string; presentationId: string },
   input: unknown,
   db: Db = getDrizzleClient(),
 ): Promise<string | null> {
-  if (!target.presentationId) {
-    return saveProductMarkupPercentService(userId, target.productId, input, db);
-  }
-
   const { markupPercent } = setProductMarkupInputSchema.parse(input);
   const presentationId = uuidString.safeParse(target.presentationId);
   const productId = uuidString.safeParse(target.productId);
   if (!presentationId.success || !productId.success) throw new AppError("PRODUCT_NOT_FOUND");
 
-  const [owned] = await db
-    .select({ id: presentations.id })
-    .from(presentations)
-    .innerJoin(products, eq(presentations.productId, products.id))
-    .innerJoin(businesses, eq(products.businessId, businesses.id))
-    .where(
-      and(
-        eq(presentations.id, presentationId.data),
-        eq(products.id, productId.data),
-        eq(businesses.ownerUserId, userId),
-        eq(products.isActive, true),
-      ),
-    )
-    .limit(1);
+  return db.transaction(async (tx) => {
+    const [owned] = await tx
+      .select({
+        id: presentations.id,
+        businessId: products.businessId,
+        markupPercent: presentations.markupPercent,
+      })
+      .from(presentations)
+      .innerJoin(products, eq(presentations.productId, products.id))
+      .innerJoin(businesses, eq(products.businessId, businesses.id))
+      .where(
+        and(
+          eq(presentations.id, presentationId.data),
+          eq(products.id, productId.data),
+          eq(businesses.ownerUserId, userId),
+        ),
+      )
+      .limit(1);
 
-  if (!owned) throw new AppError("PRODUCT_NOT_FOUND");
+    if (!owned) throw new AppError("PRODUCT_NOT_FOUND");
 
-  const [updated] = await db
-    .update(presentations)
-    .set({ markupPercent, updatedAt: new Date() })
-    .where(eq(presentations.id, owned.id))
-    .returning({ markupPercent: presentations.markupPercent });
+    const [updated] = await tx
+      .update(presentations)
+      .set({ markupPercent, updatedAt: new Date() })
+      .where(eq(presentations.id, owned.id))
+      .returning({ markupPercent: presentations.markupPercent });
 
-  return updated?.markupPercent ?? null;
+    await recordChanges(tx, userId, {
+      businessId: owned.businessId,
+      entityType: "Presentation",
+      entityId: owned.id,
+      before: { markupPercent: owned.markupPercent },
+      after: { markupPercent: updated?.markupPercent ?? null },
+    });
+
+    return updated?.markupPercent ?? null;
+  });
 }

@@ -1,4 +1,5 @@
 import { expect, test } from "../fixtures";
+import { createProductWithIngredient } from "../helpers/product";
 
 test("el catálogo de productos comparte el patrón de insumos", async ({
   authedPage,
@@ -60,20 +61,7 @@ test("busca productos por nombre y por insumo de la receta", async ({
   ).toBeVisible();
 
   async function createProduct(name: string, supply: string) {
-    await authedPage.goto("/products");
-    await authedPage.getByRole("button", { name: "+ Nuevo" }).click();
-    const dialog = authedPage.getByRole("dialog", { name: "Nuevo producto" });
-    await dialog.getByLabel("Nombre del producto").fill(name);
-    await dialog.getByLabel("Insumo").selectOption({ label: supply });
-    await dialog.getByLabel("Cantidad").fill("100");
-    await dialog.getByLabel("Unidad", { exact: true }).selectOption("g");
-    await dialog.getByLabel(/obtenés con esta receta/i).fill("12");
-    await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
-    await expect(
-      authedPage.getByRole("status").filter({
-        hasText: "Producto guardado en tu catálogo.",
-      }),
-    ).toBeVisible();
+    await createProductWithIngredient(authedPage, { name, supply, quantity: "100", unit: "g" });
   }
 
   await createProduct("Pan flauta", "Harina 000");
@@ -139,20 +127,12 @@ test("edita y borra un producto desde las acciones de la fila", async ({
     authedPage.getByRole("cell", { name: "Harina 000", exact: true }),
   ).toBeVisible();
 
-  await authedPage.goto("/products");
-  await authedPage.getByRole("button", { name: "+ Nuevo" }).click();
-  const created = authedPage.getByRole("dialog", { name: "Nuevo producto" });
-  await created.getByLabel("Nombre del producto").fill("Pan flauta");
-  await created.getByLabel("Insumo").selectOption({ label: "Harina 000" });
-  await created.getByLabel("Cantidad").fill("100");
-  await created.getByLabel("Unidad", { exact: true }).selectOption("g");
-  await created.getByLabel(/obtenés con esta receta/i).fill("12");
-  await created.getByRole("button", { name: "Guardar", exact: true }).click();
-  await expect(
-    authedPage.getByRole("status").filter({
-      hasText: "Producto guardado en tu catálogo.",
-    }),
-  ).toBeVisible();
+  await createProductWithIngredient(authedPage, {
+    name: "Pan flauta",
+    supply: "Harina 000",
+    quantity: "100",
+    unit: "g",
+  });
 
   // Editar desde la fila: el modal abre con los datos y reemplaza la fila.
   await authedPage.getByRole("button", { name: "Editar Pan flauta" }).click();
@@ -188,13 +168,151 @@ test("edita y borra un producto desde las acciones de la fila", async ({
   await editFromDetail.getByRole("button", { name: "Cancelar" }).click();
   await expect(authedPage.getByRole("dialog")).toHaveCount(0);
 
-  // Borrar desde la fila: confirma, avisa y vuelve al estado vacío.
-  authedPage.once("dialog", (confirmDialog) => confirmDialog.accept());
+  // Borrar desde la fila: abre la confirmación en modal, confirma, avisa y
+  // vuelve al estado vacío.
   await authedPage.getByRole("button", { name: "Borrar Pan de campo" }).click();
+  const deleteDialog = authedPage.getByRole("dialog", {
+    name: "¿Borrar «Pan de campo»?",
+  });
+  await expect(deleteDialog).toBeVisible();
+  await deleteDialog.getByRole("button", { name: "Borrar producto", exact: true }).click();
+  await expect(deleteDialog).toHaveCount(0);
   await expect(
     authedPage.getByRole("status").filter({ hasText: "se borró del catálogo" }),
   ).toBeVisible();
   await expect(
     authedPage.getByText("Todavía no cargaste ningún producto."),
   ).toBeVisible();
+});
+
+test("confirma el borrado sin permitir quitar la ultima presentacion", async ({
+  authedPage,
+}) => {
+  await authedPage.goto("/products");
+  await authedPage.getByRole("button", { name: "+ Nuevo" }).click();
+
+  const create = authedPage.getByRole("dialog", {
+    name: "Nuevo producto",
+  });
+
+  await create.getByLabel("Nombre del producto").fill("Producto QA399");
+  await create.getByLabel(/obtenés con esta receta/i).fill("12");
+  await create.getByRole("button", { name: "Guardar", exact: true }).click();
+
+  await expect(
+    authedPage.getByRole("status").filter({
+      hasText: "Producto guardado en tu catálogo.",
+    }),
+  ).toBeVisible();
+
+  await authedPage.getByRole("link", {
+    name: "Presentaciones de Producto QA399",
+  }).click();
+
+  await expect(
+    authedPage.getByRole("heading", {
+      level: 1,
+      name: "Presentaciones de Producto QA399",
+    }),
+  ).toBeVisible();
+
+  const unit = authedPage.getByRole("cell", {
+    name: "Unidad",
+    exact: true,
+  });
+
+  await expect(unit).toBeVisible();
+
+  await authedPage.getByRole("button", {
+    name: "Quitar Unidad",
+    exact: true,
+  }).click();
+
+  const last = authedPage.getByRole("dialog", {
+    name: "¿Quitar «Unidad»?",
+  });
+
+  await expect(last).toBeVisible();
+  await last.getByRole("button", {
+    name: "Quitar presentación",
+    exact: true,
+  }).click();
+
+  await expect(last).toHaveCount(0);
+
+  await expect(
+    authedPage.getByRole("alert").filter({
+      hasText: "Un producto necesita al menos una presentación.",
+    }),
+  ).toBeVisible();
+
+  await expect(unit).toBeVisible();
+
+  await authedPage.getByRole("button", { name: "+ Nueva" }).click();
+
+  const form = authedPage.getByRole("dialog", {
+    name: "Nueva presentación",
+  });
+
+  await form.getByLabel("Nombre de la presentación").fill("Caja x6");
+  await form.getByLabel("Unidades que contiene").fill("6");
+
+  await form.getByRole("button", {
+    name: "Guardar",
+    exact: true,
+  }).click();
+
+  await expect(
+    authedPage.getByRole("status").filter({
+      hasText: "Presentación guardada.",
+    }),
+  ).toBeVisible();
+
+  const box = authedPage.getByRole("cell", {
+    name: "Caja x6",
+    exact: true,
+  });
+
+  await expect(box).toBeVisible();
+
+  const remove = authedPage.getByRole("button", {
+    name: "Quitar Caja x6",
+    exact: true,
+  });
+
+  const confirmation = authedPage.getByRole("dialog", {
+    name: "¿Quitar «Caja x6»?",
+  });
+
+  await remove.click();
+  await expect(confirmation).toBeVisible();
+
+  await confirmation.getByRole("button", {
+    name: "Cancelar",
+    exact: true,
+  }).click();
+
+  await expect(confirmation).toHaveCount(0);
+  await expect(box).toBeVisible();
+
+  await remove.click();
+
+  await confirmation.getByRole("button", {
+    name: "Quitar presentación",
+    exact: true,
+  }).click();
+
+  await expect(
+    authedPage.getByRole("status").filter({
+      hasText: "«Caja x6» se quitó.",
+    }),
+  ).toBeVisible();
+
+  await expect(box).toHaveCount(0);
+  await expect(unit).toBeVisible();
+
+  await authedPage.reload();
+
+  await expect(box).toHaveCount(0);
+  await expect(unit).toBeVisible();
 });

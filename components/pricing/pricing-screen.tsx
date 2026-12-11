@@ -13,7 +13,7 @@ import {
   useTransition,
   type FormEvent,
 } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 
 import { saveDefaultMarkup, saveProductMarkup } from "@/app/(business)/precios/actions";
 import { dispatchInTransition } from "@/components/forms/dispatch-in-transition";
@@ -29,6 +29,7 @@ import {
 import {
   formatMarkup,
   formatMarkupInput,
+  markupFormula,
   NOT_AVAILABLE,
   type PricingRowView,
   type PricingView,
@@ -69,9 +70,9 @@ function DefaultMarkupForm({
   const {
     register,
     handleSubmit,
+    reset,
     setError,
-    setValue,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<MarkupFormInput, unknown, MarkupFormValues>({
     resolver: zodResolver(markupFormSchema),
     defaultValues: { markupPercent: formatMarkupInput(value) },
@@ -83,8 +84,8 @@ function DefaultMarkupForm({
     if (!state?.ok || handled.current === state) return;
     handled.current = state;
     onSaved(state.data);
-    setValue("markupPercent", formatMarkupInput(state.data.defaultMarkupPercent));
-  }, [state, onSaved, setValue]);
+    reset({ markupPercent: formatMarkupInput(state.data.defaultMarkupPercent) });
+  }, [state, onSaved, reset]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     void handleSubmit((data) => {
@@ -110,6 +111,14 @@ function DefaultMarkupForm({
       <PrimaryButton type="submit" disabled={isPending} className="sm:w-auto">
         {isPending ? "Guardando…" : "Guardar recargo por defecto"}
       </PrimaryButton>
+      {isDirty && (
+        <span
+          role="status"
+          className="inline-flex min-h-9 items-center self-start rounded-full bg-warning-subtle px-3 text-xs font-semibold text-warning"
+        >
+          Sin guardar
+        </span>
+      )}
       {state && !state.ok && !hasServerFieldErrors && (
         <p role="alert" className="rounded-[16px] bg-danger-subtle px-4 py-3 text-sm font-medium text-danger">
           {state.message}
@@ -134,9 +143,10 @@ function MarkupRowForm({
   const {
     register,
     handleSubmit,
+    reset,
     setError,
-    setValue,
-    formState: { errors },
+    control,
+    formState: { errors, isDirty },
   } = useForm<MarkupFormInput, unknown, MarkupFormValues>({
     resolver: zodResolver(markupFormSchema),
     defaultValues: { markupPercent: row.markupInput },
@@ -149,8 +159,8 @@ function MarkupRowForm({
     handled.current = state;
     onSaved(state.data);
     const saved = state.data.rows.find((item) => item.id === row.id);
-    setValue("markupPercent", saved?.markupInput ?? "");
-  }, [state, onSaved, row.id, setValue]);
+    reset({ markupPercent: saved?.markupInput ?? "" });
+  }, [state, onSaved, row.id, reset]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     void handleSubmit((data) => {
@@ -175,13 +185,25 @@ function MarkupRowForm({
         return;
       }
       onSaved(result.data);
-      setValue("markupPercent", "");
+      reset({ markupPercent: "" });
     });
   };
 
   const field = register("markupPercent");
+  const markupInput = useWatch({ control, name: "markupPercent" });
   const busy = isPending || isClearing;
   const errorMessage = errors.markupPercent?.message ?? clearError;
+  const typedMarkup = markupInput === undefined ? "" : String(markupInput);
+  // An inherited row has an empty input on purpose (saving must not turn it into
+  // an own markup), but its price already uses the business default: preview
+  // that one until the user types something.
+  const previewMarkup =
+    typedMarkup.trim() !== ""
+      ? typedMarkup
+      : row.markupSource === "business" && defaultMarkup !== null
+        ? formatMarkupInput(defaultMarkup)
+        : "";
+  const formula = markupFormula(row.unitCostValue, previewMarkup);
 
   return (
     <form onSubmit={submit} noValidate className="flex min-w-56 flex-col gap-1">
@@ -194,20 +216,38 @@ function MarkupRowForm({
           autoComplete="off"
           disabled={busy}
           aria-invalid={errorMessage ? true : undefined}
-          className={`${inputClass} max-w-32`}
+          className={`${inputClass} max-w-32 tabular-nums`}
         />
         <PrimaryButton type="submit" disabled={busy} className="w-auto min-h-9 px-3 text-xs">
           {isPending ? "…" : "Guardar"}
         </PrimaryButton>
-        {row.markupSource === "product" && (
+        {row.markupSource === "presentation" && (
           <Button variant="ghost" size="sm" type="button" onClick={clear} disabled={busy} className={secondaryButtonClass}>
             {isClearing ? "…" : "Usar el del negocio"}
           </Button>
         )}
+        {isDirty && (
+          <span
+            role="status"
+            className="inline-flex items-center rounded-full bg-warning-subtle px-2 py-0.5 text-xs font-semibold text-warning"
+          >
+            Sin guardar
+          </span>
+        )}
       </div>
-      <span className="text-xs text-fg-muted">
-        Recargo {row.markupSourceLabel.toLowerCase()}
-      </span>
+      <span className="text-xs text-fg-muted">{row.markupSourceLabel}</span>
+      {row.unitCostValue !== null && (
+        <span className="text-xs text-fg-muted tabular-nums">
+          {formula ? (
+            <>
+              {formula.cost} + {formula.markup} ={" "}
+              <strong className="font-semibold text-fg">{formula.price}</strong>
+            </>
+          ) : (
+            "Ingresá un recargo válido para ver el precio."
+          )}
+        </span>
+      )}
       {errorMessage && (
         <p role="alert" className="text-xs text-danger">
           {errorMessage}
@@ -260,6 +300,20 @@ export function PricingScreen({ initialView }: { initialView: PricingView }) {
             <Link href={view.banner.action.href} className="inline-flex min-h-11 items-center justify-center rounded-[14px] bg-action-primary px-5 py-2 text-sm font-semibold text-on-action-primary hover:bg-action-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
               {view.banner.action.label}
             </Link>
+          </div>
+        )}
+
+        {view.skippedNotices.length > 0 && (
+          <div
+            role="status"
+            className="space-y-1.5 rounded-[16px] bg-warning-subtle p-4 text-sm text-fg"
+          >
+            <p className="font-semibold">Algunos productos quedaron fuera del cálculo</p>
+            <ul className="space-y-1.5 text-fg-muted">
+              {view.skippedNotices.map((notice, index) => (
+                <li key={index}>{notice}</li>
+              ))}
+            </ul>
           </div>
         )}
 
@@ -352,23 +406,20 @@ export function PricingScreen({ initialView }: { initialView: PricingView }) {
                             )}
                           </span>
                         )}
-                        <span className="mt-1 block text-xs font-normal text-fg-muted">
-                          Recargo vigente: {row.markupDisplay} · {row.markupSourceLabel}
-                        </span>
                       </th>
-                      <td className="px-2 py-3 text-right whitespace-nowrap">
+                      <td className="px-2 py-3 text-right whitespace-nowrap tabular-nums">
                         <Figure value={row.unitCost} />
                       </td>
                       <td className="px-2 py-3">
                         <MarkupRowForm row={row} defaultMarkup={view.defaultMarkupPercent} onSaved={handleSaved} />
                       </td>
-                      <td className="px-2 py-3 text-right whitespace-nowrap">
+                      <td className="px-2 py-3 text-right whitespace-nowrap tabular-nums">
                         <Figure value={row.suggestedPrice} emphasis />
                       </td>
-                      <td className="px-2 py-3 text-right whitespace-nowrap">
+                      <td className="px-2 py-3 text-right whitespace-nowrap tabular-nums">
                         <Figure value={row.profit} />
                       </td>
-                      <td className="px-2 py-3 text-right whitespace-nowrap">
+                      <td className="px-2 py-3 text-right whitespace-nowrap tabular-nums">
                         <Figure value={row.realMargin} />
                       </td>
                     </tr>

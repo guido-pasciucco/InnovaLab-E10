@@ -2,28 +2,28 @@ import "server-only";
 import type { VerifiedUserId } from "./auth";
 
 import Decimal from "decimal.js";
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 
 import {
   presentationPackaging,
   presentations,
-  products,
 } from "@/lib/db/business/table";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 import { supplies } from "@/lib/db/supplies/table";
 import type { ProductItem } from "@/lib/schemas/products/products";
 
 import { deriveProductVariableCosts, listProductsService, toFormQuantity } from "./products";
+import { suppliesOwnedBy } from "./supply-ownership";
 
-// One row per thing the business sells (#321, D45). A product with
-// presentations becomes one row per presentation ("Alfajor · Caja x6"); a
-// product without them stays a single row in its base unit. Cost distribution,
-// pricing and break-even all read this list instead of the product catalog.
+// One row per thing the business sells (#340, update of #321/D45). Every
+// product sells through at least one presentation, so there is no synthetic
+// product row anymore: "Alfajor · Unidad" and "Alfajor · Caja x6" are both real
+// presentations. Cost distribution, pricing and break-even all read this list.
 
 export type SaleRow = {
   rowId: string;
   productId: string;
-  presentationId: string | null;
+  presentationId: string;
   name: string;
   capacity: number | null;
   ownMarkupPercent: string | null;
@@ -46,11 +46,27 @@ export type SaleRowPresentation = {
 export type SaleRowProduct = {
   productId: string;
   productName: string;
-  productCapacity: number | null;
-  productMarkupPercent: string | null;
-  baseVariableUnit: string | null;
   variableUnavailableCode: ProductItem["variableCostsUnavailableCode"];
   presentations: readonly SaleRowPresentation[];
+};
+
+// A product left out of the calculation because it has no presentation (#340).
+// It is skipped instead of failing the read: one broken product must not take
+// down the pricing, cost or break-even screens (agreed with @alelex10).
+export type SkippedSaleRow = {
+  productId: string;
+  productName: string;
+  // Sentence the screens show as-is, so every screen words it the same. Built
+  // here, next to the skip, because the read result is plain data that travels
+  // to the client and the view layer must not import this server module.
+  notice: string;
+};
+
+export type SaleRows = {
+  rows: SaleRow[];
+  // Products that could not enter the calculation. Empty once the #340 backfill
+  // has run and the write guards keep every product with a presentation.
+  skipped: SkippedSaleRow[];
 };
 
 function exactDecimal(
@@ -60,22 +76,18 @@ function exactDecimal(
   return new Decimal(fraction.numerator).div(fraction.denominator).toString();
 }
 
-export function buildSaleRows(catalog: readonly SaleRowProduct[]): SaleRow[] {
+export function buildSaleRows(catalog: readonly SaleRowProduct[]): SaleRows {
   const rows: SaleRow[] = [];
+  const skipped: SkippedSaleRow[] = [];
 
   for (const product of catalog) {
     if (product.presentations.length === 0) {
-      rows.push({
-        rowId: product.productId,
+      // Skip, never throw: the read serves several screens at once and one
+      // orphan product would take all of them down. The caller logs it.
+      skipped.push({
         productId: product.productId,
-        presentationId: null,
-        name: product.productName,
-        capacity: product.productCapacity,
-        ownMarkupPercent: product.productMarkupPercent,
-        variableUnit: product.baseVariableUnit,
-        variableUnavailableCode:
-          product.baseVariableUnit === null ? product.variableUnavailableCode : null,
-        editHref: "/products",
+        productName: product.productName,
+        notice: `El producto ${product.productName} no tiene presentaciones y no se incluyó en el cálculo. Agregale una presentación.`,
       });
       continue;
     }
@@ -96,28 +108,24 @@ export function buildSaleRows(catalog: readonly SaleRowProduct[]): SaleRow[] {
     }
   }
 
-  return rows;
+  return { rows, skipped };
 }
 
 export async function listSaleRowsService(
   userId: VerifiedUserId,
   db: Db = getDrizzleClient(),
-): Promise<SaleRow[]> {
+): Promise<SaleRows> {
   const catalog = await listProductsService(userId, db);
-  if (catalog.length === 0) return [];
+  if (catalog.length === 0) return { rows: [], skipped: [] };
 
   const productIds = catalog.map((product) => product.id);
-  const [presentationRows, markupRows, supplyRows] = await Promise.all([
+  const [presentationRows, supplyRows] = await Promise.all([
     db
       .select()
       .from(presentations)
       .where(inArray(presentations.productId, productIds))
       .orderBy(presentations.createdAt, presentations.id),
-    db
-      .select({ id: products.id, markupPercent: products.markupPercent })
-      .from(products)
-      .where(inArray(products.id, productIds)),
-    db.select().from(supplies).where(eq(supplies.userId, userId)),
+    db.select().from(supplies).where(suppliesOwnedBy(userId)),
   ]);
 
   const presentationIds = presentationRows.map((row) => row.id);
@@ -151,8 +159,6 @@ export async function listSaleRowsService(
     presentationsByProduct.set(row.productId, list);
   }
 
-  const markupByProduct = new Map(markupRows.map((row) => [row.id, row.markupPercent]));
-
   const drafts: SaleRowProduct[] = catalog.map((product) => {
     const owned = presentationsByProduct.get(product.id) ?? [];
     const forCost = owned.map((row) => ({
@@ -172,9 +178,6 @@ export async function listSaleRowsService(
     return {
       productId: product.id,
       productName: product.name,
-      productCapacity: product.monthlyCapacity,
-      productMarkupPercent: markupByProduct.get(product.id) ?? null,
-      baseVariableUnit: exactDecimal(costs.variableCosts?.exact.unitCost),
       variableUnavailableCode: costs.variableCostsUnavailableCode,
       presentations: owned.map((row) => ({
         id: row.id,
@@ -186,5 +189,16 @@ export async function listSaleRowsService(
     };
   });
 
-  return buildSaleRows(drafts);
+  const built = buildSaleRows(drafts);
+
+  // The backfill and the write guards should make this unreachable; log it so
+  // an orphan product can still be investigated (#340).
+  for (const row of built.skipped) {
+    console.warn(
+      "[listSaleRowsService] product without presentations skipped from the calculation",
+      row,
+    );
+  }
+
+  return built;
 }

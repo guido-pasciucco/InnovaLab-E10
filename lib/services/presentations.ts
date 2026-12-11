@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, eq, inArray, ne } from "drizzle-orm";
+import Decimal from "decimal.js";
+import { and, count, eq, inArray, ne } from "drizzle-orm";
 
 import {
   businesses,
@@ -20,6 +21,7 @@ import {
 import type {
   PresentationItem,
   PresentationPackagingItem,
+  PresentationSummaries,
   ProductPresentationsView,
 } from "@/lib/schemas/presentations/presentations";
 import {
@@ -29,15 +31,18 @@ import {
 } from "@/lib/schemas/supplies/units";
 import type { VerifiedUserId } from "@/lib/services/auth";
 import type { Tx } from "./calculations";
-import { deriveProductVariableCosts, getProductService, toFormQuantity } from "./products";
+import { recordChanges } from "./change-log";
 import {
-  lockVariableCostSupplies,
-  runVariableCostTransaction,
-} from "./variable-cost-transaction";
+  deriveProductVariableCosts,
+  getProductService,
+  packagingChangeCollection,
+  toFormQuantity,
+} from "./products";
+import { suppliesOwnedBy } from "./supply-ownership";
 
 // Commercial presentations of a product (P12, #298). Owner scoping: a
 // presentation is reached through products → businesses.ownerUserId, and its
-// packaging lines through supplies.userId. Costs are never persisted here: the
+// packaging lines through the supply's business (suppliesOwnedBy). Costs are never persisted here: the
 // view computes them on read from the current catalog, so a packaging price
 // change is reflected without a recalculation step. The service validates with
 // the server gate from lib/db and throws (ZodError, AppError); doors translate.
@@ -56,7 +61,6 @@ const ownedProduct = (userId: VerifiedUserId, productId: string) =>
   and(
     eq(products.id, productId),
     eq(businesses.ownerUserId, userId),
-    eq(products.isActive, true),
   );
 
 async function findOwnedProductId(
@@ -88,7 +92,6 @@ async function findOwnedPresentation(
       and(
         eq(presentations.id, presentationId),
         eq(businesses.ownerUserId, userId),
-        eq(products.isActive, true),
       ),
     )
     .limit(1);
@@ -96,8 +99,30 @@ async function findOwnedPresentation(
   return row?.presentation ?? null;
 }
 
-// Validates packaging lines against the caller's catalog after locking those
-// rows, so a concurrent kind/unit change of the same packaging cannot pass.
+async function businessIdOfProduct(tx: Tx, productId: string) {
+  const [row] = await tx
+    .select({ businessId: products.businessId })
+    .from(products)
+    .where(eq(products.id, productId))
+    .limit(1);
+  if (!row) {
+    throw new AppError("INTERNAL", undefined, { cause: "presentation owner not found" });
+  }
+  return row.businessId;
+}
+
+async function readPackagingLines(tx: Tx, presentationId: string) {
+  return tx
+    .select({
+      supplyId: presentationPackaging.supplyId,
+      quantity: presentationPackaging.quantity,
+      unit: presentationPackaging.unit,
+    })
+    .from(presentationPackaging)
+    .where(eq(presentationPackaging.presentationId, presentationId));
+}
+
+// Validates packaging lines against the caller's catalog.
 async function resolvePackaging(
   tx: Tx,
   userId: VerifiedUserId,
@@ -106,7 +131,10 @@ async function resolvePackaging(
   if (packaging.length === 0) return [];
 
   const ids = packaging.map((line) => line.supplyId);
-  const rows = await lockVariableCostSupplies(tx, userId, ids);
+  const rows = await tx
+    .select()
+    .from(supplies)
+    .where(and(suppliesOwnedBy(userId), inArray(supplies.id, ids)));
 
   if (rows.length !== new Set(ids).size) {
     throw new AppError("SUPPLY_NOT_FOUND");
@@ -206,6 +234,11 @@ async function writePresentation(
   existingId?: string,
 ): Promise<PresentationItem> {
   const data = savePresentationInputSchema.parse(input);
+  const businessId = await businessIdOfProduct(tx, productId);
+  const [previous] = existingId
+    ? await tx.select().from(presentations).where(eq(presentations.id, existingId)).limit(1)
+    : [];
+  const previousPackaging = existingId ? await readPackagingLines(tx, existingId) : [];
   const packaging = await resolvePackaging(tx, userId, data.packaging);
   await assertNameAvailable(tx, productId, data.name, existingId);
 
@@ -249,6 +282,28 @@ async function writePresentation(
   }
 
   const [item] = await readPresentations(tx, [row]);
+  await recordChanges(tx, userId, {
+    businessId,
+    entityType: "Presentation",
+    entityId: row.id,
+    before: previous
+      ? {
+          productId,
+          name: previous.name,
+          unitsPerPresentation: previous.unitsPerPresentation,
+          monthlyCapacity: previous.monthlyCapacity,
+          packaging: previousPackaging,
+        }
+      : null,
+    after: {
+      productId,
+      name: row.name,
+      unitsPerPresentation: row.unitsPerPresentation,
+      monthlyCapacity: row.monthlyCapacity,
+      packaging: await readPackagingLines(tx, row.id),
+    },
+    collections: packagingChangeCollection(row.id),
+  });
   return item!;
 }
 
@@ -268,7 +323,7 @@ export async function getProductPresentationsService(
     .where(eq(presentations.productId, productId))
     .orderBy(presentations.createdAt, presentations.id);
   const items = await readPresentations(db, presentationRows);
-  const catalog = await db.select().from(supplies).where(eq(supplies.userId, userId));
+  const catalog = await db.select().from(supplies).where(suppliesOwnedBy(userId));
 
   const usedPackagingIds = new Set(
     items.flatMap((item) => item.packaging.map((line) => line.supplyId)),
@@ -292,7 +347,7 @@ export async function createPresentationService(
 ): Promise<PresentationItem | null> {
   if (!isUuid(productId)) return null;
 
-  return runVariableCostTransaction(db, async (tx) => {
+  return db.transaction(async (tx) => {
     const owned = await findOwnedProductId(tx, userId, productId);
     if (!owned) return null;
 
@@ -308,7 +363,7 @@ export async function updatePresentationService(
 ): Promise<PresentationItem | null> {
   if (!isUuid(presentationId)) return null;
 
-  return runVariableCostTransaction(db, async (tx) => {
+  return db.transaction(async (tx) => {
     const existing = await findOwnedPresentation(tx, userId, presentationId);
     if (!existing) return null;
 
@@ -318,7 +373,7 @@ export async function updatePresentationService(
 
 // Used by the supply-in-use dialog: drop one packaging line from a
 // presentation, reusing the normal presentation update path so validation and
-// cost recomputation stay in one place.
+// cost computation stay in one place.
 export async function removePackagingFromPresentationService(
   userId: VerifiedUserId,
   presentationId: string,
@@ -351,6 +406,8 @@ export async function removePackagingFromPresentationService(
     {
       name: presentation.name,
       unitsPerPresentation: presentation.unitsPerPresentation,
+      // A packaging-only edit must not clear the capacity loaded in P13.
+      monthlyCapacity: presentation.monthlyCapacity,
       packaging,
     },
     db,
@@ -368,30 +425,96 @@ export async function deletePresentationService(
     const existing = await findOwnedPresentation(tx, userId, presentationId);
     if (!existing) return false;
 
+    // Serialize deletes of the same product: without this lock two concurrent
+    // requests both count the remaining presentations before either delete, so
+    // both succeed and the product ends with none (QA396-01). The lock is taken
+    // before the count so the second request sees the first delete.
+    await tx
+      .select({ id: products.id })
+      .from(products)
+      .where(eq(products.id, existing.productId))
+      .for("update");
+
+    // Every product must keep one sellable presentation (#340). Deleting the
+    // product is the explicit way to remove all of them.
+    const [siblings] = await tx
+      .select({ total: count() })
+      .from(presentations)
+      .where(eq(presentations.productId, existing.productId));
+    if (Number(siblings?.total ?? 0) <= 1) {
+      throw new AppError("PRODUCT_PRESENTATION_REQUIRED");
+    }
+
+    const businessId = await businessIdOfProduct(tx, existing.productId);
+    const before = {
+      productId: existing.productId,
+      name: existing.name,
+      unitsPerPresentation: existing.unitsPerPresentation,
+      monthlyCapacity: existing.monthlyCapacity,
+      packaging: await readPackagingLines(tx, existing.id),
+    };
+
     // presentation_packaging rows cascade with the presentation.
     await tx.delete(presentations).where(eq(presentations.id, existing.id));
+    await recordChanges(tx, userId, {
+      businessId,
+      entityType: "Presentation",
+      entityId: existing.id,
+      before,
+      after: null,
+      collections: packagingChangeCollection(existing.id),
+    });
     return true;
   });
 }
 
-/** Presentation names per active product of the owner, for the products list. */
-export async function listPresentationNamesByProductService(
+/**
+ * Presentation summary per product of the owner, for the products list.
+ * `totalUnits` multiplies each capacity by its units per presentation, so a
+ * "Caja x6" counts as six base units in the catalog total. A missing capacity
+ * is not assumed as 0: it lowers `missingCapacityCount` and leaves the total
+ * partial instead.
+ */
+export async function listPresentationSummariesByProductService(
   userId: VerifiedUserId,
   db: Db = getDrizzleClient(),
-): Promise<Record<string, string[]>> {
+): Promise<PresentationSummaries> {
   const rows = await db
-    .select({ productId: presentations.productId, name: presentations.name })
+    .select({
+      productId: presentations.productId,
+      name: presentations.name,
+      unitsPerPresentation: presentations.unitsPerPresentation,
+      monthlyCapacity: presentations.monthlyCapacity,
+    })
     .from(presentations)
     .innerJoin(products, eq(presentations.productId, products.id))
     .innerJoin(businesses, eq(products.businessId, businesses.id))
-    .where(and(eq(businesses.ownerUserId, userId), eq(products.isActive, true)))
+    .where(eq(businesses.ownerUserId, userId))
     .orderBy(presentations.createdAt, presentations.id);
 
-  const names: Record<string, string[]> = {};
+  const summaries: PresentationSummaries = {};
   for (const row of rows) {
-    (names[row.productId] ??= []).push(row.name);
+    const summary = (summaries[row.productId] ??= {
+      names: [],
+      totalUnits: null,
+      missingCapacityCount: 0,
+    });
+    summary.names.push(row.name);
+
+    if (row.monthlyCapacity === null) {
+      summary.missingCapacityCount += 1;
+      continue;
+    }
+
+    const units = new Decimal(row.monthlyCapacity).times(
+      new Decimal(row.unitsPerPresentation),
+    );
+    summary.totalUnits =
+      summary.totalUnits === null
+        ? units.toString()
+        : new Decimal(summary.totalUnits).plus(units).toString();
   }
-  return names;
+  return summaries;
 }
 
 /** True when a presentation of any product uses the supply as packaging. */

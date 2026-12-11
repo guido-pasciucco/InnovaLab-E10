@@ -38,37 +38,10 @@ Los inputs numéricos aceptan como máximo 100 dígitos entre parte entera y dec
 
 El motor tampoco impone todavía un máximo funcional para cantidad de insumos, ingredientes, presentaciones o materiales de packaging. Los contratos de #239/#240 deberán establecer y validar esos límites en el borde de persistencia, midiendo el crecimiento de colecciones y fracciones para el uso real de Numora.
 
-## CVU vigente persistido
+## Costo variable calculado en la lectura
 
-El producto puede conservar un costo variable vigente derivado de su receta,
-rendimiento y catálogo actuales. El importe monetario se guarda únicamente para
-mostrar (`numeric(14,2)` con el redondeo exacto ya producido por el motor). Los
-campos que consuman ese costo para otro cálculo deben usar el par racional
-`numerator`/`denominator`, nunca reconstruirlo desde el importe mostrado.
+El producto no guarda ningún resultado derivado. Los servicios de lectura cargan el catálogo vigente en la misma request y pasan los datos de origen al motor puro. Cambiar un precio de insumo o una receta se refleja de inmediato: no hay columna que sincronizar ni backfill que ejecutar.
 
-La escritura de producto, ingredientes, rendimiento y CVU ocurre en una sola
-transacción. Un costo cero queda en estado `ready`; `pending` no inventa un
-costo para productos históricos, y `unavailable` representa un error tipado de
-datos conocidos. Los errores inesperados se propagan.
+El producto y cada ingrediente se guardan por separado desde sus propias pantallas, y el costo se calcula al leer (2026-11-29). Cuando un llamador envía la receta completa al guardar el producto, esa escritura sigue ocurriendo en una sola transacción, pero ninguna persiste costos. Las pantallas que necesitan el costo lo reciben del servicio (`listProductsService`, `getProductService`, `getProductPresentationsService`, `listSaleRowsService`), y todas usan el mismo motor. Los snapshots históricos son una responsabilidad separada: si una versión necesita conservar un resultado, debe guardar los datos de origen de esa fecha y recalcularlos con el motor, no copiar un importe de la tabla `products`.
 
-El recálculo futuro iniciado por una modificación de insumo compartirá este
-protocolo: bloquear primero los insumos involucrados por id ascendente y luego
-los productos afectados por id ascendente; leer los datos después de adquirir
-los bloqueos y persistir todos los CVU en la misma transacción. Así se evita
-confirmar un resultado calculado con un precio o una receta ya reemplazados.
-La creación de insumos no dispara recálculos. Los snapshots históricos siguen
-siendo una responsabilidad separada.
-
-## Sincronizacion y backfill operativo
-
-La actualizacion de producto y la actualizacion de un insumo usado bloquean primero los insumos involucrados por UUID ascendente y luego los productos afectados por UUID ascendente. Leen los datos despues de obtener los bloqueos y persisten todos los CVU en una transaccion `SERIALIZABLE`. Los conflictos `40001` y `40P01` se reintentan hasta cinco veces; los errores de validacion, autorizacion, base de datos o del motor se propagan. La creacion de insumos no dispara recalculos.
-
-Los servicios que reciben un propietario toman `VerifiedUserId` del guard de sesion. El backfill no recibe un id del cliente: obtiene `owner_user_id` de `businesses`, protegido por su FK a `profiles`, y lo usa solo dentro del proceso administrativo. Esa es la conversion interna necesaria para recorrer productos de todos los negocios.
-
-El backfill se ejecuta explicitamente con `DIRECT_URL` y `--execute`:
-
-```sh
-bun run deploy:backfill-variable-costs -- --execute --batch-size 50
-```
-
-Por defecto procesa una pagina y escribe eventos JSON de inicio, cada lote, cursor y finalizacion. El cursor `nextAfterProductId` se pasa en la siguiente ejecucion con `--after-product-id`; `--max-batches` procesa mas paginas de forma acotada y `--business-id` limita una reanudacion a un negocio. Nunca crea rendimientos: un producto legado sin rendimiento queda `unavailable/MISSING_YIELD`, mientras uno con rendimiento pero sin receta queda `pending` hasta que exista su fuente. La operacion no toca resultados historicos ni usa importes redondeados como entrada.
+Los importes exponen siempre la fracción exacta para cálculos posteriores; el string monetario es solo para mostrar.

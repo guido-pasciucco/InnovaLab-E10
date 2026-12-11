@@ -50,8 +50,6 @@ export function TenderNotices({ notices }: { notices: TenderNotice[] }) {
 
 function supplierText(notice: SupplierNotice): React.ReactNode {
   switch (notice.kind) {
-    case "invited":
-      return `te invitó a la licitación N° ${notice.number}. Está en la ronda ${notice.round} de ${notice.roundCount}.`;
     case "round":
       return `empezó la ronda ${notice.round} de ${notice.roundCount} de la licitación N° ${notice.number}, con un nuevo precio objetivo.`;
     case "negotiation":
@@ -75,10 +73,15 @@ export function SupplierNotices({ notices }: { notices: SupplierNotice[] }) {
     <NoticeList title="Avisos">
       {notices.map((notice) => (
         <li key={`${notice.kind}-${notice.tenderId}`} className={itemClass}>
-          <strong>{notice.ownerName}</strong> {supplierText(notice)}{" "}
-          <Link href={`/proveedor/licitaciones/${notice.tenderId}`} className={linkClass}>
-            Ver licitación
-          </Link>
+          <strong>{notice.ownerName}</strong> {supplierText(notice)}
+          {notice.canOpen ? (
+            <>
+              {" "}
+              <Link href={`/proveedor/licitaciones/${notice.tenderId}`} className={linkClass}>
+                Ver licitación
+              </Link>
+            </>
+          ) : null}
         </li>
       ))}
     </NoticeList>

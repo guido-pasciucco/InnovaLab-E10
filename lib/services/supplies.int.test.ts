@@ -2,26 +2,30 @@
 import { ZodError } from "zod";
 
 import { eq, sql } from "drizzle-orm";
-import { products } from "@/lib/db/business/table";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
 import { supplies } from "@/lib/db/supplies/table";
 
+import { defaultBusinessId } from "../../tests/support/factories/business";
 import { createUser, deleteUser, type CreatedUser } from "../../tests/support/factories/user";
 import { loadTestEnv } from "../../tests/support/test-env";
 import {
   createProductService,
   deleteProductService,
   getProductService,
-  removeSupplyFromProductService,
   updateProductService,
 } from "./products";
-import { backfillProductVariableCosts } from "./product-variable-cost-backfill";
+import { removeSupplyFromProductService } from "./product-ingredients";
 import {
   createSupplyService,
   deleteSupplyService,
-  listSuppliesService,
   updateSupplyService,
 } from "./supplies";
+import {
+  countSuppliesByKindService,
+  countSuppliesService,
+  listAllSuppliesService,
+  listSuppliesService,
+} from "./supply-list";
 
 // Integration tests against the local Supabase stack (.env.test URLs are
 // local-only; loadTestEnv throws otherwise). One db client (one postgres-js
@@ -35,6 +39,8 @@ const validInput = {
   purchaseQuantity: "25",
   purchaseUnit: "kg",
 } as const;
+
+const firstPage = { page: 1, pageSize: 20 } as const;
 
 let db: Db;
 const users: CreatedUser[] = [];
@@ -76,16 +82,20 @@ async function makeUser(): Promise<CreatedUser> {
 
 // Rows created before the catalog rollout may hold a free-text unit. New
 // supplies cannot be created with one anymore, so tests insert it directly.
-async function insertLegacySupply(userId: string) {
+async function insertLegacySupply(
+  userId: string,
+  overrides: { name?: string; purchaseUnit?: string } = {},
+) {
   const [row] = await db
     .insert(supplies)
     .values({
       userId,
+      businessId: await defaultBusinessId(db, userId),
       kind: "supply",
-      name: "Harina vieja",
+      name: overrides.name ?? "Harina vieja",
       purchasePrice: "1000.00",
       purchaseQuantity: "1",
-      purchaseUnit: "bolsa",
+      purchaseUnit: overrides.purchaseUnit ?? "bolsa",
     })
     .returning();
 
@@ -97,8 +107,8 @@ describe("supplies service", () => {
   it("lists empty when the user has no supplies", async () => {
     const user = await makeUser();
 
-    const rows = await listSuppliesService(user.id, db);
-    expect(rows).toHaveLength(0);
+    const result = await listSuppliesService(user.id, firstPage, db);
+    expect(result.items).toHaveLength(0);
   });
 
   it("creates a supply and returns it", async () => {
@@ -193,9 +203,280 @@ describe("supplies service", () => {
     const user = await makeUser();
     await createSupplyService(user.id, validInput, db);
 
-    const rows = await listSuppliesService(user.id, db);
-    expect(rows).toHaveLength(1);
-    expect(rows[0].name).toBe(validInput.name);
+    const result = await listSuppliesService(user.id, firstPage, db);
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].name).toBe(validInput.name);
+    expect(result.hasMore).toBe(false);
+  });
+
+  it("returns a bounded first page with hasMore when more rows exist", async () => {
+    const user = await makeUser();
+    await createSupplyService(user.id, validInput, db);
+    await createSupplyService(user.id, { ...validInput, name: "Azúcar" }, db);
+    await createSupplyService(user.id, { ...validInput, name: "Sal" }, db);
+
+    const result = await listSuppliesService(user.id, { page: 1, pageSize: 2 }, db);
+
+    expect(result.page).toBe(1);
+    expect(result.pageSize).toBe(2);
+    expect(result.items).toHaveLength(2);
+    expect(result.hasMore).toBe(true);
+  });
+
+  it("reports hasMore false on the last page", async () => {
+    const user = await makeUser();
+    await createSupplyService(user.id, validInput, db);
+    await createSupplyService(user.id, { ...validInput, name: "Azúcar" }, db);
+
+    const last = await listSuppliesService(user.id, { page: 1, pageSize: 2 }, db);
+    const beyond = await listSuppliesService(user.id, { page: 2, pageSize: 2 }, db);
+
+    expect(last.items).toHaveLength(2);
+    expect(last.hasMore).toBe(false);
+    expect(beyond.items).toHaveLength(0);
+    expect(beyond.hasMore).toBe(false);
+  });
+
+  it("keeps the same stable order across pages", async () => {
+    const user = await makeUser();
+    for (const name of ["Harina 000", "Azúcar", "Sal"]) {
+      await createSupplyService(user.id, { ...validInput, name }, db);
+    }
+
+    const first = await listSuppliesService(user.id, { page: 1, pageSize: 2 }, db);
+    const second = await listSuppliesService(user.id, { page: 2, pageSize: 2 }, db);
+    const pagedIds = [...first.items, ...second.items].map((row) => row.id);
+    const ordered = await db
+      .select({ id: supplies.id })
+      .from(supplies)
+      .where(eq(supplies.userId, user.id))
+      .orderBy(supplies.createdAt, supplies.id);
+
+    expect(pagedIds).toEqual(ordered.map((row) => row.id));
+  });
+
+  it("filters by kind before paginating and counts the whole catalog", async () => {
+    const user = await makeUser();
+    await createSupplyService(user.id, validInput, db);
+    await createSupplyService(user.id, { ...validInput, name: "Harina integral" }, db);
+    await createSupplyService(
+      user.id,
+      { ...validInput, kind: "packaging", name: "Bolsa kraft", purchaseUnit: "docena" },
+      db,
+    );
+
+    const page = await listSuppliesService(
+      user.id,
+      { page: 1, pageSize: 1, kind: "packaging" },
+      db,
+    );
+    const counts = await countSuppliesByKindService(user.id, db);
+
+    expect(page.items.map((row) => row.name)).toEqual(["Bolsa kraft"]);
+    expect(page.hasMore).toBe(false);
+    expect(counts).toEqual({ supply: 2, packaging: 1 });
+  });
+
+  it("searches the whole catalog before taking the page", async () => {
+    const user = await makeUser();
+    await createSupplyService(user.id, validInput, db);
+    await createSupplyService(user.id, { ...validInput, name: "Azúcar" }, db);
+    await createSupplyService(user.id, { ...validInput, name: "Sal" }, db);
+
+    const result = await listSuppliesService(
+      user.id,
+      { page: 1, pageSize: 1, kind: "supply", q: "azucar" },
+      db,
+    );
+
+    expect(result.items.map((row) => row.name)).toEqual(["Azúcar"]);
+    expect(result.hasMore).toBe(false);
+  });
+
+  it.each([
+    { query: "ml", purchaseUnit: "L", name: "Aceite QA" },
+    { query: "mm", purchaseUnit: "cm", name: "Cinta QA" },
+    { query: "unidad", purchaseUnit: "docena", name: "Huevos QA" },
+  ])("finds $name by the derived minimum unit when searching $query", async ({ query, purchaseUnit, name }) => {
+    const user = await makeUser();
+    const other = await makeUser();
+    await createSupplyService(user.id, { ...validInput, name, purchaseUnit }, db);
+    await createSupplyService(
+      other.id,
+      { ...validInput, name: `Ajena ${name}`, purchaseUnit },
+      db,
+    );
+
+    const result = await listSuppliesService(user.id, { ...firstPage, q: query }, db);
+
+    expect(result.items.map((row) => row.name)).toEqual([name]);
+    await expect(countSuppliesService(user.id, { q: query }, db)).resolves.toBe(1);
+  });
+
+  it.each([
+    { name: "Pañal", query: "panal" },
+    { name: "Pañal", query: "PAÑAL" },
+    { name: "Ácido cítrico", query: "acido" },
+    { name: "Ñandú", query: "nandu" },
+    { name: "Óleo", query: "oleo" },
+  ])("finds $name ignoring accents and case when searching $query", async ({ name, query }) => {
+    const user = await makeUser();
+    await createSupplyService(user.id, { ...validInput, name }, db);
+    await createSupplyService(user.id, validInput, db);
+
+    const result = await listSuppliesService(user.id, { ...firstPage, q: query }, db);
+
+    expect(result.items.map((row) => row.name)).toEqual([name]);
+    await expect(countSuppliesService(user.id, { q: query }, db)).resolves.toBe(1);
+  });
+
+  it.each([
+    { query: "%", expected: "Mezcla 50%" },
+    { query: "_", expected: "Sal_fina" },
+  ])("treats $query as a literal character, not a LIKE wildcard", async ({ query, expected }) => {
+    const user = await makeUser();
+    await createSupplyService(user.id, { ...validInput, name: "Mezcla 50%" }, db);
+    await createSupplyService(user.id, { ...validInput, name: "Sal_fina" }, db);
+    await createSupplyService(user.id, validInput, db);
+
+    const result = await listSuppliesService(user.id, { ...firstPage, q: query }, db);
+
+    expect(result.items.map((row) => row.name)).toEqual([expected]);
+    await expect(countSuppliesService(user.id, { q: query }, db)).resolves.toBe(1);
+  });
+
+  it("caps an overlong search instead of failing", async () => {
+    const user = await makeUser();
+    await createSupplyService(user.id, validInput, db);
+
+    const result = await listSuppliesService(
+      user.id,
+      { ...firstPage, q: "harina".repeat(1000) },
+      db,
+    );
+
+    expect(result.items).toEqual([]);
+  });
+
+  it("counts the matches of the selected tab only", async () => {
+    const user = await makeUser();
+    await createSupplyService(user.id, validInput, db);
+    await createSupplyService(
+      user.id,
+      { ...validInput, kind: "packaging", name: "Bolsa kraft", purchaseUnit: "docena" },
+      db,
+    );
+    await createSupplyService(
+      user.id,
+      { ...validInput, kind: "packaging", name: "Caja kraft", purchaseUnit: "docena" },
+      db,
+    );
+
+    await expect(countSuppliesService(user.id, { kind: "packaging" }, db)).resolves.toBe(2);
+    await expect(
+      countSuppliesService(user.id, { kind: "packaging", q: "caja" }, db),
+    ).resolves.toBe(1);
+    await expect(countSuppliesService(user.id, {}, db)).resolves.toBe(1);
+  });
+
+  it("rejects an unknown tab at the service boundary", async () => {
+    const user = await makeUser();
+
+    await expect(
+      listSuppliesService(
+        user.id,
+        { ...firstPage, kind: "bogus" as unknown as "supply" },
+        db,
+      ),
+    ).rejects.toBeInstanceOf(ZodError);
+  });
+
+  it("finds a legacy unit alias by its derived minimum unit", async () => {
+    const user = await makeUser();
+    await insertLegacySupply(user.id, { name: "Aceite viejo", purchaseUnit: "litros" });
+    await createSupplyService(user.id, validInput, db);
+
+    const result = await listSuppliesService(user.id, { ...firstPage, q: "ml" }, db);
+
+    expect(result.items.map((row) => row.name)).toEqual(["Aceite viejo"]);
+  });
+
+  it("returns an empty page past the end after the last row is deleted", async () => {
+    const user = await makeUser();
+    await createSupplyService(user.id, validInput, db);
+    const second = await createSupplyService(
+      user.id,
+      { ...validInput, name: "Azúcar" },
+      db,
+    );
+
+    const page = await listSuppliesService(user.id, { page: 2, pageSize: 1 }, db);
+    expect(page.items.map((row) => row.id)).toEqual([second.id]);
+
+    await deleteSupplyService(user.id, second.id, db);
+
+    await expect(
+      listSuppliesService(user.id, { page: 2, pageSize: 1 }, db),
+    ).resolves.toMatchObject({ items: [], hasMore: false });
+    await expect(countSuppliesService(user.id, {}, db)).resolves.toBe(1);
+  });
+
+  it("keeps counts scoped to the owner", async () => {
+    const userA = await makeUser();
+    const userB = await makeUser();
+    await createSupplyService(userA.id, validInput, db);
+    await createSupplyService(
+      userB.id,
+      { ...validInput, kind: "packaging", name: "Bolsa kraft", purchaseUnit: "docena" },
+      db,
+    );
+
+    await expect(countSuppliesByKindService(userA.id, db)).resolves.toEqual({
+      supply: 1,
+      packaging: 0,
+    });
+    await expect(countSuppliesByKindService(userB.id, db)).resolves.toEqual({
+      supply: 0,
+      packaging: 1,
+    });
+  });
+
+  it("rejects a page size above the bound at the service boundary", async () => {
+    const user = await makeUser();
+
+    await expect(
+      listSuppliesService(user.id, { page: 1, pageSize: 101 }, db),
+    ).rejects.toBeInstanceOf(ZodError);
+  });
+
+  it("rejects a page above the bound at the service boundary", async () => {
+    const user = await makeUser();
+
+    await expect(
+      listSuppliesService(user.id, { page: 10_001, pageSize: 20 }, db),
+    ).rejects.toBeInstanceOf(ZodError);
+  });
+
+  it("lists the whole catalog for non-list consumers", async () => {
+    const user = await makeUser();
+    await createSupplyService(user.id, validInput, db);
+    await createSupplyService(user.id, { ...validInput, name: "Azúcar" }, db);
+    await createSupplyService(user.id, { ...validInput, name: "Sal" }, db);
+
+    await expect(listAllSuppliesService(user.id, db)).resolves.toHaveLength(3);
+  });
+
+  it("does not leak another user's rows across pages", async () => {
+    const userA = await makeUser();
+    const userB = await makeUser();
+    await createSupplyService(userA.id, validInput, db);
+    await createSupplyService(userA.id, { ...validInput, name: "Azúcar" }, db);
+    const own = await createSupplyService(userB.id, { ...validInput, name: "Sal" }, db);
+
+    const result = await listSuppliesService(userB.id, { page: 1, pageSize: 1 }, db);
+
+    expect(result.items.map((row) => row.id)).toEqual([own.id]);
+    expect(result.hasMore).toBe(false);
   });
 
   it("updates a supply", async () => {
@@ -263,8 +544,8 @@ describe("supplies service", () => {
     const deleted = await deleteSupplyService(user.id, supply.id, db);
     expect(deleted).toBe(true);
 
-    const rows = await listSuppliesService(user.id, db);
-    expect(rows).toHaveLength(0);
+    const result = await listSuppliesService(user.id, firstPage, db);
+    expect(result.items).toHaveLength(0);
   });
 
   it("delete returns null when supply does not exist", async () => {
@@ -280,11 +561,40 @@ describe("supplies service", () => {
 
     await createSupplyService(userA.id, validInput, db);
 
-    const rowsA = await listSuppliesService(userA.id, db);
-    const rowsB = await listSuppliesService(userB.id, db);
+    const resultA = await listSuppliesService(userA.id, firstPage, db);
+    const resultB = await listSuppliesService(userB.id, firstPage, db);
 
-    expect(rowsA).toHaveLength(1);
-    expect(rowsB).toHaveLength(0);
+    expect(resultA.items).toHaveLength(1);
+    expect(resultB.items).toHaveLength(0);
+  });
+
+  it("stores a new supply under the user's default business", async () => {
+    const user = await makeUser();
+    const created = await createSupplyService(user.id, validInput, db);
+
+    expect(created.businessId).toBe(await defaultBusinessId(db, user.id));
+  });
+
+  it("scopes supplies by the owner of their business, not by user_id", async () => {
+    const owner = await makeUser();
+    const other = await makeUser();
+    // user_id says `other`, but the supply belongs to the owner's business.
+    const [row] = await db
+      .insert(supplies)
+      .values({
+        userId: other.id,
+        businessId: await defaultBusinessId(db, owner.id),
+        kind: "supply",
+        name: "Azúcar",
+        purchasePrice: "1000.00",
+        purchaseQuantity: "1",
+        purchaseUnit: "kg",
+      })
+      .returning();
+
+    expect((await listSuppliesService(owner.id, firstPage, db)).items.map((item) => item.id)).toEqual([row!.id]);
+    expect((await listSuppliesService(other.id, firstPage, db)).items).toEqual([]);
+    expect(await deleteSupplyService(other.id, row!.id, db)).toBe(false);
   });
 
   it("update of another user's supply returns null", async () => {
@@ -300,8 +610,8 @@ describe("supplies service", () => {
 
     expect(updated).toBeNull();
 
-    const rows = await listSuppliesService(userA.id, db);
-    expect(rows[0].name).toBe(validInput.name);
+    const result = await listSuppliesService(userA.id, firstPage, db);
+    expect(result.items[0].name).toBe(validInput.name);
   });
 
   it("delete of another user's supply returns false", async () => {
@@ -312,8 +622,8 @@ describe("supplies service", () => {
     const deleted = await deleteSupplyService(userB.id, supply.id, db);
     expect(deleted).toBe(false);
 
-    const rows = await listSuppliesService(userA.id, db);
-    expect(rows).toHaveLength(1);
+    const result = await listSuppliesService(userA.id, firstPage, db);
+    expect(result.items).toHaveLength(1);
   });
 
   it("does not reveal whether another user's supply is used by a recipe", async () => {
@@ -332,8 +642,8 @@ describe("supplies service", () => {
 
     await expect(deleteSupplyService(userB.id, supply.id, db)).resolves.toBe(false);
 
-    const rows = await listSuppliesService(userA.id, db);
-    expect(rows).toHaveLength(1);
+    const result = await listSuppliesService(userA.id, firstPage, db);
+    expect(result.items).toHaveLength(1);
   });
 
   it("blocks deleting a supply used by a recipe", async () => {
@@ -353,7 +663,9 @@ describe("supplies service", () => {
       code: "SUPPLY_IN_USE",
     });
 
-    await expect(listSuppliesService(user.id, db)).resolves.toHaveLength(1);
+    await expect(listSuppliesService(user.id, firstPage, db)).resolves.toMatchObject({
+      items: [{ name: validInput.name }],
+    });
   });
 
   it("lists the products that still use the supply with their ingredient count", async () => {
@@ -447,7 +759,7 @@ describe("supplies service", () => {
     await expect(deleteSupplyService(user.id, harina.id, db)).resolves.toBe(true);
   });
 
-  it("refuses to remove the only ingredient of a recipe", async () => {
+  it("allows removing the only ingredient and leaves the product without a recipe", async () => {
     const user = await makeUser();
     const harina = await createSupplyService(user.id, validInput, db);
     const pan = await createProductService(
@@ -460,12 +772,10 @@ describe("supplies service", () => {
       db,
     );
 
-    await expect(
-      removeSupplyFromProductService(user.id, pan.id, harina.id, db),
-    ).rejects.toMatchObject({ code: "PRODUCT_RECIPE_NEEDS_INGREDIENT" });
-    await expect(deleteSupplyService(user.id, harina.id, db)).rejects.toMatchObject({
-      code: "SUPPLY_IN_USE",
-    });
+    const updated = await removeSupplyFromProductService(user.id, pan.id, harina.id, db);
+    expect(updated?.recipe).toEqual([]);
+    expect(updated?.variableCosts).toBeNull();
+    await expect(deleteSupplyService(user.id, harina.id, db)).resolves.toBe(true);
   });
 
   it("blocks changing the minimum unit of a supply used by a recipe", async () => {
@@ -572,12 +882,6 @@ describe("supplies service", () => {
     await expect(getProductService(user.id, second.id, db)).resolves.toMatchObject({
       variableCosts: { unitCost: "62.50", exact: { unitCost: { numerator: "125", denominator: "2" } } },
     });
-    await expect(
-      db
-        .select({ first: products.variableCostUnitAmount, second: products.variableCostStatus })
-        .from(products)
-        .where(eq(products.id, first.id)),
-    ).resolves.toEqual([{ first: "31.25", second: "ready" }]);
   });
 
   it("recalculates CVU when purchase quantity changes", async () => {
@@ -605,12 +909,6 @@ describe("supplies service", () => {
 
     const updated = await getProductService(user.id, product.id, db);
     expect(updated?.variableCosts?.unitCost).toBe("7.81");
-    await expect(
-      db
-        .select({ amount: products.variableCostUnitAmount, status: products.variableCostStatus })
-        .from(products)
-        .where(eq(products.id, product.id)),
-    ).resolves.toEqual([{ amount: "7.81", status: "ready" }]);
   });
 
   it("recalculates CVU when purchase unit changes within the same family", async () => {
@@ -669,10 +967,10 @@ describe("supplies service", () => {
     expect(updated?.variableCosts?.unitCost).toBe("15625.00");
   });
 
-  it("rolls back supply and CVU when update fails with SUPPLY_IN_USE", async () => {
+  it("rolls back the supply write when update fails with SUPPLY_IN_USE", async () => {
     const user = await makeUser();
     const supply = await createSupplyService(user.id, validInput, db);
-    const product = await createProductService(
+    await createProductService(
       user.id,
       {
         name: "Pan chico",
@@ -686,10 +984,6 @@ describe("supplies service", () => {
       .select({ price: supplies.purchasePrice })
       .from(supplies)
       .where(eq(supplies.id, supply.id));
-    const beforeCvu = await db
-      .select({ amount: products.variableCostUnitAmount })
-      .from(products)
-      .where(eq(products.id, product.id));
 
     // Attempt a recipe-meaning change (kind change) while supply is in use
     await expect(
@@ -707,13 +1001,6 @@ describe("supplies service", () => {
       .from(supplies)
       .where(eq(supplies.id, supply.id));
     expect(afterSupply).toEqual(beforeSupply);
-
-    // CVU should not be changed
-    const afterCvu = await db
-      .select({ amount: products.variableCostUnitAmount })
-      .from(products)
-      .where(eq(products.id, product.id));
-    expect(afterCvu).toEqual(beforeCvu);
   });
 
   it("handles concurrent recipe edit and price update without corrupting CVU", async () => {
@@ -793,96 +1080,10 @@ describe("supplies service", () => {
     expect(afterB?.variableCosts?.unitCost).toBe(beforeB?.variableCosts?.unitCost);
   });
 
-  it("backfill is idempotent for pending, ready and legacy products", async () => {
+  it("rolls back the supply write when a transactional write fails", async () => {
     const user = await makeUser();
     const supply = await createSupplyService(user.id, validInput, db);
-
-    // Product with yield (will become ready after backfill)
-    const productWithYield = await createProductService(
-      user.id,
-      {
-        name: "Con rendimiento",
-        yieldQuantity: "12",
-        recipe: [{ supplyId: supply.id, quantity: "250", unit: "g" }],
-      },
-      db,
-    );
-
-    // Manually set status to pending to simulate a product that hasn't been calculated
-    // Must clear CVU columns to satisfy the CHECK constraint
-    await db
-      .update(products)
-      .set({
-        variableCostStatus: "pending",
-        variableCostUnitAmount: null,
-        variableCostUnitNumerator: null,
-        variableCostUnitDenominator: null,
-        variableCostRecipeAmount: null,
-        variableCostRecipeNumerator: null,
-        variableCostRecipeDenominator: null,
-        variableCostUnavailableCode: null,
-        variableCostCalculatedAt: null,
-      })
-      .where(eq(products.id, productWithYield.id));
-
-    // Legacy product without yield (should remain pending)
-    const [legacyProduct] = await db
-      .insert(products)
-      .values({
-        businessId: (await db.select({ id: (await import("@/lib/db/business/table")).businesses.id }).from((await import("@/lib/db/business/table")).businesses).where(eq((await import("@/lib/db/business/table")).businesses.ownerUserId, user.id)).limit(1))[0].id,
-        name: "Legacy sin rendimiento",
-        yieldQuantity: null,
-        variableCostStatus: "pending",
-        isActive: true,
-      })
-      .returning();
-
-    if (!legacyProduct) throw new Error("legacy product was not created");
-
-    const [business] = await db
-      .select({ id: (await import("@/lib/db/business/table")).businesses.id })
-      .from((await import("@/lib/db/business/table")).businesses)
-      .where(eq((await import("@/lib/db/business/table")).businesses.ownerUserId, user.id))
-      .limit(1);
-    if (!business) throw new Error("test business was not created");
-
-    // Scope the operational backfill to this test's business. Other test files
-    // may legitimately create pending legacy rows in the shared test database.
-    const result1 = await backfillProductVariableCosts({ batchSize: 10, businessId: business.id }, db);
-    expect(result1).toEqual({ processed: 2, nextAfterProductId: null });
-
-    // Product with yield should now be ready
-    const afterBackfill = await db
-      .select({ status: products.variableCostStatus })
-      .from(products)
-      .where(eq(products.id, productWithYield.id));
-    expect(afterBackfill[0]?.status).toBe("ready");
-
-    // Legacy product should now be unavailable with MISSING_YIELD
-    const legacyAfter = await db
-      .select({ status: products.variableCostStatus, code: products.variableCostUnavailableCode })
-      .from(products)
-      .where(eq(products.id, legacyProduct.id));
-    expect(legacyAfter[0]?.status).toBe("unavailable");
-    expect(legacyAfter[0]?.code).toBe("MISSING_YIELD");
-
-    // Run backfill again (idempotent)
-    await expect(
-      backfillProductVariableCosts({ batchSize: 10, businessId: business.id }, db),
-    ).resolves.toEqual({ processed: 0, nextAfterProductId: null });
-
-    // Product with yield should still be ready (no change)
-    const afterSecond = await db
-      .select({ status: products.variableCostStatus })
-      .from(products)
-      .where(eq(products.id, productWithYield.id));
-    expect(afterSecond[0]?.status).toBe("ready");
-  });
-
-  it("rolls back supply and CVU when a transactional write fails", async () => {
-    const user = await makeUser();
-    const supply = await createSupplyService(user.id, validInput, db);
-    const product = await createProductService(
+    await createProductService(
       user.id,
       {
         name: "Pan chico",
@@ -897,10 +1098,6 @@ describe("supplies service", () => {
       .select({ price: supplies.purchasePrice })
       .from(supplies)
       .where(eq(supplies.id, supply.id));
-    const beforeCvu = await db
-      .select({ amount: products.variableCostUnitAmount, status: products.variableCostStatus })
-      .from(products)
-      .where(eq(products.id, product.id));
 
     // Attempt a recipe-meaning change (kind change) while supply is in use
     // This should throw SUPPLY_IN_USE inside the transaction, triggering rollback
@@ -919,68 +1116,6 @@ describe("supplies service", () => {
       .from(supplies)
       .where(eq(supplies.id, supply.id));
     expect(afterSupply).toEqual(beforeSupply);
-
-    // CVU should not be changed (rollback)
-    const afterCvu = await db
-      .select({ amount: products.variableCostUnitAmount, status: products.variableCostStatus })
-      .from(products)
-      .where(eq(products.id, product.id));
-    expect(afterCvu).toEqual(beforeCvu);
-  });
-
-  it("marks legacy products as unavailable with MISSING_YIELD during backfill", async () => {
-    const user = await makeUser();
-
-    // Create a legacy product directly (no yield)
-    const business = await db
-      .select({ id: (await import("@/lib/db/business/table")).businesses.id })
-      .from((await import("@/lib/db/business/table")).businesses)
-      .where(eq((await import("@/lib/db/business/table")).businesses.ownerUserId, user.id))
-      .limit(1);
-
-    if (business.length === 0) {
-      // Create a supply and product first to establish a business
-      const tempSupply = await createSupplyService(user.id, validInput, db);
-      await createProductService(
-        user.id,
-        {
-          name: "Temp product",
-          yieldQuantity: "1",
-          recipe: [{ supplyId: tempSupply.id, quantity: "1", unit: "g" }],
-        },
-        db,
-      );
-    }
-
-    const biz = await db
-      .select({ id: (await import("@/lib/db/business/table")).businesses.id })
-      .from((await import("@/lib/db/business/table")).businesses)
-      .where(eq((await import("@/lib/db/business/table")).businesses.ownerUserId, user.id))
-      .limit(1);
-
-    const [legacyProduct] = await db
-      .insert((await import("@/lib/db/business/table")).products)
-      .values({
-        businessId: biz[0].id,
-        name: "Legacy sin rendimiento",
-        yieldQuantity: null,
-        variableCostStatus: "pending",
-        isActive: true,
-      })
-      .returning();
-
-    if (!legacyProduct) throw new Error("legacy product was not created");
-
-    // Scope the backfill so unrelated pending rows cannot affect this test.
-    await backfillProductVariableCosts({ batchSize: 10, businessId: biz[0].id }, db);
-
-    // Legacy product should remain pending (no yield to calculate)
-    const after = await db
-      .select({ status: (await import("@/lib/db/business/table")).products.variableCostStatus, code: (await import("@/lib/db/business/table")).products.variableCostUnavailableCode })
-      .from((await import("@/lib/db/business/table")).products)
-      .where(eq((await import("@/lib/db/business/table")).products.id, legacyProduct.id));
-    expect(after[0]?.status).toBe("unavailable");
-    expect(after[0]?.code).toBe("MISSING_YIELD");
   });
 
   it("releases a supply after the recipe stops using it", async () => {
@@ -1015,10 +1150,10 @@ describe("supplies service", () => {
     await expect(deleteSupplyService(user.id, used.id, db)).resolves.toBe(true);
   });
 
-  it("rolls back supply write and CVU when a post-write DB operation fails", async () => {
+  it("rolls back the supply write when a post-write DB operation fails", async () => {
     const user = await makeUser();
     const supply = await createSupplyService(user.id, validInput, db);
-    const product = await createProductService(
+    await createProductService(
       user.id,
       {
         name: "Pan chico",
@@ -1033,13 +1168,8 @@ describe("supplies service", () => {
       .select({ price: supplies.purchasePrice })
       .from(supplies)
       .where(eq(supplies.id, supply.id));
-    const beforeCvu = await db
-      .select({ amount: products.variableCostUnitAmount, status: products.variableCostStatus })
-      .from(products)
-      .where(eq(products.id, product.id));
 
-    // Create a trigger that raises an exception on UPDATE of products.
-    // This simulates a failure AFTER the supply write but DURING CVU recalculation.
+    // A trigger that rejects the UPDATE makes the whole transaction roll back.
     await db.execute(sql`
       CREATE OR REPLACE FUNCTION test_rollback_trigger()
       RETURNS TRIGGER AS $$
@@ -1050,15 +1180,12 @@ describe("supplies service", () => {
     `);
     await db.execute(sql`
       CREATE TRIGGER test_rollback_trigger
-      BEFORE UPDATE ON products
+      BEFORE UPDATE ON supplies
       FOR EACH ROW
       EXECUTE FUNCTION test_rollback_trigger();
     `);
 
     try {
-      // Attempt to update the supply (price change). The supply write succeeds,
-      // but the CVU recalculation (UPDATE products) triggers the trigger,
-      // causing the entire transaction to roll back.
       await expect(
         updateSupplyService(
           user.id,
@@ -1068,22 +1195,13 @@ describe("supplies service", () => {
         ),
       ).rejects.toThrow();
 
-      // Supply should NOT be updated (rollback)
       const afterSupply = await db
         .select({ price: supplies.purchasePrice })
         .from(supplies)
         .where(eq(supplies.id, supply.id));
       expect(afterSupply).toEqual(beforeSupply);
-
-      // CVU should NOT be changed (rollback)
-      const afterCvu = await db
-        .select({ amount: products.variableCostUnitAmount, status: products.variableCostStatus })
-        .from(products)
-        .where(eq(products.id, product.id));
-      expect(afterCvu).toEqual(beforeCvu);
     } finally {
-      // Clean up the trigger
-      await db.execute(sql`DROP TRIGGER IF EXISTS test_rollback_trigger ON products;`);
+      await db.execute(sql`DROP TRIGGER IF EXISTS test_rollback_trigger ON supplies;`);
       await db.execute(sql`DROP FUNCTION IF EXISTS test_rollback_trigger();`);
     }
   });

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { getDrizzleClient, type Db } from "@/lib/db/client";
-import { businesses, products } from "@/lib/db/business/table";
+import { presentations } from "@/lib/db/business/table";
 import { eq } from "drizzle-orm";
 
 import { createUser, deleteUser, type CreatedUser } from "../../tests/support/factories/user";
@@ -9,6 +9,7 @@ import { loadTestEnv } from "../../tests/support/test-env";
 import { addPeriodCostLineService } from "./business-cost";
 import { getCostDistributionService } from "./cost-distribution";
 import { createProductService } from "./products";
+import { updatePresentationService } from "./presentations";
 import { createSupplyService } from "./supplies";
 
 // Integration tests against the local Supabase stack. One db client per file;
@@ -65,16 +66,28 @@ async function makeProduct(
   supplyId: string,
   input: { name: string; capacity: number | null; grams: string; yieldQuantity: string },
 ) {
-  return createProductService(
+  const product = await createProductService(
     user.id,
     {
       name: input.name,
-      monthlyCapacity: input.capacity,
       yieldQuantity: input.yieldQuantity,
       recipe: [{ supplyId, quantity: input.grams, unit: "g" }],
     },
     db,
   );
+
+  const [presentation] = await db
+    .select()
+    .from(presentations)
+    .where(eq(presentations.productId, product.id));
+  await updatePresentationService(user.id, presentation!.id, {
+    name: "Unidad",
+    unitsPerPresentation: "1",
+    monthlyCapacity: input.capacity,
+    packaging: [],
+  }, db);
+
+  return product;
 }
 
 async function addExpenses(user: CreatedUser, ...amounts: string[]) {
@@ -98,7 +111,7 @@ describe("getCostDistributionService", () => {
     // 330.000 / (180 + 20) = 1650 per unit for every product.
     expect(result.rows).toMatchObject([
       {
-        name: "Pan",
+        name: "Pan · Unidad",
         capacity: 180,
         absorbsExpenses: true,
         share: "0.9000",
@@ -108,7 +121,7 @@ describe("getCostDistributionService", () => {
         fixedShare: "297000.00",
       },
       {
-        name: "Facturas",
+        name: "Facturas · Unidad",
         capacity: 20,
         absorbsExpenses: true,
         share: "0.1000",
@@ -160,9 +173,9 @@ describe("getCostDistributionService", () => {
     const result = await getCostDistributionService(user.id, {}, db);
 
     expect(result.status).toBe("ready");
-    expect(result.rows[0]).toMatchObject({ name: "Pan", share: "1.0000", fixedShare: "5000.00" });
+    expect(result.rows[0]).toMatchObject({ name: "Pan · Unidad", share: "1.0000", fixedShare: "5000.00" });
     expect(result.rows[1]).toMatchObject({
-      name: "Sin capacidad",
+      name: "Sin capacidad · Unidad",
       absorbsExpenses: false,
       fixedShare: null,
       unitCost: null,
@@ -184,26 +197,25 @@ describe("getCostDistributionService", () => {
     const user = await makeUser();
     const supply = await createSupplyService(user.id, flour, db);
     await makeProduct(user, supply.id, { name: "Pan", capacity: 90, grams: "100", yieldQuantity: "1" });
-    const [business] = await db
-      .select({ id: businesses.id })
-      .from(businesses)
-      .where(eq(businesses.ownerUserId, user.id))
-      .limit(1);
-    await db.insert(products).values({
-      name: "Sin receta",
+    const noRecipe = await createProductService(user.id, { name: "Sin receta", yieldQuantity: "1" });
+    const [noRecipePresentation] = await db
+      .select()
+      .from(presentations)
+      .where(eq(presentations.productId, noRecipe.id));
+    await updatePresentationService(user.id, noRecipePresentation!.id, {
+      name: "Unidad",
+      unitsPerPresentation: "1",
       monthlyCapacity: 10,
-      yieldQuantity: 1,
-      businessId: business.id,
-      isActive: true,
-    });
+      packaging: [],
+    }, db);
     await addExpenses(user, "10000");
 
     const result = await getCostDistributionService(user.id, {}, db);
 
     expect(result.status).toBe("ready");
-    expect(result.rows[0]).toMatchObject({ name: "Pan", indirectUnit: "100.00", unitCost: "175.00" });
+    expect(result.rows[0]).toMatchObject({ name: "Pan · Unidad", indirectUnit: "100.00", unitCost: "175.00" });
     expect(result.rows[1]).toMatchObject({
-      name: "Sin receta",
+      name: "Sin receta · Unidad",
       absorbsExpenses: true,
       fixedShare: "1000.00",
       variableUnit: null,
@@ -214,18 +226,17 @@ describe("getCostDistributionService", () => {
   it("is unavailable when capacity and expenses exist but no product has a variable cost", async () => {
     const user = await makeUser();
     await addExpenses(user, "10000");
-    const [business] = await db
-      .select({ id: businesses.id })
-      .from(businesses)
-      .where(eq(businesses.ownerUserId, user.id))
-      .limit(1);
-    await db.insert(products).values({
-      name: "Sin receta",
+    const noRecipe = await createProductService(user.id, { name: "Sin receta", yieldQuantity: "1" });
+    const [noRecipePresentation] = await db
+      .select()
+      .from(presentations)
+      .where(eq(presentations.productId, noRecipe.id));
+    await updatePresentationService(user.id, noRecipePresentation!.id, {
+      name: "Unidad",
+      unitsPerPresentation: "1",
       monthlyCapacity: 90,
-      yieldQuantity: 1,
-      businessId: business.id,
-      isActive: true,
-    });
+      packaging: [],
+    }, db);
 
     const result = await getCostDistributionService(user.id, {}, db);
 

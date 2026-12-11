@@ -27,13 +27,10 @@ const validBusiness = {
 const validProduct = {
   name: "Vela aromática",
   skuOrSlug: "vela-aromatica",
-  monthlyCapacity: "120",
-  isActive: true,
 };
 
 const validRecipeProduct = {
   name: "Pan flauta",
-  monthlyCapacity: "120",
   yieldQuantity: "12",
   recipe: [{ supplyId: SERVER_ID, quantity: "250", unit: "g" }],
 };
@@ -105,20 +102,6 @@ describe("createProductInputSchema", () => {
     });
   });
 
-  it.each(["-5", "abc", "2.5"])(
-    "rejects the monthly capacity %j with the shared message",
-    (monthlyCapacity) => {
-      expect(
-        fieldErrors(createProductInputSchema, {
-          ...validProduct,
-          monthlyCapacity,
-        }),
-      ).toEqual({
-        monthlyCapacity: ["Ingresá un número entero de unidades, 0 o mayor."],
-      });
-    },
-  );
-
   it("drops server-controlled fields when the input carries them", () => {
     const input = {
       ...validProduct,
@@ -144,38 +127,6 @@ describe("saveProductInputSchema", () => {
     expect(result.success).toBe(true);
   });
 
-  it("normalizes the monthly capacity to an integer", () => {
-    const result = saveProductInputSchema.parse(validRecipeProduct);
-
-    expect(result.monthlyCapacity).toBe(120);
-  });
-
-  it.each(["", "   "])(
-    "stores an empty monthly capacity %j as null",
-    (monthlyCapacity) => {
-      const result = saveProductInputSchema.parse({
-        ...validRecipeProduct,
-        monthlyCapacity,
-      });
-
-      expect(result.monthlyCapacity).toBeNull();
-    },
-  );
-
-  it.each(["-5", "abc", "2.5", "1e3"])(
-    "rejects the monthly capacity %j with the shared message",
-    (monthlyCapacity) => {
-      expect(
-        fieldErrors(saveProductInputSchema, {
-          ...validRecipeProduct,
-          monthlyCapacity,
-        }),
-      ).toEqual({
-        monthlyCapacity: ["Ingresá un número entero de unidades, 0 o mayor."],
-      });
-    },
-  );
-
   it("rejects a whitespace-only name with the shared message", () => {
     expect(
       fieldErrors(saveProductInputSchema, {
@@ -185,13 +136,19 @@ describe("saveProductInputSchema", () => {
     ).toEqual({ name: ["Escribí el nombre de tu producto."] });
   });
 
-  it("requires at least one recipe line", () => {
+  it("accepts a product without recipe lines", () => {
     expect(
       fieldErrors(saveProductInputSchema, {
         ...validRecipeProduct,
         recipe: [],
       }),
-    ).toEqual({ recipe: ["Agregá al menos un insumo a la receta."] });
+    ).toEqual({});
+  });
+
+  it("accepts a product input that omits the recipe", () => {
+    const { recipe, ...withoutRecipe } = validRecipeProduct;
+    expect(recipe.length).toBeGreaterThan(0);
+    expect(fieldErrors(saveProductInputSchema, withoutRecipe)).toEqual({});
   });
 
   it("rejects a supply id that is not a uuid with the shared message", () => {
@@ -286,10 +243,34 @@ describe("createPresentationInputSchema", () => {
     expect(createPresentationInputSchema.safeParse(validPresentation).success).toBe(true);
   });
 
+  it("accepts a monthly capacity of zero and empty values as valid", () => {
+    expect(createPresentationInputSchema.safeParse({
+      ...validPresentation,
+      monthlyCapacity: 0,
+    }).success).toBe(true);
+    expect(createPresentationInputSchema.safeParse({
+      ...validPresentation,
+      monthlyCapacity: "",
+    }).success).toBe(true);
+
+    expect(createPresentationInputSchema.parse({ ...validPresentation, monthlyCapacity: 120 }).monthlyCapacity).toBe(120);
+  });
+
+  it("rejects a fractional monthly capacity with the shared message", () => {
+    expect(
+      fieldErrors(createPresentationInputSchema, { ...validPresentation, monthlyCapacity: "2.5" }),
+    ).toEqual({
+      monthlyCapacity: ["Ingresá un número entero de unidades, 0 o mayor."],
+    });
+  });
+
   it("rejects fractional and non-positive units with the field message", () => {
     for (const units of ["6.5", "0", "-1", "abc"]) {
-      expect(fieldErrors(createPresentationInputSchema, { ...validPresentation, unitsPerPresentation: units }))
-        .toEqual({ unitsPerPresentation: ["Ingresá un número entero de unidades, mayor que 0."] });
+      expect(
+        fieldErrors(createPresentationInputSchema, { ...validPresentation, unitsPerPresentation: units }),
+      ).toEqual({
+        unitsPerPresentation: ["Ingresá un número entero de unidades, mayor que 0."],
+      });
     }
   });
 

@@ -40,6 +40,7 @@ const emptyAccount: HomeSummaryInput = {
   products: [],
   periodCostLineCount: 0,
   pricingRows: [],
+  skipped: [],
   breakEven: pendingBreakEven,
 };
 
@@ -49,6 +50,19 @@ describe("buildHomeSummary", () => {
 
     expect(summary.pendingTasks).toEqual([{ kind: "loadSupplies" }, { kind: "createFirstProduct" }]);
     expect(summary.breakEvenReady).toBe(false);
+    expect(summary.allReady).toBe(false);
+  });
+
+  it("asks to add a presentation for every product left out of the calculation", () => {
+    const summary = buildHomeSummary({
+      ...emptyAccount,
+      supplies: [{ kind: "supply" }],
+      products: [ready],
+      periodCostLineCount: 1,
+      skipped: [{ productId: "alfajor" }, { productId: "factura" }],
+    });
+
+    expect(summary.pendingTasks).toEqual([{ kind: "addPresentations", count: 2 }]);
     expect(summary.allReady).toBe(false);
   });
 

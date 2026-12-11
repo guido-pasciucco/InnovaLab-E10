@@ -19,3 +19,16 @@ export async function getProfileSummaryService(
 
   return { displayName: profile?.displayName ?? null };
 }
+
+/**
+ * Deletes the profile row; its business and everything under it cascade.
+ * Goes through the direct connection because the hosted Data API grants
+ * `service_role` no DELETE on `profiles`. Used by the seed; a missing row is
+ * a no-op.
+ */
+export async function deleteProfileService(
+  userId: VerifiedUserId,
+  db: Db = getDrizzleClient(),
+): Promise<void> {
+  await db.delete(profiles).where(eq(profiles.id, userId));
+}

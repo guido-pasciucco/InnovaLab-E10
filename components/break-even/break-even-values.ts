@@ -87,6 +87,9 @@ export type BreakEvenView = {
   closingContribution: string | null;
   expenses: string;
   exclusions: Array<BreakEvenExcludedProduct & { message: string; href: string; action: string }>;
+  // Products left out because they have no presentation (#340). They have no
+  // row and never reach `exclusions`, so they are listed apart.
+  skippedNotices: string[];
   hasNegativeContribution: boolean;
 };
 
@@ -142,5 +145,6 @@ export function toBreakEvenView(result: BreakEven): BreakEvenView {
           : EXCLUSION_CONTENT[product.reason].href,
     })),
     hasNegativeContribution: result.hasNegativeContribution,
+    skippedNotices: result.skipped.map((row) => row.notice),
   };
 }

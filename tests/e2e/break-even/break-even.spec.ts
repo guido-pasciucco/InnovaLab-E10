@@ -1,4 +1,5 @@
 import { expect, test } from "../fixtures";
+import { createProductWithIngredient } from "../helpers/product";
 import { PeriodCostsPage } from "../pages/period-costs.page";
 
 // Issue #246: the break-even view reads the live catalog through the pricing
@@ -14,16 +15,9 @@ async function arrangeCatalog(authedPage: import("@playwright/test").Page) {
   await authedPage.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(authedPage.getByRole("cell", { name: "Harina 000", exact: true })).toBeVisible();
 
-  await authedPage.goto("/products");
-  await authedPage.getByRole("button", { name: "+ Nuevo" }).click();
-  const dialog = authedPage.getByRole("dialog", { name: "Nuevo producto" });
-  await dialog.getByLabel("Nombre del producto").fill("Pan flauta");
-  await dialog.getByLabel("Insumo").selectOption({ label: "Harina 000" });
-  await dialog.getByLabel("Cantidad").fill("250");
-  await dialog.getByLabel("Unidad", { exact: true }).selectOption("g");
-  await dialog.getByLabel(/obtenés con esta receta/i).fill("12");
-  await dialog.getByLabel("¿Cuántas unidades pensás fabricar este mes?").fill("120");
-  await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
+  await createProductWithIngredient(authedPage, {
+    name: "Pan flauta", supply: "Harina 000", capacity: "120",
+  });
   await expect(authedPage.getByRole("cell", { name: "Pan flauta", exact: true })).toBeVisible();
 
   const periodCosts = new PeriodCostsPage(authedPage);
@@ -50,7 +44,8 @@ test("asks for a markup in Precios while the products have no price", async ({ a
   await expect(banner.getByRole("link", { name: "Ir a precios" })).toHaveAttribute("href", "/precios");
 
   const excluded = authedPage.getByRole("region", { name: "Productos a revisar" });
-  await expect(excluded).toContainText("Pan flauta: Sin precio: cargale un recargo.");
+  // #340: every sale row is a presentation, so the name carries both parts.
+  await expect(excluded).toContainText("Pan flauta · Unidad: Sin precio: cargale un recargo.");
   await expect(excluded.getByRole("link", { name: "Ir a precios" })).toHaveAttribute("href", "/precios");
   await expect(authedPage.getByRole("heading", { name: "Punto de equilibrio", level: 3 })).toHaveCount(0);
 });

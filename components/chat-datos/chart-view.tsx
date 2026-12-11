@@ -22,6 +22,28 @@ import { ResultTable } from "./result-table";
 const SERIES_COLORS = ["#0a7a12", "#374151", "#64748b"];
 const GRID_COLOR = "#e2ebe6";
 const AXIS_COLOR = "#cbd5e1";
+const Y_AXIS_MIN_WIDTH = 72;
+const Y_AXIS_MAX_WIDTH = 128;
+
+// The Y-axis label has to be wide enough for the longest value Recharts will
+// format. It stays compact for small values instead of wasting chart space.
+export function getYAxisWidth(
+  data: readonly Record<string, ChartCell>[],
+  columns: readonly string[],
+  format: ResolvedChart["format"],
+): number {
+  let longestLabel = "";
+
+  for (const row of data) {
+    for (const column of columns) {
+      const label = formatChartValue(row[column], format);
+      if (label.length > longestLabel.length) longestLabel = label;
+    }
+  }
+
+  const estimatedWidth = longestLabel.length * 7.2 + 16;
+  return Math.min(Y_AXIS_MAX_WIDTH, Math.max(Y_AXIS_MIN_WIDTH, Math.ceil(estimatedWidth)));
+}
 
 // Draws the chart the server already checked (resolveChart). The model never
 // sends numbers to draw: this only paints what the query returned.
@@ -35,22 +57,28 @@ export function ChartView({ chart }: { chart: ResolvedChart }) {
   const { format, x, y } = chart;
   const data = chart.data.map((row) => ({ ...row }));
   const formatValue = (value: unknown) => formatChartValue(value as ChartCell, format);
+  const yAxisWidth = getYAxisWidth(data, y, format);
 
   const axes = (
     <>
       <CartesianGrid vertical={false} stroke={GRID_COLOR} strokeDasharray="2 6" />
       <XAxis dataKey={x} tickLine={false} axisLine={{ stroke: AXIS_COLOR }} tickMargin={8} interval="preserveStartEnd" />
-      <YAxis tickLine={false} axisLine={{ stroke: AXIS_COLOR }} width={72} tickFormatter={formatValue} />
+      <YAxis
+        tickLine={false}
+        axisLine={{ stroke: AXIS_COLOR }}
+        width={yAxisWidth}
+        tickFormatter={formatValue}
+      />
       <Tooltip formatter={formatValue} />
       {y.length > 1 && <Legend />}
     </>
   );
 
   return (
-    <div role="img" aria-label={`Gráfico: ${chart.title}`} className="h-[260px] w-full sm:h-[300px]">
+    <div role="img" aria-label={`Gráfico: ${chart.title}`} className="h-[260px] w-full tabular-nums sm:h-[300px]">
       <ResponsiveContainer width="100%" height="100%">
         {chart.type === "line" ? (
-          <LineChart data={data} margin={{ top: 8, right: 16, bottom: 4, left: 0 }} accessibilityLayer={false}>
+          <LineChart data={data} margin={{ top: 8, right: 16, bottom: 4, left: 8 }} accessibilityLayer={false}>
             {axes}
             {y.map((column, index) => (
               <Line
@@ -68,7 +96,7 @@ export function ChartView({ chart }: { chart: ResolvedChart }) {
           // A histogram is a bar chart with the bars touching.
           <BarChart
             data={data}
-            margin={{ top: 8, right: 16, bottom: 4, left: 0 }}
+            margin={{ top: 8, right: 16, bottom: 4, left: 8 }}
             barCategoryGap={chart.type === "histogram" ? 0 : "20%"}
             accessibilityLayer={false}
           >

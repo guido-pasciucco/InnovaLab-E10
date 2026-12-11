@@ -257,12 +257,7 @@ export function PeriodCostsCatalog({
       {pendingDelete && (
         <ConfirmDialog
           title="Borrar gasto"
-          description={
-            <>
-              ¿Borrar «{pendingDelete.concept}» de {periodLabel}? Esta acción no se puede
-              deshacer.
-            </>
-          }
+          description={`¿Borrar «${pendingDelete.concept}» de ${periodLabel}? Esta acción no se puede deshacer.`}
           confirmLabel="Borrar"
           pendingLabel="Borrando…"
           pending={isDeleting}

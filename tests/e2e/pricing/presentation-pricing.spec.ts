@@ -1,4 +1,5 @@
 import { expect, test } from "../fixtures";
+import { createProductWithIngredient } from "../helpers/product";
 import { PeriodCostsPage } from "../pages/period-costs.page";
 
 // Issue #321: a presentation is what gets priced. The box price is part of
@@ -22,15 +23,9 @@ test("prices each presentation and follows a packaging price change", async ({ a
   await packaging.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(authedPage.getByRole("cell", { name: "Caja", exact: true })).toBeVisible();
 
-  await authedPage.goto("/products");
-  await authedPage.getByRole("button", { name: "+ Nuevo" }).click();
-  const product = authedPage.getByRole("dialog", { name: "Nuevo producto" });
-  await product.getByLabel("Nombre del producto").fill("Alfajor");
-  await product.getByLabel("Insumo").selectOption({ label: "Harina" });
-  await product.getByLabel("Cantidad").fill("1");
-  await product.getByLabel("Unidad", { exact: true }).selectOption("kg");
-  await product.getByLabel(/obtenés con esta receta/i).fill("10");
-  await product.getByRole("button", { name: "Guardar", exact: true }).click();
+  await createProductWithIngredient(authedPage, {
+    name: "Alfajor", supply: "Harina", quantity: "1", unit: "kg", yieldQuantity: "10",
+  });
   await expect(authedPage.getByRole("cell", { name: "Alfajor", exact: true })).toBeVisible();
 
   await authedPage.getByRole("link", { name: "Presentaciones de Alfajor" }).click();
@@ -52,7 +47,15 @@ test("prices each presentation and follows a packaging price change", async ({ a
     await expect(authedPage.getByRole("cell", { name, exact: true })).toBeVisible();
   }
 
-  await addPresentation("Unidad", "1", "100", false);
+  // #340: the product is born with the default "Unidad" presentation, so it is
+  // edited instead of created (name is unique per product).
+  await authedPage.getByRole("button", { name: "Editar Unidad" }).click();
+  const unitDialog = authedPage.getByRole("dialog", { name: "Editar presentación" });
+  await expect(unitDialog.getByLabel("Unidades que contiene")).toHaveValue("1");
+  await unitDialog.getByLabel("Capacidad mensual").fill("100");
+  await unitDialog.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(unitDialog).toHaveCount(0);
+
   await addPresentation("Caja x6", "6", "50", true);
 
   await authedPage.getByRole("link", { name: "Productos", exact: true }).click();

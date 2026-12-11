@@ -8,7 +8,7 @@ function row(overrides: Partial<CostDistributionRow>): CostDistributionRow {
   return {
     rowId: "p1",
     productId: "p1",
-    presentationId: null,
+    presentationId: "presentation-1",
     ownMarkupPercent: null,
     editHref: "/products",
     name: "Pan",
@@ -30,6 +30,7 @@ function distribution(overrides: Partial<CostDistribution>): CostDistribution {
     status: "ready",
     totalExpenses: "330000.00",
     rows: [row({})],
+    skipped: [],
     ...overrides,
   };
 }
@@ -41,6 +42,7 @@ describe("toCostDistributionView", () => {
         rows: [
           row({}),
           row({
+            rowId: "p2",
             productId: "p2",
             name: "Facturas",
             capacity: 20,
@@ -116,6 +118,7 @@ describe("toCostDistributionView", () => {
         rows: [
           row({}),
           row({
+            rowId: "p2",
             productId: "p2",
             name: "Sin receta",
             capacity: 20,
@@ -145,12 +148,25 @@ describe("toCostDistributionView", () => {
     expect(view.rows[0].note).toBe("Falta el rendimiento de la receta.");
   });
 
+  it("carries the notice of every product left out of the calculation", () => {
+    const notice =
+      "El producto Alfajor no tiene presentaciones y no se incluyó en el cálculo. Agregale una presentación.";
+
+    expect(toCostDistributionView(distribution({})).skippedNotices).toEqual([]);
+    expect(
+      toCostDistributionView(
+        distribution({ skipped: [{ productId: "alfajor", productName: "Alfajor", notice }] }),
+      ).skippedNotices,
+    ).toEqual([notice]);
+  });
+
   it("marks a product without capacity as left out of the spread", () => {
     const view = toCostDistributionView(
       distribution({
         rows: [
           row({}),
           row({
+            rowId: "p2",
             productId: "p2",
             name: "Sin capacidad",
             capacity: null,

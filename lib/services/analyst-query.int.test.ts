@@ -22,6 +22,7 @@ let userB: CreatedUser;
 let userC: CreatedUser;
 let dataA: SeededAnalystData;
 let dataB: SeededAnalystData;
+let supplierIds: string[] = [];
 
 beforeAll(async () => {
   process.env.DATABASE_URL = loadTestEnv().DATABASE_URL;
@@ -33,12 +34,15 @@ beforeAll(async () => {
   dataA = await seedAnalystData(db, userA.id, "A");
   dataB = await seedAnalystData(db, userB.id, "B");
   const dataC = await seedAnalystData(db, userC.id, "C");
+  supplierIds = [dataA.supplierUserId, dataB.supplierUserId, dataC.supplierUserId];
   await seedExpenses(db, dataC.businessId, EXTRA_EXPENSES);
 });
 
 afterAll(async () => {
   try {
-    await Promise.allSettled([userA, userB, userC].filter(Boolean).map((user) => deleteUser(user.id)));
+    await Promise.allSettled(
+      [userA, userB, userC, ...supplierIds.map((id) => ({ id }))].filter((user) => user?.id).map((user) => deleteUser(user.id)),
+    );
     if (db) await db.$client.end();
   } finally {
     globalThis.__drizzleClient = undefined;
@@ -66,7 +70,7 @@ describe("runAnalystQueryService results", () => {
   it("returns dates, numerics, big integers, booleans and nulls as JSON safe values", async () => {
     const result = await runAnalystQueryService(
       userA.id,
-      "select created_at, count(*) over () as n, variable_cost_unit_amount, is_active, sku_or_slug from analyst.products",
+      "select created_at, count(*) over () as n, yield_quantity, (yield_quantity is null) as no_yield, sku_or_slug from analyst.products",
       {},
       db,
     );
@@ -74,8 +78,8 @@ describe("runAnalystQueryService results", () => {
     const [row] = result.rows;
     expect(typeof row.created_at).toBe("string");
     expect(["string", "number"]).toContain(typeof row.n);
-    expect(row.variable_cost_unit_amount).toBeNull();
-    expect(row.is_active).toBe(true);
+    expect(row.yield_quantity).toBeNull();
+    expect(row.no_yield).toBe(true);
     expect(JSON.parse(JSON.stringify(result.rows))).toEqual(result.rows);
   });
 
