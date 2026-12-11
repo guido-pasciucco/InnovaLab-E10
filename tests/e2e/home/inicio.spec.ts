@@ -3,6 +3,43 @@ import { createProductWithIngredient } from "../helpers/product";
 import { PeriodCostsPage } from "../pages/period-costs.page";
 
 // P07: the home page summarizes how far the account is from the dashboard.
+function argentinaMonth(offset = 0): { period: string; label: string } {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(new Date());
+  const year = Number(parts.find((part) => part.type === "year")?.value);
+  const month = Number(parts.find((part) => part.type === "month")?.value);
+  const date = new Date(Date.UTC(year, month - 1 + offset, 1));
+  const period = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+  const label = new Intl.DateTimeFormat("es-AR", {
+    month: "long",
+    timeZone: "UTC",
+  }).format(date);
+  return { period, label: label.charAt(0).toUpperCase() + label.slice(1) };
+}
+
+test("the monthly panel opens on the current Argentina month and can query another one", async ({ authedPage }) => {
+  const current = argentinaMonth();
+  const previous = argentinaMonth(-1);
+
+  await authedPage.goto("/inicio");
+
+  await expect(authedPage.getByText("Mes actual", { exact: true })).toBeVisible();
+  await expect(
+    authedPage.getByRole("heading", { name: `Actividad de ${current.label} de ${current.period.slice(0, 4)}` }),
+  ).toBeVisible();
+
+  await authedPage
+    .getByRole("navigation", { name: "Consultar otro mes" })
+    .getByRole("link", { name: `${previous.label} de ${previous.period.slice(0, 4)}` })
+    .click();
+
+  await expect(authedPage).toHaveURL(`/inicio?period=${previous.period}`);
+  await expect(authedPage.getByText("Historial", { exact: true })).toBeVisible();
+});
+
 test("an empty account sees its first pending tasks and a pending dashboard", async ({ authedPage }) => {
   await authedPage.goto("/inicio");
 
@@ -89,3 +126,99 @@ test("asks for the markup, then shows the break-even figure from the engine", as
   await card.click();
   await expect(authedPage).toHaveURL("/equilibrio");
 });
+
+test("el historial no altera los gastos ni las tareas actuales", async ({
+  authedPage,
+}) => {
+  await arrangePricedProduct(authedPage);
+
+  const previous = argentinaMonth(-1);
+
+  await authedPage.goto(`/inicio?period=${previous.period}`);
+
+  await expect(
+    authedPage.getByText("Historial", { exact: true }),
+  ).toBeVisible();
+
+  const activity = authedPage.getByRole("region", {
+    name: /^Actividad de /,
+  });
+
+  await expect(
+    activity.getByText("Gastos del mes", { exact: true }).locator(".."),
+  ).toContainText("0 gastos registrados");
+
+  const summary = authedPage.getByRole("region", {
+    name: "Tu negocio hoy",
+  });
+
+  await expect(
+    summary.getByText("Gastos del período", { exact: true }).locator(".."),
+  ).toContainText("$ 150.000,00");
+
+  const tasks = authedPage.getByRole("region", {
+    name: "Tareas pendientes",
+    exact: true,
+  });
+
+  await expect(
+    tasks.getByRole("link", { name: "Cargar los gastos del período" }),
+  ).toHaveCount(0);
+
+  await authedPage.getByRole("link", {
+    name: "Volver al mes actual",
+  }).click();
+
+  await expect(authedPage).toHaveURL("/inicio");
+
+  await expect(
+    activity.getByText("Gastos del mes", { exact: true }).locator(".."),
+  ).toContainText("$ 150.000,00");
+});
+
+// QA384-02: los períodos inválidos deben recuperar el mes actual.
+for (const { scenario, query } of [
+  { scenario: "texto inválido", query: "period=invalido" },
+  { scenario: "mes inexistente", query: "period=2026-13" },
+  { scenario: "valor vacío", query: "period=" },
+  {
+    scenario: "parámetros duplicados",
+    query: "period=2025-01&period=2025-02",
+  },
+]) {
+  test(`Inicio recupera el mes actual ante ${scenario}`, async ({
+    authedPage,
+  }) => {
+    const current = argentinaMonth();
+    const label = `${current.label} de ${current.period.slice(0, 4)}`;
+
+    await authedPage.goto(`/inicio?${query}`);
+
+    await expect(
+      authedPage.getByRole("heading", {
+        name: `Actividad de ${label}`,
+        exact: true,
+      }),
+    ).toBeVisible();
+
+    await expect(
+      authedPage.getByText("Mes actual", { exact: true }),
+    ).toBeVisible();
+
+    const selector = authedPage.getByRole("navigation", {
+      name: "Consultar otro mes",
+    });
+
+    await expect(
+      selector.getByRole("link", { name: label, exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+
+    await expect(
+      selector.locator('[aria-current="page"]'),
+    ).toHaveCount(1);
+
+    await expect(
+      authedPage.getByRole("link", { name: "Volver al mes actual" }),
+    ).toHaveCount(0);
+  });
+}

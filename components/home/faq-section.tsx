@@ -1,5 +1,5 @@
 import { PlusIcon } from "./icons";
-import { container, eyebrow, sectionLead, sectionTitle } from "./styles";
+import { container, eyebrow, sectionDivider, sectionLead, sectionTitle } from "./styles";
 
 export type FaqItem = {
   question: string;
@@ -24,7 +24,7 @@ export function FaqSection({
     <section
       id={id}
       aria-labelledby="faq-title"
-      className="scroll-mt-36 border-t border-border-default bg-surface py-16 sm:py-20"
+      className={`scroll-mt-36 ${sectionDivider}`}
     >
       <div className={container}>
         <div className="mx-auto max-w-3xl">

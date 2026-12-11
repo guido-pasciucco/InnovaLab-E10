@@ -5,7 +5,15 @@ import { FaqSection, type FaqItem } from "@/components/home/faq-section";
 import { FinalCta } from "@/components/home/final-cta";
 import { CheckCircleIcon, PackageIcon } from "@/components/home/icons";
 import { destinationHref, functionalityPages } from "@/components/home/navigation";
-import { container, eyebrow, sectionLead, sectionTitle } from "@/components/home/styles";
+import {
+  container,
+  eyebrow,
+  section,
+  sectionAlt,
+  sectionLead,
+  sectionTitle,
+} from "@/components/home/styles";
+import { TestimonialsSection } from "@/components/home/testimonials-section";
 import { PageHero } from "@/components/public/page-hero";
 import { getOptionalUser } from "@/lib/auth/optional-user";
 
@@ -90,7 +98,7 @@ export default async function TendersPage() {
       <section
         id="que-es"
         aria-labelledby="what-is-title"
-        className="scroll-mt-36 border-y border-border-default bg-surface py-16 sm:py-20"
+        className={`scroll-mt-36 ${sectionAlt}`}
       >
         <div className={`${container} grid gap-8 lg:grid-cols-[1fr_1fr] lg:items-center`}>
           <div>
@@ -123,7 +131,7 @@ export default async function TendersPage() {
       <section
         id="como-funciona"
         aria-labelledby="tender-steps-title"
-        className="scroll-mt-36 py-16 sm:py-20"
+        className={`scroll-mt-36 ${section}`}
       >
         <div className={container}>
           <div className="max-w-3xl">
@@ -138,8 +146,8 @@ export default async function TendersPage() {
           </div>
           <ol className="mt-10 grid gap-4 sm:grid-cols-2">
             {steps.map((step) => (
-              <li key={step.title} className="flex h-full flex-col rounded-2xl border border-border-default bg-surface-tint p-5">
-                <h3 className="text-base font-semibold text-fg">{step.title}</h3>
+              <li key={step.title} className="flex h-full flex-col rounded-2xl border border-border-default bg-surface-tint p-6">
+                <h3 className="text-lg font-semibold text-fg">{step.title}</h3>
                 <p className="mt-2 flex-1 text-sm leading-6 text-fg-muted">{step.description}</p>
               </li>
             ))}
@@ -150,7 +158,7 @@ export default async function TendersPage() {
       <section
         id="proveedores"
         aria-labelledby="providers-title"
-        className="scroll-mt-36 border-y border-border-default bg-surface py-16 sm:py-20"
+        className={`scroll-mt-36 ${sectionAlt}`}
       >
         <div className={container}>
           <div className="max-w-3xl">
@@ -165,7 +173,7 @@ export default async function TendersPage() {
           </div>
           <ul className="mt-8 grid gap-4 sm:grid-cols-2">
             {providerPoints.map((point) => (
-              <li key={point} className="flex items-start gap-3 rounded-2xl border border-border-default bg-surface-tint p-5 text-sm leading-6 text-fg-muted">
+              <li key={point} className="flex items-start gap-3 rounded-2xl border border-border-default bg-surface-tint p-6 text-sm leading-7 text-fg-muted">
                 <CheckCircleIcon className="mt-0.5 h-5 w-5 shrink-0 text-link" />
                 {point}
               </li>
@@ -180,6 +188,7 @@ export default async function TendersPage() {
         </div>
       </section>
 
+      <TestimonialsSection />
       <FaqSection
         title="Sobre licitaciones"
         lead="Lo que conviene saber antes de publicar una compra."

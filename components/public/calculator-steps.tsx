@@ -11,7 +11,14 @@ import {
   WalletIcon,
   type IconProps,
 } from "@/components/home/icons";
-import { container, eyebrow, sectionLead, sectionTitle } from "@/components/home/styles";
+import {
+  cardPadded,
+  container,
+  eyebrow,
+  sectionAlt,
+  sectionLead,
+  sectionTitle,
+} from "@/components/home/styles";
 
 type Step = {
   title: string;
@@ -60,7 +67,7 @@ export function CalculatorSteps({ ctaHref }: { ctaHref: string }) {
     <section
       id="como-funciona"
       aria-labelledby="steps-title"
-      className="scroll-mt-36 border-y border-border-default bg-surface py-16 sm:py-20"
+      className={`scroll-mt-36 ${sectionAlt}`}
     >
       <div className={container}>
         <div className="max-w-3xl">
@@ -78,10 +85,10 @@ export function CalculatorSteps({ ctaHref }: { ctaHref: string }) {
           {steps.map((step) => (
             <li
               key={step.title}
-              className={`flex h-full flex-col rounded-2xl border p-5 ${
+              className={`flex h-full flex-col ${
                 step.featured
-                  ? "border-brand-tile bg-brand-tile text-on-action-primary shadow-xl shadow-brand-tile/20"
-                  : "border-border-default bg-surface-tint"
+                  ? "rounded-2xl border border-brand-tile bg-brand-tile p-6 text-on-action-primary shadow-xl shadow-brand-tile/20"
+                  : cardPadded
               }`}
             >
               <div className="flex items-start justify-end">
@@ -90,7 +97,7 @@ export function CalculatorSteps({ ctaHref }: { ctaHref: string }) {
                 />
               </div>
               <h3
-                className={`mt-4 text-base font-semibold tracking-[-0.01em] ${
+                className={`mt-4 text-lg font-semibold tracking-[-0.01em] ${
                   step.featured ? "text-on-action-primary" : "text-fg"
                 }`}
               >

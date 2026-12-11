@@ -1,5 +1,13 @@
 import { CheckCircleIcon, TargetIcon } from "@/components/home/icons";
-import { container, eyebrow, sectionLead, sectionTitle } from "@/components/home/styles";
+import {
+  cardSurface,
+  container,
+  eyebrow,
+  panel,
+  section,
+  sectionLead,
+  sectionTitle,
+} from "@/components/home/styles";
 import { BreakEvenChart } from "./break-even-chart";
 import { referenceRows, referenceTotals } from "./reference-example";
 
@@ -8,7 +16,7 @@ export function BreakEvenExample() {
     <section
       id="equilibrio"
       aria-labelledby="break-even-title"
-      className="scroll-mt-36 py-16 sm:py-20"
+      className={`scroll-mt-36 ${section}`}
     >
       <div className={container}>
         <div className="max-w-3xl">
@@ -25,7 +33,7 @@ export function BreakEvenExample() {
         </div>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
-          <div className="rounded-[28px] border border-border-default bg-surface p-4 shadow-[0_24px_70px_-40px_rgba(11,107,79,0.45)] sm:p-6">
+          <div className={`${panel} p-4 sm:p-6`}>
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-action-tonal text-link">
                 <TargetIcon className="h-5 w-5" />
@@ -46,7 +54,7 @@ export function BreakEvenExample() {
             </p>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-border-default bg-surface">
+          <div className={`overflow-hidden ${cardSurface}`}>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[680px] text-left text-sm">
                 <caption className="sr-only">
