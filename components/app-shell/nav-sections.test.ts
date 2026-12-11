@@ -4,6 +4,7 @@ import {
   CHAT_DATOS_SECTION,
   NAV_SECTIONS,
   SIDEBAR_SHORTCUTS,
+  isActivePath,
   navSections,
   sectionFromPathname,
   sidebarShortcuts,
@@ -135,4 +136,54 @@ describe("sectionFromPathname", () => {
   it("keeps working without the sections argument", () => {
     expect(sectionFromPathname("/licitaciones").id).toBe("licitaciones");
   });
+});
+
+// QA409-01: cobertura del acceso transversal en todas las secciones.
+describe("accesos transversales del sidebar", () => {
+  it("mantiene Licitaciones disponible desde Chat con tus datos", () => {
+    const sections = navSections({ chatDatosEnabled: true });
+    const chat = sectionFromPathname("/chat-datos", sections);
+
+    expect(chat.id).toBe("chat-datos");
+    expect(sidebarShortcuts(chat)).toEqual([
+      expect.objectContaining({
+        href: "/licitaciones",
+        label: "Licitaciones",
+      }),
+    ]);
+  });
+
+  it.each([true, false])(
+    "conserva las rutas originales sin duplicados con chat habilitado=%s",
+    (chatDatosEnabled) => {
+      for (const section of navSections({ chatDatosEnabled })) {
+        const items = [...section.items, ...sidebarShortcuts(section)];
+        const hrefs = items.map((item) => item.href);
+
+        expect(new Set(hrefs).size).toBe(hrefs.length);
+
+        expect(
+          hrefs.filter((href) => href === "/licitaciones"),
+        ).toHaveLength(1);
+
+        expect(hrefs.slice(0, section.items.length)).toEqual(
+          section.items.map((item) => item.href),
+        );
+      }
+    },
+  );
+
+  it.each([
+    ["/licitaciones", true],
+    ["/licitaciones/nueva", true],
+    ["/licitaciones/123", true],
+    ["/proveedores", false],
+    ["/licitaciones-otra", false],
+    ["/chat-datos", false],
+  ] as const)(
+    "determina el estado activo de Licitaciones desde %s",
+    (pathname, active) => {
+      expect(isActivePath(pathname, "/licitaciones")).toBe(active);
+    },
+  );
 });
