@@ -26,6 +26,8 @@ export const GENERIC_ERROR_TEXT = "No pude completar la respuesta. Probá de nue
 export const EMPTY_ANSWER_TEXT = "No pude armar una respuesta con eso. Probá reformular la pregunta.";
 
 export type QueryView = {
+  // Provenance comes from the tool that produced this result, not its columns.
+  isProjection?: boolean;
   // Only when the server sends it (CHAT_DATOS_SHOW_SQL).
   sql?: string;
   columns: string[];
@@ -72,7 +74,7 @@ export function toAnswerView(message: UIMessage): AnswerView {
     }
 
     if (part.type === RUN_SQL_PART || part.type === BREAK_EVEN_PART) {
-      const query = readQuery(tool.output);
+      const query = readQuery(tool.output, part.type === BREAK_EVEN_PART);
       if (query) queries.push(query);
     } else {
       for (const source of readSources(tool.output)) {
@@ -145,7 +147,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function readQuery(output: unknown): QueryView | null {
+function readQuery(output: unknown, isProjection: boolean): QueryView | null {
   if (!isRecord(output) || output.ok !== true) return null;
   if (!Array.isArray(output.columns) || !Array.isArray(output.rows)) return null;
 
@@ -153,6 +155,7 @@ function readQuery(output: unknown): QueryView | null {
     columns: output.columns.filter((column): column is string => typeof column === "string"),
     rows: output.rows.filter(isRecord),
     truncated: output.truncated === true,
+    isProjection,
   };
   if (typeof output.sql === "string") query.sql = output.sql;
   const chart = readChart(output.chart);

@@ -1,6 +1,6 @@
 import type { ChartRow, ResolvedChart } from "@/lib/chat-datos/chart-spec";
 
-import { formatChartValue, formatTableValue, type TableColumnFormat } from "./format";
+import { formatColumnLabel, formatResultValue, type TableColumnFormat } from "./format";
 
 type ResultTableProps = {
   caption: string;
@@ -22,7 +22,7 @@ export function ResultTable({ caption, columns, rows, format, columnFormats }: R
           <tr>
             {columns.map((column) => (
               <th key={column} scope="col" className="px-3 py-2 font-semibold">
-                {column}
+                {formatColumnLabel(column)}
               </th>
             ))}
           </tr>
@@ -35,7 +35,7 @@ export function ResultTable({ caption, columns, rows, format, columnFormats }: R
                 const columnFormat = columnFormats?.[column];
                 return (
                   <td key={column} className="px-3 py-2 tabular-nums text-fg">
-                    {columnFormat ? formatTableValue(value, columnFormat) : formatChartValue(value, format)}
+                    {formatResultValue(value, column, format, columnFormat)}
                   </td>
                 );
               })}
