@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { CHAT_DATOS_SECTION, NAV_SECTIONS, navSections, sectionFromPathname } from "./nav-sections";
+import {
+  CHAT_DATOS_SECTION,
+  NAV_SECTIONS,
+  navLinkClassName,
+  navSections,
+  sectionFromPathname,
+} from "./nav-sections";
 
 describe("NAV_SECTIONS", () => {
   it("opens the catalog sidebar with the home page", () => {
@@ -57,6 +63,21 @@ describe("NAV_SECTIONS", () => {
 });
 
 describe("navSections", () => {
+  it("labels the first tab with the month computed on the server", () => {
+    const sections = navSections({ chatDatosEnabled: false, currentMonthLabel: "Diciembre" });
+
+    expect(sections[0].label).toBe("Diciembre");
+    expect(sections[0].href).toBe("/inicio");
+    expect(sections[0].items).toHaveLength(8);
+    expect(sections[1].label).toBe("Licitaciones");
+  });
+
+  it("never shows the old catalog label", () => {
+    const sections = navSections({ chatDatosEnabled: false });
+
+    expect(sections.some((section) => section.label === "Catálogo")).toBe(false);
+  });
+
   it("has no chat tab while the feature is off", () => {
     const sections = navSections({ chatDatosEnabled: false });
 
@@ -76,6 +97,13 @@ describe("navSections", () => {
     navSections({ chatDatosEnabled: true });
 
     expect(NAV_SECTIONS).toHaveLength(2);
+  });
+});
+
+describe("navLinkClassName", () => {
+  it("shares the active style between the navbar and the sidebar", () => {
+    expect(navLinkClassName(true)).toContain("bg-brand-green-50 text-brand-green-700");
+    expect(navLinkClassName(false)).toContain("text-fg-muted hover:bg-brand-green-50");
   });
 });
 

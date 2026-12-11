@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 
 import { changes, type StoredChangeValue } from "@/lib/db/changes/table";
-import type { Db } from "@/lib/db/client";
+import { getDrizzleClient, type Db } from "@/lib/db/client";
 import type { VerifiedUserId } from "./auth";
 import type { Tx } from "./calculations";
 import { buildChangeRows, type BuildChangeRowsInput } from "./change-log-diff";
@@ -95,6 +95,17 @@ export async function getChangesInRange(
     .orderBy(changes.occurredAt);
 
   return rows.map(decodeStoredValues);
+}
+
+// Door for read-only screens: the caller passes the period bounds and the
+// service owns the database connection, as with every other service.
+export async function listChangesInRangeService(
+  userId: VerifiedUserId,
+  from: Date,
+  to: Date,
+  db: Db = getDrizzleClient(),
+) {
+  return getChangesInRange(db, userId, from, to);
 }
 
 export async function getChangesByActor(

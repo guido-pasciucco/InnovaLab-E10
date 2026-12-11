@@ -4,18 +4,19 @@ import { Sparkle } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { navSections, sectionFromPathname } from "./nav-sections";
+import { navLinkClassName, navSections, sectionFromPathname } from "./nav-sections";
 import { SessionControls } from "./session-controls";
 
-// Section menu (catalog, tenders, and the chat tab when its flag is on).
+// Section menu (current month, tenders, and the chat tab when its flag is on).
 // The sidebar lists the pages of the section chosen here.
-export function AppNavbar({ chatDatosEnabled, userName, userEmail }: {
+export function AppNavbar({ chatDatosEnabled, currentMonthLabel, userName, userEmail }: {
   chatDatosEnabled: boolean;
+  currentMonthLabel: string;
   userName: string;
   userEmail: string;
 }) {
   const pathname = usePathname();
-  const sections = navSections({ chatDatosEnabled });
+  const sections = navSections({ chatDatosEnabled, currentMonthLabel });
   const current = sectionFromPathname(pathname, sections);
 
   return (
@@ -29,11 +30,7 @@ export function AppNavbar({ chatDatosEnabled, userName, userEmail }: {
                 <Link
                   href={section.href}
                   aria-current={active ? "page" : undefined}
-                  className={`inline-flex min-h-10 items-center whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
-                    active
-                      ? "bg-brand-green-50 text-brand-green-700"
-                      : "text-fg-muted hover:bg-brand-green-50 hover:text-brand-green-700"
-                  }`}
+                  className={`inline-flex items-center whitespace-nowrap px-3.5 ${navLinkClassName(active)}`}
                 >
                   {section.id === "chat-datos" ? <ChatDatosLabel label={section.label} /> : section.label}
                 </Link>
