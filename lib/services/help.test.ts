@@ -43,6 +43,8 @@ describe("streamHelpReply", () => {
     expect(chunks.join("")).toBe("Es la parte del precio que no es costo.");
     expect(model.system).toContain(corpus);
     expect(model.system).toContain("No pidas ni uses los números del cálculo");
+    expect(model.system).toContain("no está disponible para esta persona");
+    expect(model.system).not.toContain("Chateá con tus datos");
     expect(model.system).not.toContain("alquiler");
   });
 
@@ -94,7 +96,7 @@ describe("streamHelpReply", () => {
 
     expect(stream).toHaveBeenCalledWith(expect.objectContaining({
       messages: [{ role: "user", content: question }],
-      system: expect.stringContaining("La función «Hablá con tus datos» está disponible"),
+      system: expect.stringContaining("La función «Chateá con tus datos» está disponible"),
     }));
     expect(stream).toHaveBeenCalledTimes(1);
   });

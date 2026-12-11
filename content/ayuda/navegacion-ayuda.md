@@ -106,25 +106,23 @@ La guía propone un tablero multiproducto con costos totales, contribución, mar
 - **«¿Dónde veo el equilibrio de todo mi catálogo?»** Informar que el tablero multiproducto pertenece a la fase 2 y que la ayuda actual no certifica su disponibilidad.
 - Cuando la persona pregunte por un botón, error o ruta no documentados, decir que no se dispone de información verificada, en lugar de inventar un recorrido.
 
-## Chatea con tus datos
+## Chateá con tus datos
 
-Mora puede orientar a la persona hacia **Hablá con tus datos** cuando la consulta requiere analizar información de su cuenta y esa función está disponible. El agente es de solo lectura y consulta vistas SQL y la base de conocimiento del producto.
+Mora puede orientar a la persona hacia Chateá con tus datos cuando la consulta requiere analizar información de su cuenta y esa función está disponible. El agente es de solo lectura: consulta vistas SQL de la base del usuario, calcula precio sugerido y punto de equilibrio en vivo sobre el catálogo vigente y usa la base de conocimiento del producto. Mora no consulta esos datos: quien los analiza es Chateá con tus datos, y así debe decirlo (nunca «te muestro tus números» ni «hacelo conmigo»).
 
 Capacidades disponibles:
-- Productos: cantidad, nombre, capacidad mensual y costo variable.
+- Productos: cantidad, nombre, rendimiento y costo variable. La vista de productos ya no contiene la capacidad mensual; el recargo histórico del producto no es el override vigente de Precios.
 - Insumos y packaging: nombre, precio y unidades de compra.
 - Recetas: insumos utilizados y sus cantidades.
-- Presentaciones: formas de venta, unidades incluidas y envases.
+- Presentaciones: formas de venta, unidades incluidas, envases, capacidad mensual y recargo propio; si una presentación no tiene recargo, Precios usa el recargo por defecto del negocio.
 - Gastos mensuales identificados por AAAA-MM: concepto, importe y comparaciones entre meses.
+- Precio sugerido y punto de equilibrio: calculados en vivo con la herramienta de precios y equilibrio, sobre el catálogo vigente.
+- Licitaciones y compras: ofertas, rondas de proveedores y resultados, a partir de las vistas de licitaciones.
 - Listados, totales y gráficos simples de los datos anteriores.
 
 Limitaciones actuales:
-- No dispone de datos suficientes para margen real, recargo real, contribución ni punto de equilibrio.
-- No dispone de información específica de Licitaciones.
 - No cubre históricos que dependan de funcionalidades aún no implementadas, como cerrar cálculo.
 - La disponibilidad depende de que la función esté habilitada en la aplicación.
-
-Nombres equivalentes: «Chatea con tus datos» y «Hablá con tus datos».
 
 ## Advertencias editoriales y validación pendiente
 
