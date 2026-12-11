@@ -126,3 +126,52 @@ test("asks for the markup, then shows the break-even figure from the engine", as
   await card.click();
   await expect(authedPage).toHaveURL("/equilibrio");
 });
+
+test("el historial no altera los gastos ni las tareas actuales", async ({
+  authedPage,
+}) => {
+  await arrangePricedProduct(authedPage);
+
+  const previous = argentinaMonth(-1);
+
+  await authedPage.goto(`/inicio?period=${previous.period}`);
+
+  await expect(
+    authedPage.getByText("Historial", { exact: true }),
+  ).toBeVisible();
+
+  const activity = authedPage.getByRole("region", {
+    name: /^Actividad de /,
+  });
+
+  await expect(
+    activity.getByText("Gastos del mes", { exact: true }).locator(".."),
+  ).toContainText("0 gastos registrados");
+
+  const summary = authedPage.getByRole("region", {
+    name: "Tu negocio hoy",
+  });
+
+  await expect(
+    summary.getByText("Gastos del período", { exact: true }).locator(".."),
+  ).toContainText("$ 150.000,00");
+
+  const tasks = authedPage.getByRole("region", {
+    name: "Tareas pendientes",
+    exact: true,
+  });
+
+  await expect(
+    tasks.getByRole("link", { name: "Cargar los gastos del período" }),
+  ).toHaveCount(0);
+
+  await authedPage.getByRole("link", {
+    name: "Volver al mes actual",
+  }).click();
+
+  await expect(authedPage).toHaveURL("/inicio");
+
+  await expect(
+    activity.getByText("Gastos del mes", { exact: true }).locator(".."),
+  ).toContainText("$ 150.000,00");
+});

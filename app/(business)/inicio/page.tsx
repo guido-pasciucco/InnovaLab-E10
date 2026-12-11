@@ -42,11 +42,16 @@ export default async function InicioPage({ searchParams }: InicioPageProps) {
     costPeriodField.optional().catch(undefined).parse(searchParamValue(params.period)) ?? currentPeriod;
   const { from, to } = changeQueryRange(selectedPeriod);
 
-  const [identity, supplies, products, periodCosts, pricing, breakEven, changes] = await Promise.all([
+  const currentCostsPromise = listPeriodCostsService(user.id, { period: currentPeriod });
+
+  const [identity, supplies, products, periodCosts, currentCosts, pricing, breakEven, changes] = await Promise.all([
     getShellIdentity(user.id),
     listAllSuppliesService(user.id),
     listProductsService(user.id),
-    listPeriodCostsService(user.id, { period: selectedPeriod }),
+    selectedPeriod === currentPeriod
+      ? currentCostsPromise
+      : listPeriodCostsService(user.id, { period: selectedPeriod }),
+    currentCostsPromise,
     getPricingService(user.id),
     getBreakEvenService(user.id, { getPricing: getPricingService }),
     listChangesInRangeService(user.id, from, to),
@@ -54,7 +59,7 @@ export default async function InicioPage({ searchParams }: InicioPageProps) {
   const summary = buildHomeSummary({
     supplies,
     products,
-    periodCostLineCount: periodCosts.lines.length,
+    periodCostLineCount: currentCosts.lines.length,
     pricingRows: pricing.rows,
     skipped: pricing.skipped,
     breakEven,
@@ -100,7 +105,7 @@ export default async function InicioPage({ searchParams }: InicioPageProps) {
                 Actividad de {activity.label}
               </h2>
               <p className="mt-1 text-sm leading-6 text-fg-muted">
-                Lo que registraste en este mes: gastos, altas y cambios, y lo que todavía falta.
+                Gastos, altas y cambios del mes consultado. Las tareas pendientes corresponden al estado actual del negocio.
               </p>
             </div>
             {activity.isCurrentMonth ? (
@@ -153,7 +158,7 @@ export default async function InicioPage({ searchParams }: InicioPageProps) {
               detail={`${activity.creationCount} altas · ${activity.updateCount} cambios`}
             />
             <ActivityStat
-              label="Tareas pendientes"
+              label="Tareas pendientes hoy"
               value={activity.pendingTaskCount}
               detail={activity.allReady ? "Todo listo" : "Revisá lo que falta"}
             />
@@ -227,7 +232,7 @@ export default async function InicioPage({ searchParams }: InicioPageProps) {
             />
             <StatCard
               label="Gastos del período"
-              value={summary.hasPeriodCosts ? formatARS(periodCosts.total) : "—"}
+              value={summary.hasPeriodCosts ? formatARS(currentCosts.total) : "—"}
               detail={summary.hasPeriodCosts ? "en este período" : "cargalos en Gastos del período"}
             />
             <StatCard
