@@ -33,7 +33,7 @@ export const saveDefaultMarkup = handleActionErrors(
 export const saveProductMarkup = handleActionErrors(
   async (
     _prev: unknown,
-    data: { productId: string; presentationId: string | null; markupPercent: string | null },
+    data: { productId: string; presentationId: string; markupPercent: string | null },
   ) => {
     const user = await requireUser();
     await saveSaleRowMarkupPercentService(

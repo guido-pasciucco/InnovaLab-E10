@@ -92,8 +92,10 @@ export function SiteHeader({ isSignedIn }: SiteHeaderProps) {
       ref={headerRef}
       className="sticky top-0 z-40 border-b border-border-default bg-surface-tint/95 font-sans backdrop-blur"
     >
-      <div className={`${container} flex min-h-20 items-center justify-between gap-4 py-2`}>
-        <BrandMark />
+      <div
+        className={`${container} flex min-h-20 items-center justify-between gap-2 px-3! py-2 sm:gap-4 sm:px-6! lg:px-8!`}
+      >
+        <BrandMark compactOnMobile />
 
         <nav aria-label="Navegación principal" className="hidden items-center gap-1 lg:flex">
           {functionalityPages.map((page) => {
@@ -156,20 +158,21 @@ export function SiteHeader({ isSignedIn }: SiteHeaderProps) {
           })}
         </nav>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1 sm:gap-3">
           <Link
             href={isSignedIn ? "/inicio" : "/login"}
             className="hidden min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-fg transition-colors hover:bg-surface hover:text-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:inline-flex"
           >
             {isSignedIn ? "Ir a mi negocio" : "Iniciar sesión"}
           </Link>
-          <span className="hidden sm:block">
-            <Link href={destinationHref(cta.destination, isSignedIn)} className={primaryButtonSmall}>
-              <span className="hidden lg:inline">{cta.label}</span>
-              <span className="lg:hidden">Empezar</span>
-              <ArrowRightIcon className="h-4 w-4" />
-            </Link>
-          </span>
+          <Link
+            href={destinationHref(cta.destination, isSignedIn)}
+            className={`${primaryButtonSmall} gap-1! whitespace-nowrap px-2.5! sm:gap-2! sm:px-4! max-sm:relative max-sm:isolate max-sm:bg-transparent! max-sm:shadow-none! max-sm:before:absolute max-sm:before:inset-x-0 max-sm:before:inset-y-[6px] max-sm:before:-z-10 max-sm:before:rounded-lg max-sm:before:bg-action-primary max-sm:hover:before:bg-action-primary-hover`}
+          >
+            <span className="hidden lg:inline">{cta.label}</span>
+            <span className="lg:hidden">Empezar</span>
+            <ArrowRightIcon className="h-4 w-4" />
+          </Link>
 
           <Button variant="ghost" size="md"
             type="button"
@@ -179,7 +182,7 @@ export function SiteHeader({ isSignedIn }: SiteHeaderProps) {
               setMobileOpen(!mobileOpen);
               setOpenId(null);
             }}
-            className="inline-flex min-h-11! items-center! gap-2! rounded-lg! border! border-border-default! bg-surface! px-3! text-sm! font-semibold! text-fg! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-focus! lg:hidden!"
+            className="inline-flex min-h-11! items-center! gap-1! whitespace-nowrap rounded-lg! border! border-border-default! bg-surface! px-2.5! text-sm! font-semibold! text-fg! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-focus! sm:gap-2! sm:px-3! lg:hidden! max-sm:relative max-sm:isolate max-sm:border-transparent! max-sm:bg-transparent! max-sm:before:absolute max-sm:before:inset-x-0 max-sm:before:inset-y-[6px] max-sm:before:-z-10 max-sm:before:rounded-lg max-sm:before:border max-sm:before:border-border-default max-sm:before:bg-surface"
           >
             Menú
             <ChevronDownIcon className={`h-4 w-4 transition-transform ${mobileOpen ? "rotate-180" : ""}`} />

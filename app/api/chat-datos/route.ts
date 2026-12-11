@@ -4,8 +4,10 @@ import { createChatDatosModel } from "@/lib/chat-datos/model";
 import { todayInBuenosAires } from "@/lib/chat-datos/prompt";
 import { runAnalystQueryService } from "@/lib/services/analyst-query";
 import { getAnalystSchemaDescriptionService } from "@/lib/services/analyst-schema";
+import { getBreakEvenService } from "@/lib/services/break-even";
 import { createBedrockEmbedder } from "@/lib/services/knowledge-embeddings";
 import { searchKnowledgeService } from "@/lib/services/knowledge-search";
+import { getPricingService } from "@/lib/services/pricing";
 
 import { createChatDatosHandler } from "./handler";
 
@@ -21,6 +23,7 @@ export const POST = createChatDatosHandler({
     return {
       searchDocuments: (query) => searchKnowledgeService(query, embedTexts),
       runSql: (sql) => runAnalystQueryService(userId, sql),
+      getBreakEven: () => getBreakEvenService(userId, { getPricing: getPricingService }),
     };
   },
   loadSchema: () => getAnalystSchemaDescriptionService(),

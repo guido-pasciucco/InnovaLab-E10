@@ -8,7 +8,7 @@ function row(overrides: Partial<CostDistributionRow>): CostDistributionRow {
   return {
     rowId: "p1",
     productId: "p1",
-    presentationId: null,
+    presentationId: "presentation-1",
     ownMarkupPercent: null,
     editHref: "/products",
     name: "Pan",
@@ -30,6 +30,7 @@ function distribution(overrides: Partial<CostDistribution>): CostDistribution {
     status: "ready",
     totalExpenses: "330000.00",
     rows: [row({})],
+    skipped: [],
     ...overrides,
   };
 }
@@ -57,6 +58,7 @@ describe("toCostDistributionView", () => {
     expect(view.periodLabel).toBe("noviembre de 2026");
     expect(view.totalExpenses).toBe("$ 330.000,00");
     expect(view.banner).toBeNull();
+    expect(view.capacitySum).toBe("200 u./mes");
     expect(view.rows[0]).toEqual({
       id: "p1",
       name: "Pan",
@@ -74,6 +76,40 @@ describe("toCostDistributionView", () => {
       capacitySum: "200 u./mes",
       indirectUnit: "$ 1.650,00",
     });
+  });
+
+  it("keeps the loaded capacity available when there are no expenses to spread", () => {
+    const view = toCostDistributionView(
+      distribution({
+        status: "no_expenses",
+        totalExpenses: "0.00",
+        rows: [
+          row({
+            capacity: 200,
+            absorbsExpenses: false,
+            share: null,
+            indirectUnit: null,
+            fixedShare: null,
+            unitCost: null,
+          }),
+          row({
+            rowId: "p2",
+            productId: "p2",
+            name: "Facturas",
+            capacity: 300,
+            absorbsExpenses: false,
+            share: null,
+            indirectUnit: null,
+            fixedShare: null,
+            unitCost: null,
+          }),
+        ],
+      }),
+    );
+
+    expect(view.capacitySum).toBe("500 u./mes");
+    expect(view.explanation).toBeNull();
+    expect(view.banner).toMatchObject({ title: "Faltan los gastos del período" });
   });
 
   it("shows No disponible with the reason, never $ 0, when a product has no variable cost", () => {
@@ -110,6 +146,18 @@ describe("toCostDistributionView", () => {
     );
 
     expect(view.rows[0].note).toBe("Falta el rendimiento de la receta.");
+  });
+
+  it("carries the notice of every product left out of the calculation", () => {
+    const notice =
+      "El producto Alfajor no tiene presentaciones y no se incluyó en el cálculo. Agregale una presentación.";
+
+    expect(toCostDistributionView(distribution({})).skippedNotices).toEqual([]);
+    expect(
+      toCostDistributionView(
+        distribution({ skipped: [{ productId: "alfajor", productName: "Alfajor", notice }] }),
+      ).skippedNotices,
+    ).toEqual([notice]);
   });
 
   it("marks a product without capacity as left out of the spread", () => {

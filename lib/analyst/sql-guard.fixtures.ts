@@ -26,7 +26,7 @@ export const ACCEPTED: [string, string][] = [
   ],
   [
     "a window function",
-    "select name, rank() over (order by monthly_capacity desc) from analyst.products",
+    "select name, rank() over (order by yield_quantity desc) from analyst.products",
   ],
   [
     "a median",

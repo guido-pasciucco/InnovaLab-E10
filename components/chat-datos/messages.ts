@@ -7,6 +7,8 @@ import {
   type ChatHistoryMessage,
 } from "@/lib/chat-datos/request";
 
+import { TABLE_COLUMN_FORMATS, type TableColumnFormat } from "./format";
+
 // Pure functions between the stream the server sends and what the chat shows.
 // No React here, so the rules (what counts as history, what a failure says)
 // are tested without a browser.
@@ -16,6 +18,7 @@ import {
 // the browser bundle; messages.test.ts checks they still match.
 export const RUN_SQL_PART = "tool-run_sql";
 export const SEARCH_DOCUMENTS_PART = "tool-search_documents";
+export const BREAK_EVEN_PART = "tool-get_break_even";
 
 // Same text the server sends when a stream breaks (STREAM_ERROR_TEXT in
 // lib/chat-datos/agent.ts), used for any failure the browser cannot explain.
@@ -29,6 +32,8 @@ export type QueryView = {
   rows: Record<string, unknown>[];
   truncated: boolean;
   chart?: ResolvedChart;
+  // Format of some columns, when the tool declares it (get_break_even).
+  formats?: Partial<Record<string, TableColumnFormat>>;
 };
 
 export type SourceView = { source: string; heading: string };
@@ -58,7 +63,7 @@ export function toAnswerView(message: UIMessage): AnswerView {
   let working = false;
 
   for (const part of message.parts) {
-    if (part.type !== RUN_SQL_PART && part.type !== SEARCH_DOCUMENTS_PART) continue;
+    if (part.type !== RUN_SQL_PART && part.type !== SEARCH_DOCUMENTS_PART && part.type !== BREAK_EVEN_PART) continue;
     const tool = part as { state?: string; output?: unknown };
 
     if (tool.state !== "output-available") {
@@ -66,7 +71,7 @@ export function toAnswerView(message: UIMessage): AnswerView {
       continue;
     }
 
-    if (part.type === RUN_SQL_PART) {
+    if (part.type === RUN_SQL_PART || part.type === BREAK_EVEN_PART) {
       const query = readQuery(tool.output);
       if (query) queries.push(query);
     } else {
@@ -152,7 +157,20 @@ function readQuery(output: unknown): QueryView | null {
   if (typeof output.sql === "string") query.sql = output.sql;
   const chart = readChart(output.chart);
   if (chart) query.chart = chart;
+  const formats = readFormats(output.formats);
+  if (formats) query.formats = formats;
   return query;
+}
+
+// Unknown formats are dropped: that column falls back to the plain table format.
+function readFormats(value: unknown): QueryView["formats"] | null {
+  if (!isRecord(value)) return null;
+  const formats = Object.fromEntries(
+    Object.entries(value).filter((entry): entry is [string, TableColumnFormat] =>
+      (TABLE_COLUMN_FORMATS as readonly unknown[]).includes(entry[1]),
+    ),
+  );
+  return Object.keys(formats).length > 0 ? formats : null;
 }
 
 // The server already checked the chart, but this comes over the network: a

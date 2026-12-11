@@ -29,8 +29,8 @@ import { getCostDistributionService } from "./cost-distribution";
 
 // Suggested prices (#312, D28/D29). Nothing here is stored: the unit cost comes
 // from getCostDistributionService (the single source of the proration) and the
-// markup comes from the business default or the product override. Changing an
-// input price, a capacity or a period expense changes the next read.
+// markup comes from the business default or the presentation override. Changing
+// an input price, a capacity or a period expense changes the next read.
 
 function money(value: string): string {
   return new Decimal(value).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2);
@@ -60,7 +60,7 @@ export async function getPricingService(
     const own = row.ownMarkupPercent;
     const markupPercent = own ?? defaultMarkupPercent;
     const markupSource: MarkupSource =
-      own !== null ? "product" : defaultMarkupPercent !== null ? "business" : "none";
+      own !== null ? "presentation" : defaultMarkupPercent !== null ? "business" : "none";
 
     const base = {
       rowId: row.rowId,
@@ -118,6 +118,7 @@ export async function getPricingService(
     totalExpenses: distribution.totalExpenses,
     defaultMarkupPercent,
     rows,
+    skipped: distribution.skipped,
   };
 }
 
@@ -151,71 +152,15 @@ export async function saveDefaultMarkupPercentService(
 }
 
 /**
- * Saves or clears (null) the product's own markup.
- * @throws AppError PRODUCT_NOT_FOUND when the id is invalid, foreign or inactive.
- */
-export async function saveProductMarkupPercentService(
-  userId: VerifiedUserId,
-  productId: string,
-  input: unknown,
-  db: Db = getDrizzleClient(),
-): Promise<string | null> {
-  const { markupPercent } = setProductMarkupInputSchema.parse(input);
-  const id = uuidString.safeParse(productId);
-  if (!id.success) throw new AppError("PRODUCT_NOT_FOUND");
-
-  return db.transaction(async (tx) => {
-    const [owned] = await tx
-      .select({
-        id: products.id,
-        businessId: products.businessId,
-        markupPercent: products.markupPercent,
-      })
-      .from(products)
-      .innerJoin(businesses, eq(products.businessId, businesses.id))
-      .where(
-        and(
-          eq(products.id, id.data),
-          eq(businesses.ownerUserId, userId),
-        ),
-      )
-      .limit(1);
-
-    if (!owned) throw new AppError("PRODUCT_NOT_FOUND");
-
-    const [updated] = await tx
-      .update(products)
-      .set({ markupPercent, updatedAt: new Date() })
-      .where(eq(products.id, owned.id))
-      .returning({ markupPercent: products.markupPercent });
-
-    await recordChanges(tx, userId, {
-      businessId: owned.businessId,
-      entityType: "Product",
-      entityId: owned.id,
-      before: { markupPercent: owned.markupPercent },
-      after: { markupPercent: updated?.markupPercent ?? null },
-    });
-
-    return updated?.markupPercent ?? null;
-  });
-}
-
-/**
- * Saves the markup of one sale row: the presentation when the row is one,
- * otherwise the product.
- * @throws AppError PRODUCT_NOT_FOUND when the row is invalid, foreign or inactive.
+ * Saves the markup of one sale row: the presentation behind the row.
+ * @throws AppError PRODUCT_NOT_FOUND when the presentation is invalid, foreign or inactive.
  */
 export async function saveSaleRowMarkupPercentService(
   userId: VerifiedUserId,
-  target: { productId: string; presentationId: string | null },
+  target: { productId: string; presentationId: string },
   input: unknown,
   db: Db = getDrizzleClient(),
 ): Promise<string | null> {
-  if (!target.presentationId) {
-    return saveProductMarkupPercentService(userId, target.productId, input, db);
-  }
-
   const { markupPercent } = setProductMarkupInputSchema.parse(input);
   const presentationId = uuidString.safeParse(target.presentationId);
   const productId = uuidString.safeParse(target.productId);

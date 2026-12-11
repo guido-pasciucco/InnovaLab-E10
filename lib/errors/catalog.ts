@@ -255,25 +255,20 @@ export const ERROR_CATALOG = {
     message: "No encontramos esa presentación.",
     logLevel: "silent",
   },
+  PRODUCT_PRESENTATION_REQUIRED: {
+    // A product must keep at least one presentation; the last one cannot be
+    // removed. Deleting the product is the explicit way to remove it.
+    status: 422,
+    message:
+      "Un producto necesita al menos una presentación. Si querés eliminarlo, usá Borrar en el catálogo de productos.",
+    logLevel: "silent",
+  },
 
   // Suppliers (supply tenders, docs/flujos/09-licitaciones.md RN-22 and RN-23)
-  SUPPLIER_INVITE_INVALID: {
-    // Unknown, already used or expired link: all look the same.
-    status: 410,
-    message:
-      "Este enlace de invitación ya no sirve: puede haber vencido o ya se usó. Pedile uno nuevo a quien te invitó.",
-    logLevel: "silent",
-  },
-  SUPPLIER_INVITE_OWN: {
-    status: 422,
-    message: "Este enlace lo generaste vos: mandáselo al proveedor para que se registre.",
-    logLevel: "silent",
-  },
   SUPPLIER_CUIT_TAKEN: {
     // RN-23: an existing CUIT never gets a second account.
     status: 409,
-    message:
-      "Ese CUIT ya tiene una cuenta de proveedor. Ingresá con esa cuenta y abrí de nuevo el enlace para quedar vinculado.",
+    message: "Ese CUIT ya tiene una cuenta de proveedor. Ingresá con esa cuenta.",
     logLevel: "silent",
   },
   SUPPLIER_ALREADY_REGISTERED: {
@@ -286,12 +281,24 @@ export const ERROR_CATALOG = {
     message: "Esta sección es solo para proveedores.",
     logLevel: "silent",
   },
+  SUPPLIER_DIRECTORY_FORBIDDEN: {
+    // Suppliers never see their competitors' contact data.
+    status: 403,
+    message: "El listado de proveedores es solo para emprendedores.",
+    logLevel: "silent",
+  },
 
   // Supply tenders (docs/flujos/09-licitaciones.md)
   TENDER_NOT_FOUND: {
     // Missing, foreign or non-uuid tender id: all look the same.
     status: 404,
     message: "No encontramos esa licitación.",
+    logLevel: "silent",
+  },
+  TENDER_DRAFT_NOT_FOUND: {
+    // Missing, foreign or non-uuid draft id: all look the same.
+    status: 404,
+    message: "No encontramos ese borrador.",
     logLevel: "silent",
   },
   TENDER_ACTIVE_EXISTS: {
@@ -307,10 +314,10 @@ export const ERROR_CATALOG = {
     message: "Uno de los insumos ya no está en tu catálogo. Recargá la página y elegilos de nuevo.",
     logLevel: "silent",
   },
-  TENDER_SUPPLIER_NOT_LINKED: {
-    // RN-05: only suppliers registered with this emprendedor.
+  TENDER_SUPPLIER_NOT_FOUND: {
+    // #309: the emprendedor can only choose registered suppliers.
     status: 422,
-    message: "Uno de los proveedores elegidos no está registrado con vos. Recargá la página y elegilos de nuevo.",
+    message: "Ese proveedor no está registrado. Recargá la página y elegilo de nuevo.",
     logLevel: "silent",
   },
   TENDER_NOT_ACTIVE: {
