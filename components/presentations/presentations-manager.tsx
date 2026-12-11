@@ -36,6 +36,7 @@ export function PresentationsManager({ view, packaging }: PresentationsManagerPr
   const [showForm, setShowForm] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<PresentationItem | null>(null);
   const [isDeleting, startDelete] = useTransition();
 
   const costState = describeCostState(product);
@@ -66,9 +67,18 @@ export function PresentationsManager({ view, packaging }: PresentationsManagerPr
     setShowForm(false);
   }, [editing]);
 
+  // Quitar pide confirmación en modal antes de llamar la action (UI-08).
   const handleDelete = (presentation: PresentationItem) => {
-    if (!confirm(`¿Quitar la presentación «${presentation.name}»?`)) return;
+    setPendingDelete(presentation);
+    setStatus(null);
+    setError(null);
+  };
 
+  const confirmDelete = () => {
+    const presentation = pendingDelete;
+    if (!presentation) return;
+
+    setPendingDelete(null);
     setStatus(null);
     setError(null);
     startDelete(async () => {
@@ -87,25 +97,25 @@ export function PresentationsManager({ view, packaging }: PresentationsManagerPr
   return (
     <div className="space-y-6">
       {error && (
-        <p role="alert" className="rounded-[16px] bg-danger-subtle px-4 py-3 text-sm font-medium text-danger">
+        <p role="alert" className="rounded-2xl bg-danger-subtle px-4 py-3 text-sm font-medium text-danger">
           {error}
         </p>
       )}
       {status && (
-        <p role="status" className="rounded-[16px] bg-success-subtle px-4 py-3 text-sm font-medium text-success">
+        <p role="status" className="rounded-2xl bg-success-subtle px-4 py-3 text-sm font-medium text-success">
           {status}
         </p>
       )}
 
       {costState.kind !== "ready" ? (
-        <p role="status" className="rounded-[16px] bg-warning-subtle px-4 py-3 text-sm text-fg">
+        <p role="status" className="rounded-2xl bg-warning-subtle px-4 py-3 text-sm text-fg">
           {costState.message}
         </p>
       ) : (
         product.variableCosts && (
           <>
             {unpricedNames.length > 0 && (
-              <p role="status" className="rounded-[16px] bg-warning-subtle px-4 py-3 text-sm text-fg">
+              <p role="status" className="rounded-2xl bg-warning-subtle px-4 py-3 text-sm text-fg">
                 Packaging sin precio: {unpricedNames.join(", ")}. Cargale el precio en
                 Insumos y packaging; mientras tanto, el costo de las presentaciones que
                 lo usan no está completo.
@@ -136,40 +146,40 @@ export function PresentationsManager({ view, packaging }: PresentationsManagerPr
         </div>
 
         {presentations.length === 0 ? (
-          <div className="rounded-[24px] bg-surface p-8 text-center shadow-sm">
+          <div className="rounded-2xl border border-border-default bg-surface p-8 text-center shadow-sm">
             <p className="text-fg-muted">Todavía no cargaste presentaciones.</p>
             <p className="mt-1 text-sm text-fg-muted">
               Tocá &ldquo;+ Nueva&rdquo; para armar, por ejemplo, la unidad o una caja x6.
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-[24px] bg-surface shadow-sm">
+          <div className="overflow-x-auto rounded-2xl border border-border-default bg-surface shadow-sm">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-border-control">
-                  <th scope="col" className="min-w-40 px-3 py-3 font-semibold text-fg-muted">
+                <tr className="border-b border-border-control bg-surface-tint">
+                  <th scope="col" className="min-w-40 px-3 py-2.5 text-xs font-semibold tracking-wide text-fg-muted uppercase">
                     Nombre
                   </th>
-                  <th scope="col" className="px-3 py-3 whitespace-nowrap font-semibold text-fg-muted">
+                  <th scope="col" className="px-3 py-2.5 whitespace-nowrap text-xs font-semibold tracking-wide text-fg-muted uppercase">
                     Unidades
                   </th>
-                  <th scope="col" className="px-3 py-3 whitespace-nowrap font-semibold text-fg-muted">
+                  <th scope="col" className="px-3 py-2.5 whitespace-nowrap text-xs font-semibold tracking-wide text-fg-muted uppercase">
                     Capacidad mensual
                   </th>
-                  <th scope="col" className="min-w-48 px-3 py-3 font-semibold text-fg-muted">
+                  <th scope="col" className="min-w-48 px-3 py-2.5 text-xs font-semibold tracking-wide text-fg-muted uppercase">
                     Packaging
                   </th>
-                  <th scope="col" className="px-3 py-3 text-right font-semibold text-fg-muted">
+                  <th scope="col" className="px-3 py-2.5 whitespace-nowrap text-right text-xs font-semibold tracking-wide text-fg-muted uppercase">
                     Acciones
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {presentations.map((presentation) => (
-                  <tr key={presentation.id} className="border-b border-border-control last:border-0">
+                  <tr key={presentation.id} className="border-b border-border-default transition-colors last:border-0 hover:bg-surface-tint/70">
                     <td className="px-3 py-3 text-fg">{presentation.name}</td>
-                    <td className="px-3 py-3 text-fg-muted">{presentation.unitsPerPresentation}</td>
-                    <td className="px-3 py-3 whitespace-nowrap text-fg-muted">
+                    <td className="px-3 py-3 tabular-nums text-fg-muted">{presentation.unitsPerPresentation}</td>
+                    <td className="px-3 py-3 whitespace-nowrap tabular-nums text-fg-muted">
                       {formatMonthlyCapacity(presentation.monthlyCapacity)}
                     </td>
                     <td className="px-3 py-3 text-fg-muted">{packagingSummary(presentation)}</td>
@@ -216,6 +226,35 @@ export function PresentationsManager({ view, packaging }: PresentationsManagerPr
             onCancel={closeForm}
             onSaved={handleSaved}
           />
+        </CatalogModal>
+      )}
+
+      {pendingDelete && (
+        <CatalogModal
+          title={`¿Quitar «${pendingDelete.name}»?`}
+          description="Se va a quitar esta presentación del producto. Esta acción no se puede deshacer."
+          onClose={() => setPendingDelete(null)}
+        >
+          <div className="flex flex-wrap justify-end gap-3">
+            <Button
+              variant="outline"
+              size="md"
+              type="button"
+              onClick={() => setPendingDelete(null)}
+              disabled={isDeleting}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="danger"
+              size="md"
+              type="button"
+              onClick={confirmDelete}
+              disabled={isDeleting}
+            >
+              {isDeleting ? "Quitando…" : "Quitar presentación"}
+            </Button>
+          </div>
         </CatalogModal>
       )}
     </div>
