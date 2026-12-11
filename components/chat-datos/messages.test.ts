@@ -87,7 +87,12 @@ describe("toAnswerView", () => {
       { source: "docs/b.md", heading: "Margen" },
     ]);
     expect(view.queries).toHaveLength(1);
-    expect(view.queries[0]).toMatchObject({ sql: "select 1", columns: ["name", "margin"], truncated: false });
+    expect(view.queries[0]).toMatchObject({
+      sql: "select 1",
+      columns: ["name", "margin"],
+      truncated: false,
+      isProjection: false,
+    });
     expect(view.working).toBe(false);
   });
 
@@ -148,6 +153,7 @@ describe("toAnswerView", () => {
         columns: ["producto", "precio", "cuota", "ventas"],
         rows: [{ producto: "Alfajor", precio: "663.00", cuota: "7", ventas: "4641.00" }],
         truncated: false,
+        isProjection: true,
         // "bold" is not a known format, so producto falls back to the plain table format.
         formats: { precio: "currency", cuota: "units", ventas: "currency" },
       },

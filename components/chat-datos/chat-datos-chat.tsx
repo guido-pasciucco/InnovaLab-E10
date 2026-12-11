@@ -260,8 +260,6 @@ export function ChatDatosChat() {
                     <Answer
                       view={toAnswerView(message)}
                       finished={!(busy && index === messages.length - 1)}
-                      suggestions={index === messages.length - 1 && !busy ? SUGGESTIONS : undefined}
-                      onSelectSuggestion={ask}
                     />
                   </div>
                 )}

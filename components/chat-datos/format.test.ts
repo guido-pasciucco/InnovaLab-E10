@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatChartValue, formatTableValue } from "./format";
+import { formatChartValue, formatResultValue, formatTableValue } from "./format";
 
 describe("formatTableValue", () => {
   it("writes a money column in pesos, even when it arrived as text", () => {
@@ -62,5 +62,17 @@ describe("formatChartValue", () => {
     expect(formatChartValue(Number.NaN, "number")).toBe("—");
     expect(formatChartValue(true, "number")).toBe("Sí");
     expect(formatChartValue(false, "number")).toBe("No");
+  });
+});
+
+describe("formatResultValue", () => {
+  it("formats known money columns and localizes behavior values", () => {
+    expect(formatResultValue("600000.00", "amount_period", "number")).toBe("$ 600.000,00");
+    expect(formatResultValue("fixed", "behavior", "number")).toBe("Fijo");
+    expect(formatResultValue("indirect", "traceability", "number")).toBe("Indirecto");
+  });
+
+  it("uses an explicit format before the inferred display format", () => {
+    expect(formatResultValue("7", "cuota", "number", "units")).toBe("7 u.");
   });
 });

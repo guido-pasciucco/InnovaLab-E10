@@ -1,8 +1,10 @@
 import { HelpMarkdown } from "@/components/help/help-markdown";
-import { Button } from "@/components/ui/button";
+import type { ChartCell } from "@/lib/chat-datos/chart-spec";
 
 import { ChartView } from "./chart-view";
+import { formatColumnLabel, formatResultValue } from "./format";
 import { EMPTY_ANSWER_TEXT, type AnswerView, type QueryView } from "./messages";
+import { queryListColumns, removeRedundantQueryBlocks, resultPresentation } from "./presentation";
 import { ResultTable } from "./result-table";
 
 type AnswerProps = {
@@ -10,9 +12,6 @@ type AnswerProps = {
   // The stream for this answer is over. Without text by then, there is
   // nothing to wait for, so a fallback replaces the empty card.
   finished: boolean;
-  // Follow-up questions offered under the last answer once the chat is idle.
-  suggestions?: readonly string[];
-  onSelectSuggestion?: (question: string) => void;
 };
 
 const detailsClass = "rounded-2xl bg-surface-tint px-4 py-2 text-sm text-fg";
@@ -22,20 +21,19 @@ const summaryClass =
 // One answer of the assistant: the text, the charts and tables of the queries
 // it ran, and the documents it read. The SQL only shows when the server sent
 // it (CHAT_DATOS_SHOW_SQL).
-export function Answer({ view, finished, suggestions, onSelectSuggestion }: AnswerProps) {
-  const hasText = view.text !== "";
+export function Answer({ view, finished }: AnswerProps) {
+  const text = removeRedundantQueryBlocks(view.text, view.queries);
+  const hasText = text !== "";
   const showFallback = finished && !hasText && view.queries.length === 0;
-  const showSuggestions =
-    finished && onSelectSuggestion !== undefined && suggestions !== undefined && suggestions.length > 0;
 
   return (
     <div className="space-y-4 text-base text-fg">
-      {hasText && <HelpMarkdown content={view.text} />}
+      {hasText && <HelpMarkdown content={text} />}
 
       {showFallback && <p className="text-fg-muted">{EMPTY_ANSWER_TEXT}</p>}
 
       {view.queries.map((query, index) => (
-        <QueryBlock key={index} query={query} />
+        <QueryBlock key={index} query={query} hasText={hasText} />
       ))}
 
       {!finished && view.working && (
@@ -50,34 +48,22 @@ export function Answer({ view, finished, suggestions, onSelectSuggestion }: Answ
         </p>
       )}
 
-      {showSuggestions && (
-        <div className="flex flex-wrap gap-2 pt-1" aria-label="Preguntas sugeridas">
-          {suggestions.map((suggestion) => (
-            <Button
-              key={suggestion}
-              variant="outline"
-              size="sm"
-              onClick={() => onSelectSuggestion(suggestion)}
-              className="rounded-full! text-xs!"
-            >
-              {suggestion}
-            </Button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
 
-function QueryBlock({ query }: { query: QueryView }) {
+function QueryBlock({ query, hasText }: { query: QueryView; hasText: boolean }) {
   const { chart } = query;
   const hasResult = chart !== undefined || query.rows.length > 0;
+  const presentation = resultPresentation(query);
+  const listColumns = queryListColumns(query);
+  const scalarColumn = listColumns?.label ?? query.columns[0];
+  const scalarValue = scalarColumn ? query.rows[0]?.[scalarColumn] : undefined;
 
   return (
     <div className="space-y-3">
-      {/* Numbers come from the user's loaded data, but they are still an
-          estimate under the current assumptions (see P-22). */}
-      {hasResult && (
+      {/* Only derived break-even values depend on assumptions. */}
+      {hasResult && query.isProjection === true && (
         <p className="inline-flex items-center rounded-full bg-action-tonal px-2.5 py-0.5 text-xs font-semibold text-brand-green-700">
           Estimación
         </p>
@@ -87,27 +73,52 @@ function QueryBlock({ query }: { query: QueryView }) {
         <figure className="m-0 space-y-2">
           <figcaption className="text-sm font-semibold text-fg">{chart.title}</figcaption>
           <ChartView chart={chart} />
+          {chart.type !== "table" && (
+            <div className="sr-only">
+              <ResultTable
+                caption={`${chart.title}: datos`}
+                columns={[chart.x, ...chart.y]}
+                rows={chart.data}
+                format={chart.format}
+              />
+            </div>
+          )}
         </figure>
       )}
 
-      {/* A table chart already is the data; no second copy under it. */}
-      {query.rows.length > 0 && chart?.type !== "table" && (
-        <details className={detailsClass}>
-          <summary className={summaryClass}>Ver los datos</summary>
-          <div className="space-y-2 pb-2">
-            <ResultTable
-              caption="Datos de la consulta"
-              columns={query.columns}
-              rows={query.rows}
-              format="number"
-              columnFormats={query.formats}
-            />
-            {query.truncated && (
-              <p className="text-fg-muted">Hay más filas que las que se muestran.</p>
-            )}
-          </div>
-        </details>
+      {presentation === "scalar" && !hasText && scalarColumn && (
+        <p>
+          <strong>{formatColumnLabel(scalarColumn)}:</strong> {formatQueryValue(scalarValue, scalarColumn, query)}
+        </p>
       )}
+
+      {presentation === "list" && listColumns && query.rows.length > 0 && (
+        <ul aria-label={formatColumnLabel(scalarColumn)} className="list-disc space-y-1 pl-5">
+          {query.rows.map((row, index) => (
+            <li key={index}>
+              {listColumns.value ? (
+                <>
+                  <strong>{formatQueryValue(row[listColumns.label], listColumns.label, query)}</strong>: {formatQueryValue(row[listColumns.value], listColumns.value, query)}
+                </>
+              ) : (
+                formatQueryValue(row[listColumns.label], listColumns.label, query)
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {presentation === "table" && query.rows.length > 0 && (
+        <ResultTable
+          caption="Datos de la consulta"
+          columns={query.columns}
+          rows={query.rows}
+          format="number"
+          columnFormats={query.formats}
+        />
+      )}
+
+      {query.truncated && <p className="text-sm text-fg-muted">Hay más filas que las que se muestran.</p>}
 
       {query.sql && (
         <details className={detailsClass}>
@@ -117,4 +128,9 @@ function QueryBlock({ query }: { query: QueryView }) {
       )}
     </div>
   );
+}
+
+function formatQueryValue(value: unknown, column: string, query: QueryView): string {
+  const cell = value as ChartCell | undefined;
+  return formatResultValue(cell, column, "number", query.formats?.[column]);
 }

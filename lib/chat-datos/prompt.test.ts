@@ -56,10 +56,18 @@ describe("buildSystemPrompt", () => {
     expect(prompt).toContain("La adjudicación vigente de un insumo es la de fecha más reciente.");
   });
 
+  it("re-queries current account data instead of reusing an earlier answer", () => {
+    expect(prompt).toContain("Ejecutala en cada respuesta que pida esos datos");
+    expect(prompt).toContain("no copies cifras ni listas anteriores");
+    expect(prompt).toContain("consultar los datos");
+    expect(prompt).toContain("la interfaz los presenta como lista");
+  });
+
   it("keeps the tone of a data assistant", () => {
     expect(prompt).toContain("una pregunta de aclaración");
     expect(prompt).toContain("No mezcles recargo, margen y contribución");
     expect(prompt).toContain("es hipotético");
+    expect(prompt).toContain("no dupliques letras");
     expect(prompt).not.toContain("Mora");
   });
 
