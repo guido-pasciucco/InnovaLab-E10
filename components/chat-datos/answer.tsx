@@ -4,7 +4,7 @@ import type { ChartCell } from "@/lib/chat-datos/chart-spec";
 import { ChartView } from "./chart-view";
 import { formatColumnLabel, formatResultValue } from "./format";
 import { EMPTY_ANSWER_TEXT, type AnswerView, type QueryView } from "./messages";
-import { queryListColumns, removeRedundantQueryBlocks, resultPresentation } from "./presentation";
+import { combineCostAndSuggestedPrice, queryListColumns, removeRedundantQueryBlocks, resultPresentation } from "./presentation";
 import { ResultTable } from "./result-table";
 
 type AnswerProps = {
@@ -22,7 +22,11 @@ const summaryClass =
 // it ran, and the documents it read. The SQL only shows when the server sent
 // it (CHAT_DATOS_SHOW_SQL).
 export function Answer({ view, finished }: AnswerProps) {
-  const text = removeRedundantQueryBlocks(view.text, view.queries);
+  const capacityQuery = view.queries.find((query) => query.capacityOverview === true);
+  const capacityOverview = capacityQuery !== undefined;
+  const capacitySummary = capacityQuery ? summarizeCapacity(capacityQuery) : null;
+  const text = capacityOverview ? "" : removeRedundantQueryBlocks(view.text, view.queries);
+  const displayQueries = combineCostAndSuggestedPrice(view.queries);
   const hasText = text !== "";
   const showFallback = finished && !hasText && view.queries.length === 0;
 
@@ -30,10 +34,12 @@ export function Answer({ view, finished }: AnswerProps) {
     <div className="space-y-4 text-base text-fg">
       {hasText && <HelpMarkdown content={text} />}
 
+      {capacitySummary && <p>{capacitySummary}</p>}
+
       {showFallback && <p className="text-fg-muted">{EMPTY_ANSWER_TEXT}</p>}
 
-      {view.queries.map((query, index) => (
-        <QueryBlock key={index} query={query} hasText={hasText} />
+      {displayQueries.map((query, index) => (
+        <QueryBlock key={index} query={query} text={text} />
       ))}
 
       {!finished && view.working && (
@@ -52,7 +58,26 @@ export function Answer({ view, finished }: AnswerProps) {
   );
 }
 
-function QueryBlock({ query, hasText }: { query: QueryView; hasText: boolean }) {
+function summarizeCapacity(query: QueryView): string {
+  if (query.rows.length === 0) return "No hay presentaciones para mostrar su capacidad mensual.";
+
+  const positive = query.rows.filter((row) => row.estado_capacidad === "Cargada").length;
+  const zero = query.rows.filter((row) => row.estado_capacidad === "Cargada en 0").length;
+  const missing = query.rows.filter((row) => row.estado_capacidad === "Sin cargar").length;
+  const parts = [
+    positive > 0 ? `${positive} ${presentationWord(positive)} con capacidad mayor que cero` : null,
+    zero > 0 ? `${zero} ${presentationWord(zero)} cargada${zero === 1 ? "" : "s"} en cero` : null,
+    missing > 0 ? `${missing} ${presentationWord(missing)} sin cargar` : null,
+  ].filter((part): part is string => part !== null);
+
+  return `La capacidad se registra por presentación: ${parts.join(" y ")}.`;
+}
+
+function presentationWord(count: number): string {
+  return count === 1 ? "presentación" : "presentaciones";
+}
+
+function QueryBlock({ query, text }: { query: QueryView; text: string }) {
   const { chart } = query;
   const hasResult = chart !== undefined || query.rows.length > 0;
   const presentation = resultPresentation(query);
@@ -74,19 +99,22 @@ function QueryBlock({ query, hasText }: { query: QueryView; hasText: boolean }) 
           <figcaption className="text-sm font-semibold text-fg">{chart.title}</figcaption>
           <ChartView chart={chart} />
           {chart.type !== "table" && (
-            <div className="sr-only">
+            <details className={detailsClass}>
+              <summary className={summaryClass}>Ver datos del grafico</summary>
               <ResultTable
                 caption={`${chart.title}: datos`}
                 columns={[chart.x, ...chart.y]}
                 rows={chart.data}
                 format={chart.format}
               />
-            </div>
+            </details>
           )}
         </figure>
       )}
 
-      {presentation === "scalar" && !hasText && scalarColumn && (
+      {presentation === "scalar" && scalarColumn &&
+        !textMentionsValue(text, scalarValue) &&
+        !textMentionsValue(text, formatQueryValue(scalarValue, scalarColumn, query)) && (
         <p>
           <strong>{formatColumnLabel(scalarColumn)}:</strong> {formatQueryValue(scalarValue, scalarColumn, query)}
         </p>
@@ -115,6 +143,7 @@ function QueryBlock({ query, hasText }: { query: QueryView; hasText: boolean }) 
           rows={query.rows}
           format="number"
           columnFormats={query.formats}
+          projectionColumns={query.projectionColumns}
         />
       )}
 
@@ -133,4 +162,19 @@ function QueryBlock({ query, hasText }: { query: QueryView; hasText: boolean }) 
 function formatQueryValue(value: unknown, column: string, query: QueryView): string {
   const cell = value as ChartCell | undefined;
   return formatResultValue(cell, column, "number", query.formats?.[column]);
+}
+
+function textMentionsValue(text: string, value: unknown): boolean {
+  if (value === null || value === undefined || text === "") return false;
+  const normalizedText = normalizeForScalarMatch(text);
+  const raw = normalizeForScalarMatch(String(value));
+  return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapeRegExp(raw)}(?:$|[^\\p{L}\\p{N}])`, "u").test(normalizedText);
+}
+
+function normalizeForScalarMatch(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").toLocaleLowerCase("es-AR");
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

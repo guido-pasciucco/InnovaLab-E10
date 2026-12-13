@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AppError } from "@/lib/errors/app-error";
 import type { AnalystQueryResult } from "@/lib/services/analyst-query";
 import type { BreakEven } from "@/lib/types/break-even";
+import type { Pricing } from "@/lib/types/pricing";
 
 import { readStream } from "../../tests/support/read-stream";
 import {
@@ -33,6 +34,10 @@ const QUERY_RESULT: AnalystQueryResult = {
   durationMs: 7,
 };
 
+const PRICING_RESULT: Pricing = {
+  period: "2026-12", status: "ready", totalExpenses: "1000.00", defaultMarkupPercent: "30.00", skipped: [], rows: [],
+};
+
 const usage = (input: number, output: number) => ({
   inputTokens: { total: input, noCache: input, cacheRead: undefined, cacheWrite: undefined },
   outputTokens: { total: output, text: output, reasoning: undefined },
@@ -58,22 +63,38 @@ const breakEvenStep: LanguageModelV4StreamPart[] = [
   { type: "finish", finishReason: { unified: "tool-calls", raw: undefined }, usage: usage(5, 5) },
 ];
 
+const catalogMetricsStep: LanguageModelV4StreamPart[] = [
+  { type: "stream-start", warnings: [] },
+  { type: "tool-call", toolCallId: "c1", toolName: "get_catalog_metrics", input: "{}" },
+  { type: "finish", finishReason: { unified: "tool-calls", raw: undefined }, usage: usage(5, 5) },
+];
+
+const catalogCapacityStep: LanguageModelV4StreamPart[] = [
+  { type: "stream-start", warnings: [] },
+  { type: "tool-call", toolCallId: "c2", toolName: "get_catalog_metrics", input: JSON.stringify({ mode: "capacity" }) },
+  { type: "finish", finishReason: { unified: "tool-calls", raw: undefined }, usage: usage(5, 5) },
+];
+
 const step = (chunks: LanguageModelV4StreamPart[]) => ({ stream: simulateReadableStream({ chunks }) });
 
-function run(model: MockLanguageModelV4, overrides: Partial<ChatDatosAgentOptions> = {}) {
+function run(
+  model: MockLanguageModelV4,
+  overrides: Omit<Partial<ChatDatosAgentOptions>, "deps"> & { deps?: Partial<ChatDatosAgentOptions["deps"]> } = {},
+) {
   const logs: ChatDatosLogEntry[] = [];
   const runSql = vi.fn(async () => QUERY_RESULT);
   const searchDocuments = vi.fn(async () => []);
+  const { deps: depsOverride, ...optionOverrides } = overrides;
 
   const stream = streamChatDatosAnswer({
     model,
     instructions: "Reglas del agente.",
     question: "¿Cuánto gasté por mes?",
     history: [],
-    deps: { runSql, searchDocuments, getBreakEven: vi.fn() },
+    deps: { runSql, searchDocuments, getCatalogMetrics: vi.fn(async () => PRICING_RESULT), getBreakEven: vi.fn(), ...depsOverride },
     showSql: false,
     log: (entry) => logs.push(entry),
-    ...overrides,
+    ...optionOverrides,
   });
 
   return { stream, logs, runSql, searchDocuments };
@@ -159,7 +180,7 @@ describe("streamChatDatosAnswer", () => {
     expect(JSON.stringify(call.prompt[3])).toContain("¿y el mes pasado?");
     expect(call.maxOutputTokens).toBe(CHAT_DATOS_MAX_OUTPUT_TOKENS);
     expect(call.temperature).toBe(0);
-    expect(call.tools?.map((tool) => tool.name).sort()).toEqual(["get_break_even", "run_sql", "search_documents"]);
+    expect(call.tools?.map((tool) => tool.name).sort()).toEqual(["get_break_even", "get_catalog_metrics", "run_sql", "search_documents"]);
   });
 
   it("stops after the step limit even if the model never stops asking for the query", async () => {
@@ -192,7 +213,7 @@ describe("streamChatDatosAnswer", () => {
     // Bedrock refuses tool calls in the history when the request has no tools:
     // the last call keeps them, and never asks for "none".
     for (const call of model.doStreamCalls) {
-      expect(call.tools).toHaveLength(3);
+      expect(call.tools).toHaveLength(4);
       expect(call.toolChoice).not.toEqual({ type: "none" });
     }
   });
@@ -255,6 +276,40 @@ describe("streamChatDatosAnswer", () => {
       output: { ok: true, status: "incomplete", faltan: [{ producto: "Alfajor", motivo: "sin precio" }] },
     });
     await vi.waitFor(() => expect(logs[0]?.breakEvens).toEqual([{ status: "incomplete" }]));
+  });
+
+  it("calls the cost and pricing engines and marks only the suggested price as a projection", async () => {
+    const getCatalogMetrics = vi.fn(async () => PRICING_RESULT);
+    const model = new MockLanguageModelV4({
+      doStream: [step(catalogMetricsStep), step(textStep("Estos son los costos calculados y los precios sugeridos."))],
+    });
+    const { stream } = run(model, {
+      deps: { getCatalogMetrics },
+    });
+
+    const chunks = await readStream(stream);
+    expect(getCatalogMetrics).toHaveBeenCalledOnce();
+    expect(chunks.find((chunk) => chunk.type === "tool-output-available")).toMatchObject({
+      output: {
+        ok: true,
+        columns: ["producto", "costo_variable_unitario", "precio_sugerido"],
+        projectionColumns: ["precio_sugerido"],
+      },
+    });
+  });
+
+  it("returns capacity rows from the pricing source when the agent selects capacity mode", async () => {
+    const getCatalogMetrics = vi.fn(async () => PRICING_RESULT);
+    const model = new MockLanguageModelV4({
+      doStream: [step(catalogCapacityStep), step(textStep("La capacidad está cargada por presentación."))],
+    });
+    const { stream } = run(model, { deps: { getCatalogMetrics } });
+
+    const chunks = await readStream(stream);
+    expect(getCatalogMetrics).toHaveBeenCalledOnce();
+    expect(chunks.find((chunk) => chunk.type === "tool-output-available")).toMatchObject({
+      output: { ok: true, mode: "capacity", columns: ["presentacion", "capacidad_mensual", "estado_capacidad"] },
+    });
   });
 
   it("logs the error code when get_break_even fails", async () => {

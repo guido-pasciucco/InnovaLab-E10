@@ -1,4 +1,4 @@
-import { createElement } from "react";
+﻿import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -290,6 +290,162 @@ describe("Answer", () => {
     expect(html.match(/Luz/g)).toHaveLength(1);
   });
 
+  it("removes a titled one-row Markdown table only when its headers and values match", () => {
+    const exact = render({
+      text: "Producto consultado:\n| Producto | Precio |\n|---|---|\n| Pan lactal | $ 1.200,00 |",
+      queries: [{ columns: ["product", "price"], rows: [{ product: "Pan lactal", price: "1200.00" }], truncated: false }],
+    });
+    expect(exact).toContain("Producto consultado:");
+    expect(exact).not.toContain("| Producto |");
+
+    const differentValue = render({
+      text: "| Producto | Precio |\n|---|---|\n| Pan lactal | $ 900,00 |",
+      queries: [{ columns: ["product", "price"], rows: [{ product: "Pan lactal", price: "1200.00" }], truncated: false }],
+    });
+    expect(differentValue).toContain("| Pan lactal | $ 900,00 |");
+
+    const differentHeader = render({
+      text: "| Producto | Costo |\n|---|---|\n| Pan lactal | $ 1.200,00 |",
+      queries: [{ columns: ["product", "price"], rows: [{ product: "Pan lactal", price: "1200.00" }], truncated: false }],
+    });
+    expect(differentHeader).toContain("| Producto | Costo |");
+  });
+
+  it("removes a composite table only when each cell matches its source tool", () => {
+    const sqlResult: QueryView = {
+      columns: ["producto", "costo_variable_unitario"],
+      rows: [
+        { producto: "Pan lactal de avena", costo_variable_unitario: "5580539.20" },
+        { producto: "Pan de hamburguesas", costo_variable_unitario: "2015782.60" },
+        { producto: "Focaccia", costo_variable_unitario: "1016522.10" },
+      ],
+      truncated: false,
+    };
+    const projection: QueryView = {
+      columns: ["producto", "precio", "cuota", "ventas"],
+      rows: [{ producto: "Pan lactal de avena · 1 unidad", precio: "30031.64", cuota: "38", ventas: "1141124.89" }],
+      truncated: false,
+      isProjection: true,
+    };
+    const table =
+      "| Producto | Costo variable unitario | Precio sugerido |\n" +
+      "|---|---|---|\n" +
+      "| Pan lactal de avena | $ 5.580.539,20 | $ 30.031,64 |\n" +
+      "| Pan de hamburguesas | $ 2.015.782,60 | — |\n" +
+      "| Focaccia | $ 1.016.522,10 | — |";
+    const exact = render({ text: `Comparación disponible.\n\n${table}`, queries: [sqlResult, projection] });
+    expect(exact).toContain("Comparación disponible.");
+    expect(exact).not.toContain("| Producto |");
+    expect(exact).toContain(">Costo variable unitario</th>");
+    expect(exact).toContain(">Precio sugerido</th>");
+    expect(exact).toContain("$ 5.580.539,20");
+    expect(exact).toContain("$ 30.031,64");
+    expect(exact).toContain("Estimaci\u00f3n");
+    expect(exact).toContain("—</td>");
+    expect(exact.match(/<table/g)).toHaveLength(1);
+
+    const mismatch = render({ text: table.replace("$ 1.016.522,10", "$ 9.999,00"), queries: [sqlResult, projection] });
+    expect(mismatch).toContain("$ 9.999,00");
+  });
+
+  it("removes a CVU table that uses the common presentation and CVU headers", () => {
+    const table =
+      "| Presentación | CVU | Precio sugerido |\n" +
+      "|---|---|---|\n" +
+      "| Pan lactal de avena · 1 unidad | $ 1.161,26 | $ 30.031,64 |\n" +
+      "| Pan de hamburguesas · Bolsa x 4 | $ 763,26 | — |\n" +
+      "| Pan de hamburguesas · Bolsa x 6 | $ 1.064,88 | — |\n" +
+      "| Pan de hamburguesas · Bolsa x 15 | $ 2.387,21 | — |\n" +
+      "| Focaccia · Focaccia | $ 236,99 | — |";
+    const html = render({
+      text: `Acá está la comparación:\n\n${table}`,
+      queries: [{
+        columns: ["producto", "costo_variable_unitario", "precio_sugerido"],
+        rows: [
+          { producto: "Pan lactal de avena · 1 unidad", costo_variable_unitario: "1161.26", precio_sugerido: "30031.64" },
+          { producto: "Pan de hamburguesas · Bolsa x 4", costo_variable_unitario: "763.26", precio_sugerido: null },
+          { producto: "Pan de hamburguesas · Bolsa x 6", costo_variable_unitario: "1064.88", precio_sugerido: null },
+          { producto: "Pan de hamburguesas · Bolsa x 15", costo_variable_unitario: "2387.21", precio_sugerido: null },
+          { producto: "Focaccia · Focaccia", costo_variable_unitario: "236.99", precio_sugerido: null },
+        ],
+        truncated: false,
+        projectionColumns: ["precio_sugerido"],
+      }],
+    });
+
+    expect(html).not.toContain("| Presentación |");
+    expect(html).toContain(">Costo variable unitario</th>");
+    expect(html).toContain(">Precio sugerido<span");
+    expect(html.match(/<table/g)).toHaveLength(1);
+  });
+
+  it("keeps only the engine table when the model adds an aggregate or extra column", () => {
+    const html = render({
+      text:
+        "Acá está la comparación:\n\n" +
+        "| Presentación | CVU | Precio sugerido | Margen |\n" +
+        "|---|---|---|---|\n" +
+        "| Pan lactal de avena | $ 1.161,26 | $ 30.031,64 | $ 28.870,38 |",
+      queries: [{
+        columns: ["producto", "costo_variable_unitario", "precio_sugerido"],
+        rows: [{ producto: "Pan lactal de avena · 1 unidad", costo_variable_unitario: "1161.26", precio_sugerido: "30031.64" }],
+        truncated: false,
+        projectionColumns: ["precio_sugerido"],
+        suppressMarkdownTables: true,
+      }],
+    });
+
+    expect(html).not.toContain("| Presentación |");
+    expect(html).not.toContain("Margen");
+    expect(html).toContain("Pan lactal de avena · 1 unidad");
+    expect(html.match(/<table/g)).toHaveLength(1);
+  });
+
+  it("shows a concise capacity summary and table without repeating presentation rows", () => {
+    const html = render({
+      text:
+        "Con capacidad mensual cargada:\n- Pan lactal · Unidad: 50 unidades\n\n" +
+        "Sin capacidad mensual:\n- Focaccia · Unidad\n\nCómo lo calculé: revisé cada presentación.",
+      queries: [{
+        columns: ["presentacion", "capacidad_mensual", "estado_capacidad"],
+        rows: [
+          { presentacion: "Pan lactal · Unidad", capacidad_mensual: 50, estado_capacidad: "Cargada" },
+          { presentacion: "Focaccia · Unidad", capacidad_mensual: null, estado_capacidad: "Sin cargar" },
+        ],
+        truncated: false,
+        suppressMarkdownTables: true,
+        capacityOverview: true,
+      }],
+    });
+
+    expect(html).not.toContain("Con capacidad mensual cargada");
+    expect(html).not.toContain("Sin capacidad mensual:");
+    expect(html).not.toContain("Cómo lo calculé");
+    expect(html).toContain("La capacidad se registra por presentación: 1 presentación con capacidad mayor que cero y 1 presentación sin cargar.");
+    expect(html).toContain("Pan lactal · Unidad");
+    expect(html.match(/Pan lactal · Unidad/g)).toHaveLength(1);
+    expect(html.toLowerCase()).toContain("sin cargar");
+    expect(html.match(/<table/g)).toHaveLength(1);
+  });
+
+  it("does not treat a shorter product name as a duplicate list item", () => {
+    const html = render({
+      text: "Tus productos: \n\n- Pan",
+      queries: [{ columns: ["product"], rows: [{ product: "Pan lactal" }], truncated: false }],
+    });
+    expect(html).toContain(">Pan</li>");
+    expect(html).toContain("Pan lactal");
+  });
+
+  it("removes a one-row list with a title when the named result is exact", () => {
+    const html = render({
+      text: "Producto encontrado:\n- Pan lactal",
+      queries: [{ columns: ["product"], rows: [{ product: "Pan lactal" }], truncated: false }],
+    });
+    expect(html).toContain("Producto encontrado:");
+    expect(html.match(/Pan lactal/g)).toHaveLength(1);
+  });
+
   it("formats the columns the tool declares and leaves the rest as they came", () => {
     const html = render({
       queries: [
@@ -348,7 +504,7 @@ describe("Answer", () => {
     expect(html).not.toContain("<details");
   });
 
-  it("labels a bar chart and provides its values to screen readers without a disclosure", () => {
+  it("labels a bar chart and exposes its values in a visible disclosure", () => {
     const html = render({
       text: "Precios por insumo:\n\n- Harina\n- Azúcar",
       queries: [
@@ -370,10 +526,9 @@ describe("Answer", () => {
     });
 
     expect(html).toContain('aria-label="Gráfico: Precio por insumo"');
-    expect(html).toContain('class="sr-only"');
+    expect(html).toContain("Ver datos del grafico");
     expect(html).toContain("<table");
-    expect(html).not.toContain("Ver los datos");
-    expect(html).not.toContain("<details");
+    expect(html).toContain("<details");
     expect(html.match(/Harina/g)).toHaveLength(1);
     expect(html.match(/Azúcar/g)).toHaveLength(1);
   });
@@ -390,6 +545,24 @@ describe("Answer", () => {
     const html = render({ queries: [{ ...QUERY, isProjection: true }] });
 
     expect(html).toContain("Estimación");
+  });
+
+  it("marks only the suggested-price column as an estimate, leaving the CVU factual", () => {
+    const html = render({
+      queries: [{
+        columns: ["producto", "costo_variable_unitario", "precio_sugerido"],
+        rows: [{ producto: "Pan lactal", costo_variable_unitario: "900.00", precio_sugerido: "1300.00" }],
+        truncated: false,
+        projectionColumns: ["precio_sugerido"],
+      }],
+    });
+
+    expect(html).toContain(">Costo variable unitario</th>");
+    expect(html).toContain(">Precio sugerido<span");
+    expect(html).toContain("text-xs font-normal text-fg-muted");
+    expect(html).toContain("$ 900,00");
+    expect(html).toContain("$ 1.300,00");
+    expect(html.match(/inline-flex.*EstimaciÃƒÂ³n/)).toBeNull();
   });
 
   it("lists the documents the answer relied on", () => {

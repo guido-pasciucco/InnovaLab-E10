@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatChartValue, formatResultValue, formatTableValue } from "./format";
+import { formatChartValue, formatColumnLabel, formatResultValue, formatTableValue } from "./format";
 
 describe("formatTableValue", () => {
   it("writes a money column in pesos, even when it arrived as text", () => {
@@ -74,5 +74,20 @@ describe("formatResultValue", () => {
 
   it("uses an explicit format before the inferred display format", () => {
     expect(formatResultValue("7", "cuota", "number", "units")).toBe("7 u.");
+  });
+
+  it("localizes analyst aliases and additional currency columns", () => {
+    expect(formatResultValue("1200.00", "unit_price", "number")).toBe("$ 1.200,00");
+    expect(formatResultValue("fixed", "comportamiento", "number")).toBe("Fijo");
+    expect(formatResultValue("indirect", "trazabilidad", "number")).toBe("Indirecto");
+    expect(formatColumnLabel("supplier_name")).toBe("Proveedor");
+    expect(formatColumnLabel("tender_number")).toBe("Número de licitación");
+    expect(formatColumnLabel("costo_variable_unitario")).toBe("Costo variable unitario");
+    expect(formatColumnLabel("recargo")).toBe("Recargo");
+    expect(formatColumnLabel("unmapped_field")).toBe("Dato");
+    expect(formatResultValue("12.5", "percentage", "number")).toBe("12,5 %");
+    expect(formatResultValue("30.00", "recargo", "number")).toBe("30 %");
+    expect(formatResultValue("1016522.10", "costo_variable_unitario", "number")).toBe("$ 1.016.522,10");
+    expect(formatResultValue("2026-12-03", "due_date", "number")).toBe("03/12/2026");
   });
 });

@@ -23,6 +23,9 @@ describe("buildSystemPrompt", () => {
   it("names the tools and the step limit", () => {
     expect(prompt).toContain("search_documents");
     expect(prompt).toContain("run_sql");
+    expect(prompt).toContain("get_catalog_metrics");
+    expect(prompt).toContain("mode=capacity");
+    expect(prompt).toContain("fila por presentación");
     expect(prompt).toContain("get_break_even");
     expect(prompt).toContain(`hasta ${CHAT_DATOS_MAX_STEPS} pasos`);
   });
@@ -39,6 +42,11 @@ describe("buildSystemPrompt", () => {
     expect(prompt).toContain("No muestres SQL");
     expect(prompt).toContain("No armes una tabla en el texto");
     expect(prompt).toContain("La pantalla ya muestra la tabla");
+  });
+
+  it("routes catalog costs and suggested prices through the deterministic engine", () => {
+    expect(prompt).toContain("Usá siempre este motor en vez de calcularlos con SQL");
+    expect(prompt).toContain("el precio sugerido es una proyección");
   });
 
   it("reports the 30 row limit and the truncated flag", () => {

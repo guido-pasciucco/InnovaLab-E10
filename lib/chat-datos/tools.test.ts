@@ -3,11 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import { AppError } from "@/lib/errors/app-error";
 import type { AnalystQueryResult } from "@/lib/services/analyst-query";
 import type { BreakEven } from "@/lib/types/break-even";
+import type { Pricing } from "@/lib/types/pricing";
 
 import type { ChartSpec } from "./chart-spec";
 import {
   createChatDatosTools,
   type BreakEvenOutput,
+  type CatalogMetricsOutput,
   type ChatDatosToolDeps,
   type RunSqlOutput,
   type SearchDocumentsOutput,
@@ -29,6 +31,7 @@ function setup(overrides: Partial<ChatDatosToolDeps> = {}) {
   const deps: ChatDatosToolDeps = {
     searchDocuments: vi.fn(async () => []),
     runSql: vi.fn(async () => QUERY_RESULT),
+    getCatalogMetrics: vi.fn(async () => READY_PRICING),
     getBreakEven: vi.fn(async () => READY_BREAK_EVEN),
     ...overrides,
   };
@@ -43,8 +46,32 @@ function setup(overrides: Partial<ChatDatosToolDeps> = {}) {
     sql: async (input: Parameters<NonNullable<typeof tools.run_sql.execute>>[0]) =>
       (await tools.run_sql.execute!(input, options)) as RunSqlOutput,
     breakEven: async () => (await tools.get_break_even.execute!({}, options)) as BreakEvenOutput,
+    catalogMetrics: async () => (await tools.get_catalog_metrics.execute!({ mode: "metrics" }, options)) as CatalogMetricsOutput,
+    catalogCapacity: async () => (await tools.get_catalog_metrics.execute!({ mode: "capacity" }, options)) as CatalogMetricsOutput,
   };
 }
+
+const READY_PRICING: Pricing = {
+  period: "2026-12",
+  status: "ready",
+  totalExpenses: "1200.00",
+  defaultMarkupPercent: "30.00",
+  skipped: [],
+  rows: [
+    {
+      rowId: "r1", productId: "p1", presentationId: "pr1", name: "Pan lactal · 1 unidad", capacity: 38,
+      editHref: "/presentations/pr1", variableUnit: "900.00", variableUnavailableCode: null,
+      unitCost: "1000.00", ownMarkupPercent: null, markupPercent: "30.00", markupSource: "business",
+      price: "1300.00", profitUnit: "300.00", realMarginPct: "23.0769", unavailableCode: null,
+    },
+    {
+      rowId: "r2", productId: "p2", presentationId: "pr2", name: "Focaccia · 1 unidad", capacity: null,
+      editHref: "/presentations/pr2", variableUnit: "250.00", variableUnavailableCode: null,
+      unitCost: null, ownMarkupPercent: null, markupPercent: "30.00", markupSource: "business",
+      price: null, profitUnit: null, realMarginPct: null, unavailableCode: "NO_TOTAL_COST",
+    },
+  ],
+};
 
 // totalExpenses differs from periodFixedCosts on purpose: "gastos" must come
 // from the engine's totals, and a swap between the two would show here.
@@ -237,6 +264,52 @@ describe("run_sql: what the model sees", () => {
   it("gets the failure reason", async () => {
     const seen = await modelOutput({ ok: false, error: "rejected", reason: "Solo SELECT." });
     expect(seen).toEqual({ type: "json", value: { error: "rejected", reason: "Solo SELECT." } });
+  });
+});
+
+describe("get_catalog_metrics", () => {
+  it("returns the engine CVU and suggested price, preserving missing-capacity reasons", async () => {
+    const { catalogMetrics, deps } = setup();
+    const result = await catalogMetrics();
+
+    expect(result).toMatchObject({
+      ok: true,
+      period: "2026-12",
+      columns: ["producto", "costo_variable_unitario", "precio_sugerido"],
+      projectionColumns: ["precio_sugerido"],
+      rows: [
+        { producto: "Pan lactal · 1 unidad", costo_variable_unitario: "900.00", precio_sugerido: "1300.00", motivo_precio: null },
+        { producto: "Focaccia · 1 unidad", costo_variable_unitario: "250.00", precio_sugerido: null, capacidad_mensual: null, motivo_precio: "Falta cargar capacidad mensual." },
+      ],
+    });
+    expect(deps.getCatalogMetrics).toHaveBeenCalledOnce();
+  });
+
+  it("returns one capacity status per presentation and distinguishes zero from missing", async () => {
+    const pricingWithZero: Pricing = {
+      ...READY_PRICING,
+      rows: [READY_PRICING.rows[0], READY_PRICING.rows[1], {
+        ...READY_PRICING.rows[0], rowId: "r3", presentationId: "pr3", name: "Pan lactal · Caja x6", capacity: 0,
+      }],
+    };
+    const { catalogCapacity } = setup({ getCatalogMetrics: vi.fn(async () => pricingWithZero) });
+    const result = await catalogCapacity();
+
+    expect(result).toEqual({
+      ok: true,
+      mode: "capacity",
+      columns: ["presentacion", "capacidad_mensual", "estado_capacidad"],
+      rows: [
+        { presentacion: "Pan lactal · 1 unidad", capacidad_mensual: 38, estado_capacidad: "Cargada" },
+        { presentacion: "Focaccia · 1 unidad", capacidad_mensual: null, estado_capacidad: "Sin cargar" },
+        { presentacion: "Pan lactal · Caja x6", capacidad_mensual: 0, estado_capacidad: "Cargada en 0" },
+      ],
+    });
+  });
+
+  it("reports application errors without exposing internal errors", async () => {
+    const { catalogMetrics } = setup({ getCatalogMetrics: vi.fn().mockRejectedValue(new AppError("UNAUTHORIZED")) });
+    await expect(catalogMetrics()).resolves.toMatchObject({ ok: false, reason: "No pude calcular los costos y precios del catálogo." });
   });
 });
 

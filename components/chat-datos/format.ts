@@ -27,18 +27,27 @@ const COLUMN_LABELS: Readonly<Record<string, string>> = {
   business_id: "Identificador del negocio",
   average_price: "Precio promedio",
   avg_price: "Precio promedio",
+  amount_total: "Monto total",
   behavior: "Comportamiento",
   break_even_sales: "Ventas de equilibrio",
+  break_even_units: "Unidades de equilibrio",
   break_even_units_whole: "Unidades de equilibrio",
   cantidad_productos: "Cantidad de productos",
+  capacidad_mensual: "Capacidad mensual",
   concept: "Concepto",
   count: "Cantidad",
   cost: "Costo",
   cost_unit: "Costo unitario",
+  costo_variable_unitario: "Costo variable unitario",
+  recargo: "Recargo",
+  created_at: "Fecha de creaci\u00f3n",
+  currency: "Moneda",
   cuota: "Unidades",
   expense_count: "Cantidad de gastos",
+  expense_name: "Gasto",
   expenses_count: "Cantidad de gastos",
   id: "Identificador",
+  kind: "Tipo",
   indirect_cost: "Costo indirecto",
   month: "Mes",
   n: "Cantidad",
@@ -49,7 +58,19 @@ const COLUMN_LABELS: Readonly<Record<string, string>> = {
   presentation_name: "Presentación",
   presentacion: "Presentación",
   purchase_price: "Precio de compra",
+  unit_price: "Precio unitario",
+  total: "Total",
+  variable_cost_unit_amount: "Costo variable unitario",
+  variable_cost_status: "Estado del costo variable",
+  yield_quantity: "Rendimiento",
+  supplier_name: "Proveedor",
+  tender_number: "N\u00famero de licitaci\u00f3n",
+  tender_title: "Licitaci\u00f3n",
+  offer_number: "N\u00famero de oferta",
+  order_number: "N\u00famero de orden",
+  date: "Fecha",
   price: "Precio",
+  precio_sugerido: "Precio sugerido",
   precio: "Precio",
   product: "Producto",
   product_count: "Cantidad de productos",
@@ -62,10 +83,10 @@ const COLUMN_LABELS: Readonly<Record<string, string>> = {
   sales: "Ventas",
   sales_count: "Cantidad de ventas",
   status: "Estado",
+  estado_capacidad: "Estado de capacidad",
   supply: "Insumo",
   supplier_id: "Identificador del proveedor",
   supply_name: "Insumo",
-  total: "Total",
   total_amount: "Monto total",
   total_cost: "Costo total",
   total_products: "Total de productos",
@@ -128,6 +149,21 @@ const COLUMN_WORDS: Readonly<Record<string, string>> = {
   updated: "actualización",
   units: "unidades",
   supplier: "proveedor",
+  tender: "licitacion",
+  tenders: "licitaciones",
+  offer: "oferta",
+  offers: "ofertas",
+  award: "adjudicacion",
+  awarded: "adjudicado",
+  purchase: "compra",
+  order: "orden",
+  orders: "ordenes",
+  draft: "borrador",
+  drafts: "borradores",
+  packaging: "envase",
+  published: "publicado",
+  valid: "vigente",
+  expires: "vencimiento",
   value: "valor",
   variable: "variable",
   year: "año",
@@ -141,9 +177,11 @@ export function formatColumnLabel(column: string): string {
   const words = key
     .split(/[_\s]+/)
     .filter(Boolean)
-    .map((word) => COLUMN_WORDS[word] ?? word);
+    .map((word) => COLUMN_WORDS[word]);
   if (words.length === 0) return column;
-  return words[0][0].toLocaleUpperCase("es-AR") + words[0].slice(1) + (words.length > 1 ? ` ${words.slice(1).join(" ")}` : "");
+  if (words.some((word) => word === undefined)) return "Dato";
+  const translated = words as string[];
+  return translated[0][0].toLocaleUpperCase("es-AR") + translated[0].slice(1) + (translated.length > 1 ? ` ${translated.slice(1).join(" ")}` : "");
 }
 
 const NUMERIC_TEXT = /^-?\d+(\.\d+)?$/;
@@ -163,16 +201,34 @@ const CURRENCY_COLUMNS = new Set([
   "price",
   "cost",
   "cost_unit",
+  "costo_variable_unitario",
   "total_amount",
   "total_cost",
   "total_sales",
+  "unit_price",
+  "monto",
+  "precio",
+  "precio_sugerido",
+  "variable_cost_unit_amount",
+  "break_even_sales",
+  "avg_price",
+  "average_price",
+  "total",
+  "sales",
   "ventas",
 ]);
 
 const CATEGORY_VALUES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   behavior: { fixed: "Fijo", variable: "Variable" },
+  comportamiento: { fixed: "Fijo", variable: "Variable", fijo: "Fijo" },
   traceability: { direct: "Directo", indirect: "Indirecto" },
+  trazabilidad: { direct: "Directo", indirect: "Indirecto", directo: "Directo", indirecto: "Indirecto" },
+  variable_cost_status: { ready: "Disponible", missing: "Faltante", incomplete: "Incompleto" },
+  kind: { supply: "Insumo", packaging: "Envase", product: "Producto" },
 };
+
+const PERCENT_COLUMNS = new Set(["percent", "percentage", "margin_percent", "default_markup_percent", "markup_percent", "recargo", "rate", "tasa", "porcentaje"]);
+const DATE_COLUMNS = new Set(["date", "created_at", "updated_at", "published_at", "due_date", "expires_at"]);
 
 export function formatResultValue(
   value: ChartCell | undefined,
@@ -184,9 +240,16 @@ export function formatResultValue(
   if (typeof value === "string") {
     const localizedValue = CATEGORY_VALUES[normalizedColumn]?.[value.toLowerCase()];
     if (localizedValue) return localizedValue;
+    const dateParts = DATE_COLUMNS.has(normalizedColumn) ? value.match(/^(\d{4})-(\d{2})-(\d{2})$/) : null;
+    if (dateParts) return `${dateParts[3]}/${dateParts[2]}/${dateParts[1]}`;
   }
   if (columnFormat) return formatTableValue(value, columnFormat);
-  return formatChartValue(value, CURRENCY_COLUMNS.has(normalizedColumn) ? "currency" : format);
+  const inferredFormat = CURRENCY_COLUMNS.has(normalizedColumn)
+    ? "currency"
+    : PERCENT_COLUMNS.has(normalizedColumn)
+      ? "percent"
+      : format;
+  return formatChartValue(value, inferredFormat);
 }
 
 export function formatChartValue(value: ChartCell | undefined, format: ChartFormat): string {

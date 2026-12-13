@@ -19,6 +19,7 @@ import { TABLE_COLUMN_FORMATS, type TableColumnFormat } from "./format";
 export const RUN_SQL_PART = "tool-run_sql";
 export const SEARCH_DOCUMENTS_PART = "tool-search_documents";
 export const BREAK_EVEN_PART = "tool-get_break_even";
+export const CATALOG_METRICS_PART = "tool-get_catalog_metrics";
 
 // Same text the server sends when a stream breaks (STREAM_ERROR_TEXT in
 // lib/chat-datos/agent.ts), used for any failure the browser cannot explain.
@@ -36,6 +37,14 @@ export type QueryView = {
   chart?: ResolvedChart;
   // Format of some columns, when the tool declares it (get_break_even).
   formats?: Partial<Record<string, TableColumnFormat>>;
+  // A structured result may contain both loaded costs and projected prices.
+  projectionColumns?: string[];
+  // Catalog metrics are already rendered as a canonical table. Model-authored
+  // Markdown tables alongside them can aggregate or add unsupported columns.
+  suppressMarkdownTables?: boolean;
+  // Capacity mode is a complete per-presentation answer; model text may repeat
+  // the same rows as lists, so the table is the sole presentation.
+  capacityOverview?: boolean;
 };
 
 export type SourceView = { source: string; heading: string };
@@ -54,9 +63,13 @@ type Part = UIMessage["parts"][number];
 export function messageText(message: UIMessage): string {
   return message.parts
     .filter((part): part is Extract<Part, { type: "text" }> => part.type === "text")
-    .map((part) => part.text.trim())
+    .map((part) => message.role === "assistant" ? correctKnownTypo(part.text.trim()) : part.text.trim())
     .filter((text) => text !== "")
     .join("\n\n");
+}
+
+function correctKnownTypo(text: string): string {
+  return text.replace(/(?<![\p{L}\p{N}])listt[eé](?![\p{L}\p{N}])/giu, "listé");
 }
 
 export function toAnswerView(message: UIMessage): AnswerView {
@@ -65,7 +78,7 @@ export function toAnswerView(message: UIMessage): AnswerView {
   let working = false;
 
   for (const part of message.parts) {
-    if (part.type !== RUN_SQL_PART && part.type !== SEARCH_DOCUMENTS_PART && part.type !== BREAK_EVEN_PART) continue;
+    if (part.type !== RUN_SQL_PART && part.type !== SEARCH_DOCUMENTS_PART && part.type !== BREAK_EVEN_PART && part.type !== CATALOG_METRICS_PART) continue;
     const tool = part as { state?: string; output?: unknown };
 
     if (tool.state !== "output-available") {
@@ -73,9 +86,15 @@ export function toAnswerView(message: UIMessage): AnswerView {
       continue;
     }
 
-    if (part.type === RUN_SQL_PART || part.type === BREAK_EVEN_PART) {
+    if (part.type === RUN_SQL_PART || part.type === BREAK_EVEN_PART || part.type === CATALOG_METRICS_PART) {
       const query = readQuery(tool.output, part.type === BREAK_EVEN_PART);
-      if (query) queries.push(query);
+      if (query) {
+        if (part.type === CATALOG_METRICS_PART) {
+          query.suppressMarkdownTables = true;
+          if (isRecord(tool.output) && tool.output.mode === "capacity") query.capacityOverview = true;
+        }
+        queries.push(query);
+      }
     } else {
       for (const source of readSources(tool.output)) {
         if (!sources.some((known) => known.source === source.source && known.heading === source.heading)) {
@@ -162,6 +181,9 @@ function readQuery(output: unknown, isProjection: boolean): QueryView | null {
   if (chart) query.chart = chart;
   const formats = readFormats(output.formats);
   if (formats) query.formats = formats;
+  if (Array.isArray(output.projectionColumns)) {
+    query.projectionColumns = output.projectionColumns.filter((column): column is string => typeof column === "string");
+  }
   return query;
 }
 
