@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { ArrowUp, Mic, TriangleAlert } from "lucide-react";
+import { ArrowUp, MessageSquarePlus, Mic, TriangleAlert } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
 
 import { FormBanner } from "@/components/ui/page-shell";
@@ -19,6 +19,9 @@ const SUGGESTIONS = [
   "¿Cuántos productos tengo cargados?",
   "¿Qué insumos son los más caros?",
   "¿Cuáles son mis gastos del negocio?",
+  "¿Qué información de mi negocio puedes consultar?",
+  "¿Qué datos de mis licitaciones y órdenes de compra puedes consultar?",
+  "¿Qué recetas y presentaciones tengo cargadas?",
 ];
 
 // The transport sends the new question and the history of finished pairs. The
@@ -29,7 +32,7 @@ const transport = new DefaultChatTransport({
 });
 
 const composerClass =
-  "flex w-full items-end gap-2 rounded-[28px] border border-border-default bg-surface px-2 py-2 shadow-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus";
+  "w-full rounded-[28px] border border-border-default bg-surface px-3 py-2 shadow-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus";
 
 function subscribeToDictation() {
   return () => undefined;
@@ -49,6 +52,7 @@ export function ChatDatosChat() {
   const [micMessage, setMicMessage] = useState<string | null>(null);
   const canDictate = useSyncExternalStore(subscribeToDictation, dictationSupported, () => false);
   const endRef = useRef<HTMLLIElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const hydrated = useRef(false);
   const cleared = useRef(false);
   const engineRef = useRef<DictationEngine | null>(null);
@@ -76,8 +80,7 @@ export function ChatDatosChat() {
   }, [empty, messages]);
 
   useEffect(() => {
-    const list = endRef.current?.parentElement;
-    if (list) list.scrollTop = list.scrollHeight;
+    endRef.current?.scrollIntoView({ block: "end" });
   }, [messages, waiting]);
 
   useEffect(() => {
@@ -97,6 +100,7 @@ export function ChatDatosChat() {
     stopDictation();
     clearError();
     setInput("");
+    if (inputRef.current) inputRef.current.style.height = "";
     void sendMessage({ text });
   }
 
@@ -158,80 +162,94 @@ export function ChatDatosChat() {
   }
 
   const composer = (
-    <form onSubmit={handleSubmit} className="w-full space-y-2 pr-16">
+    <form onSubmit={handleSubmit} className="w-full space-y-2">
       <FormBanner message={errorText ?? micMessage} />
       <p className="flex items-start gap-2 text-xs leading-5 text-fg-muted">
         <TriangleAlert aria-hidden="true" size={14} className="mt-0.5 shrink-0" />
         <span>Es una herramienta en prueba: revisá los números importantes.</span>
       </p>
       <div className={composerClass}>
+        <span id="chat-question-hint" className="sr-only">
+          Presioná Enter para enviar o Shift+Enter para escribir en otra línea.
+        </span>
         <textarea
+          ref={inputRef}
           aria-label="Tu pregunta"
+          aria-describedby="chat-question-hint"
           value={input}
-          rows={1}
+          rows={2}
           maxLength={CHAT_DATOS_MAX_QUESTION_CHARS}
           autoComplete="off"
           placeholder={listening ? "Te escucho…" : "Escribí tu pregunta"}
-          onChange={(event) => setInput(event.target.value)}
+          onChange={(event) => {
+            setInput(event.target.value);
+            event.currentTarget.style.height = "auto";
+            const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+            const maxHeight = Math.min(viewportHeight * 0.8, 768);
+            event.currentTarget.style.height = `${Math.min(event.currentTarget.scrollHeight, maxHeight)}px`;
+          }}
           onKeyDown={handleKeyDown}
-          className="max-h-40 min-h-12 flex-1 resize-none bg-transparent px-3 py-2.5 text-base text-fg outline-none placeholder:text-fg-muted"
+          className="block w-full max-h-[min(80dvh,48rem)] min-h-16 resize-none bg-transparent px-1 py-2.5 text-base leading-6 text-fg outline-none placeholder:text-fg-muted"
         />
-        {listening && (
-          <span className="sr-only" role="status">
-            Escuchando
-          </span>
-        )}
-        {canDictate && (
-          <Button variant="ghost" size="sm"
-            type="button"
-            aria-label={listening ? "Dejar de escuchar" : "Hablar"}
-            aria-pressed={listening}
-            disabled={busy}
-            onClick={toggleMic}
-            className={`mb-1 inline-flex size-9 shrink-0 items-center justify-center rounded-full! p-0! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-focus! disabled:cursor-not-allowed! disabled:text-fg-disabled! ${
-              listening
-                ? "bg-action-primary! text-on-action-primary! hover:bg-action-primary-hover!"
-                : "text-fg-muted! hover:bg-brand-green-50! hover:text-brand-green-700!"
-            }`}
-          >
-            <Mic aria-hidden="true" size={18} />
-          </Button>
-        )}
-        {input.trim() !== "" && (
+        <div className="flex h-10 items-center justify-end gap-2 px-1 pt-1">
+          {listening && (
+            <span className="sr-only" role="status">
+              Escuchando
+            </span>
+          )}
+          {canDictate && (
+            <Button variant="ghost" size="sm"
+              type="button"
+              aria-label={listening ? "Dejar de escuchar" : "Hablar"}
+              aria-pressed={listening}
+              disabled={busy}
+              onClick={toggleMic}
+              className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full! p-0! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-focus! disabled:cursor-not-allowed! disabled:text-fg-disabled! ${
+                listening
+                  ? "bg-action-primary! text-on-action-primary! hover:bg-action-primary-hover!"
+                  : "text-fg-muted! hover:bg-brand-green-50! hover:text-brand-green-700!"
+              }`}
+            >
+              <Mic aria-hidden="true" size={18} />
+            </Button>
+          )}
           <Button variant="primary" size="sm"
             type="submit"
             aria-label="Enviar"
-            disabled={busy}
-            className="mb-1! inline-flex! size-9! shrink-0! items-center! justify-center! rounded-full! bg-action-primary! text-on-action-primary! hover:bg-action-primary-hover! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-focus! disabled:cursor-not-allowed! disabled:bg-action-disabled! disabled:text-fg-disabled!"
+            disabled={busy || input.trim() === ""}
+            className="inline-flex! size-9! shrink-0! items-center! justify-center! rounded-full! bg-action-primary! text-on-action-primary! hover:bg-action-primary-hover! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-focus! disabled:cursor-not-allowed! disabled:bg-action-disabled! disabled:text-fg-disabled!"
           >
             <ArrowUp aria-hidden="true" size={18} strokeWidth={2.5} />
           </Button>
-        )}
+        </div>
       </div>
       {!empty && (
-        <Button variant="ghost" size="md"
-          type="button"
-          onClick={reset}
-          disabled={busy}
-          className="inline-flex! min-h-11! items-center! rounded-[14px]! px-3! text-sm! font-semibold! text-brand-green-700! hover:bg-brand-green-50! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-focus! disabled:cursor-not-allowed! disabled:text-fg-disabled!"
-        >
-          Nueva conversación
-        </Button>
+        <div className="flex justify-end">
+          <Button variant="ghost" size="md"
+            type="button"
+            onClick={reset}
+            disabled={busy}
+            className="inline-flex! min-h-10! items-center! gap-2! rounded-full! border! border-border-default! bg-surface! px-4! text-sm! font-semibold! text-brand-green-700! shadow-sm! transition-colors! hover:bg-brand-green-50! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-focus! disabled:cursor-not-allowed! disabled:opacity-50!"
+          >
+            <MessageSquarePlus aria-hidden="true" size={17} />
+            Nueva conversación
+          </Button>
+        </div>
       )}
     </form>
   );
 
   return (
-    <section aria-label="Chat con tus datos" className="flex h-[calc(100dvh-4.5rem)] min-h-0 flex-col">
+    <section aria-label="Chat con tus datos" className="flex flex-col">
       {empty ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-6 py-10">
-          <div className="max-w-xl space-y-2 text-center">
+        <div className="flex flex-col items-center gap-6 py-6 sm:py-10">
+          <div className="w-full max-w-3xl space-y-2 text-center">
             <p className="text-3xl font-semibold text-fg">Hola, ¿qué querés saber?</p>
             <p className="text-base text-fg-muted">
               Preguntame por tus productos, insumos y gastos, o cómo funciona la calculadora.
             </p>
           </div>
-          <ul className="grid w-full max-w-xl grid-cols-1 gap-3 sm:grid-cols-2" aria-label="Preguntas de ejemplo">
+          <ul className="grid w-full max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2" aria-label="Preguntas de ejemplo">
             {SUGGESTIONS.map((suggestion) => (
               <li key={suggestion}>
                 <Button variant="outline" size="md"
@@ -244,11 +262,11 @@ export function ChatDatosChat() {
               </li>
             ))}
           </ul>
-          {composer}
+          <div className="w-full max-w-3xl">{composer}</div>
         </div>
       ) : (
         <>
-          <ol role="log" aria-live="polite" aria-label="Conversación" className="min-h-0 flex-1 space-y-6 overflow-y-auto py-6">
+          <ol role="log" aria-live="polite" aria-label="Conversación" className="space-y-6 py-6 pb-48">
             {messages.map((message, index) => (
               <li key={message.id} className={message.role === "user" ? "flex justify-end" : undefined}>
                 {message.role === "user" ? (
@@ -270,9 +288,9 @@ export function ChatDatosChat() {
                 Pensando…
               </li>
             )}
-            <li ref={endRef} aria-hidden="true" />
+            <li ref={endRef} aria-hidden="true" className="scroll-mb-48" />
           </ol>
-          <div className="shrink-0 bg-surface-tint pt-2 pb-4">{composer}</div>
+          <div className="sticky bottom-0 z-20 bg-surface-tint pt-2 pb-4">{composer}</div>
         </>
       )}
     </section>
