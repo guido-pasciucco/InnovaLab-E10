@@ -72,7 +72,7 @@ describe("toAnswerView", () => {
   it("keeps per-column projection markers for catalog cost results", () => {
     const metrics = {
       ok: true,
-      columns: ["producto", "costo_variable_unitario", "precio_sugerido"],
+      columns: ["presentacion", "costo_variable_unitario", "precio_sugerido"],
       rows: [{ producto: "Pan lactal", costo_variable_unitario: "900.00", precio_sugerido: "1300.00" }],
       projectionColumns: ["precio_sugerido"],
     };
@@ -85,7 +85,6 @@ describe("toAnswerView", () => {
       isProjection: false,
       columns: metrics.columns,
       projectionColumns: ["precio_sugerido"],
-      suppressMarkdownTables: true,
     });
   });
 
@@ -103,7 +102,7 @@ describe("toAnswerView", () => {
       },
     })));
 
-    expect(view.queries[0]).toMatchObject({ suppressMarkdownTables: true, capacityOverview: true });
+    expect(view.queries[0]).toMatchObject({ capacityOverview: true });
   });
 
   it("collects the text, the queries that ran and the sources without repeats", () => {

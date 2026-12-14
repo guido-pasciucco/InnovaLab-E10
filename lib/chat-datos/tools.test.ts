@@ -274,15 +274,39 @@ describe("get_catalog_metrics", () => {
 
     expect(result).toMatchObject({
       ok: true,
+      mode: "metrics",
       period: "2026-12",
-      columns: ["producto", "costo_variable_unitario", "precio_sugerido"],
+      columns: ["presentacion", "costo_variable_unitario", "precio_sugerido"],
       projectionColumns: ["precio_sugerido"],
       rows: [
-        { producto: "Pan lactal · 1 unidad", costo_variable_unitario: "900.00", precio_sugerido: "1300.00", motivo_precio: null },
-        { producto: "Focaccia · 1 unidad", costo_variable_unitario: "250.00", precio_sugerido: null, capacidad_mensual: null, motivo_precio: "Falta cargar capacidad mensual." },
+        { presentacion: "Pan lactal · 1 unidad", costo_variable_unitario: "900.00", precio_sugerido: "1300.00" },
+        { presentacion: "Focaccia · 1 unidad", costo_variable_unitario: "250.00", precio_sugerido: null },
       ],
+      modelContext: [
+        { presentacion: "Pan lactal · 1 unidad", capacidad_mensual: 38, motivo_precio: null },
+        { presentacion: "Focaccia · 1 unidad", capacidad_mensual: null, motivo_precio: "Falta cargar capacidad mensual." },
+      ],
+      skipped: [],
     });
     expect(deps.getCatalogMetrics).toHaveBeenCalledOnce();
+  });
+
+  it("keeps declared table columns aligned with rows and sends calculation context separately", async () => {
+    const { tools, catalogMetrics } = setup();
+    const output = await catalogMetrics();
+    if (!output.ok || output.mode !== "metrics") throw new Error("Expected catalog metrics");
+    const seen = await tools.get_catalog_metrics.toModelOutput!({
+      toolCallId: "call-1", input: { mode: "metrics" }, output,
+    });
+
+    expect(output.rows.every((row) => Object.keys(row).length === output.columns.length)).toBe(true);
+    expect(seen).toMatchObject({
+      value: {
+        columns: output.columns,
+        rows: output.rows,
+        modelContext: [{ capacidad_mensual: 38 }, { motivo_precio: "Falta cargar capacidad mensual." }],
+      },
+    });
   });
 
   it("returns one capacity status per presentation and distinguishes zero from missing", async () => {
@@ -304,6 +328,7 @@ describe("get_catalog_metrics", () => {
         { presentacion: "Focaccia · 1 unidad", capacidad_mensual: null, estado_capacidad: "Sin cargar" },
         { presentacion: "Pan lactal · Caja x6", capacidad_mensual: 0, estado_capacidad: "Cargada en 0" },
       ],
+      skipped: [],
     });
   });
 

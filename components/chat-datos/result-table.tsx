@@ -39,7 +39,7 @@ export function ResultTable({ caption, columns, rows, format, columnFormats, pro
                 const columnFormat = columnFormats?.[column];
                 return (
                   <td key={column} className="px-3 py-2 tabular-nums text-fg">
-                    {formatResultValue(value, column, format, columnFormat)}
+                    {formatResultValue(value, column, format, columnFormat, row as Record<string, ChartRow[string]>)}
                   </td>
                 );
               })}

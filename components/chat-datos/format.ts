@@ -28,6 +28,10 @@ const COLUMN_LABELS: Readonly<Record<string, string>> = {
   average_price: "Precio promedio",
   avg_price: "Precio promedio",
   amount_total: "Monto total",
+  default_markup_percent: "Recargo predeterminado",
+  decrement_percent: "Porcentaje de baja por ronda",
+  delivery_terms: "Condiciones de entrega",
+  issued_at: "Fecha de emisión",
   behavior: "Comportamiento",
   break_even_sales: "Ventas de equilibrio",
   break_even_units: "Unidades de equilibrio",
@@ -49,15 +53,34 @@ const COLUMN_LABELS: Readonly<Record<string, string>> = {
   id: "Identificador",
   kind: "Tipo",
   indirect_cost: "Costo indirecto",
+  line_total: "Total de la línea",
+  markup_percent: "Recargo",
   month: "Mes",
+  negotiation_requested_at: "Fecha de solicitud de negociación",
   n: "Cantidad",
   name: "Nombre",
+  number: "Número",
   monthly_capacity: "Capacidad mensual",
   period: "Período",
   presentation: "Presentación",
   presentation_name: "Presentación",
   presentacion: "Presentación",
+  units_per_presentation: "Unidades por presentación",
   purchase_price: "Precio de compra",
+  purchase_quantity: "Cantidad de compra",
+  purchase_unit: "Unidad de compra",
+  payment_terms: "Condiciones de pago",
+  reference_price: "Precio de referencia",
+  round: "Ronda",
+  round_count: "Cantidad de rondas",
+  round_hours: "Horas por ronda",
+  sku_or_slug: "Código interno",
+  specs: "Especificaciones",
+  starting_price: "Precio inicial",
+  starts_at: "Fecha de inicio",
+  ends_at: "Fecha de cierre",
+  cancelled_at: "Fecha de cancelación",
+  updated_at: "Última actualización",
   unit_price: "Precio unitario",
   total: "Total",
   variable_cost_unit_amount: "Costo variable unitario",
@@ -83,6 +106,7 @@ const COLUMN_LABELS: Readonly<Record<string, string>> = {
   sales: "Ventas",
   sales_count: "Cantidad de ventas",
   status: "Estado",
+  supply_kind: "Tipo de insumo",
   estado_capacidad: "Estado de capacidad",
   supply: "Insumo",
   supplier_id: "Identificador del proveedor",
@@ -205,6 +229,9 @@ const CURRENCY_COLUMNS = new Set([
   "total_amount",
   "total_cost",
   "total_sales",
+  "line_total",
+  "starting_price",
+  "reference_price",
   "unit_price",
   "monto",
   "precio",
@@ -225,23 +252,48 @@ const CATEGORY_VALUES: Readonly<Record<string, Readonly<Record<string, string>>>
   trazabilidad: { direct: "Directo", indirect: "Indirecto", directo: "Directo", indirecto: "Indirecto" },
   variable_cost_status: { ready: "Disponible", missing: "Faltante", incomplete: "Incompleto" },
   kind: { supply: "Insumo", packaging: "Envase", product: "Producto" },
+  supply_kind: { supply: "Insumo", packaging: "Envase" },
 };
 
-const PERCENT_COLUMNS = new Set(["percent", "percentage", "margin_percent", "default_markup_percent", "markup_percent", "recargo", "rate", "tasa", "porcentaje"]);
-const DATE_COLUMNS = new Set(["date", "created_at", "updated_at", "published_at", "due_date", "expires_at"]);
+const PERCENT_COLUMNS = new Set([
+  "percent", "percentage", "margin_percent", "default_markup_percent", "markup_percent", "decrement_percent",
+  "recargo", "rate", "tasa", "porcentaje",
+]);
+const DATE_COLUMNS = new Set([
+  "date", "created_at", "updated_at", "published_at", "due_date", "expires_at", "issued_at", "starts_at",
+  "ends_at", "cancelled_at", "negotiation_requested_at",
+]);
+const DATE_TIME_COLUMNS = new Set([
+  "created_at", "updated_at", "published_at", "issued_at", "starts_at", "ends_at", "cancelled_at",
+  "negotiation_requested_at",
+]);
+const UNIT_SUFFIXES: Readonly<Record<string, string>> = {
+  monthly_capacity: " u.", capacidad_mensual: " u.", units_per_presentation: " u.", round_hours: " h",
+  round_count: " rondas",
+};
 
 export function formatResultValue(
   value: ChartCell | undefined,
   column: string,
   format: ChartFormat,
   columnFormat?: TableColumnFormat,
+  row?: Readonly<Record<string, ChartCell>>,
 ): string {
   const normalizedColumn = column.replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase();
   if (typeof value === "string") {
     const localizedValue = CATEGORY_VALUES[normalizedColumn]?.[value.toLowerCase()];
     if (localizedValue) return localizedValue;
+    if (DATE_TIME_COLUMNS.has(normalizedColumn) && value.includes("T")) return formatUtcDateTime(value);
     const dateParts = DATE_COLUMNS.has(normalizedColumn) ? value.match(/^(\d{4})-(\d{2})-(\d{2})$/) : null;
     if (dateParts) return `${dateParts[3]}/${dateParts[2]}/${dateParts[1]}`;
+  }
+  if (normalizedColumn === "purchase_quantity" && value !== null && value !== undefined && row && typeof row.purchase_unit === "string") {
+    const quantity = formatChartValue(value, "number");
+    return `${quantity} ${row.purchase_unit}`;
+  }
+  if (normalizedColumn === "round" && (typeof value === "number" || (typeof value === "string" && NUMERIC_TEXT.test(value)))) {
+    const round = formatChartValue(value, "number");
+    return `${round}.ª`;
   }
   if (columnFormat) return formatTableValue(value, columnFormat);
   const inferredFormat = CURRENCY_COLUMNS.has(normalizedColumn)
@@ -249,7 +301,16 @@ export function formatResultValue(
     : PERCENT_COLUMNS.has(normalizedColumn)
       ? "percent"
       : format;
-  return formatChartValue(value, inferredFormat);
+  const formatted = formatChartValue(value, inferredFormat);
+  return UNIT_SUFFIXES[normalizedColumn] && formatted !== EMPTY ? `${formatted}${UNIT_SUFFIXES[normalizedColumn]}` : formatted;
+}
+
+function formatUtcDateTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return `${new Intl.DateTimeFormat("es-AR", {
+    timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(date)} UTC`;
 }
 
 export function formatChartValue(value: ChartCell | undefined, format: ChartFormat): string {

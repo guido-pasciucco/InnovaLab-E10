@@ -47,6 +47,8 @@ describe("buildSystemPrompt", () => {
   it("routes catalog costs and suggested prices through the deterministic engine", () => {
     expect(prompt).toContain("Usá siempre este motor en vez de calcularlos con SQL");
     expect(prompt).toContain("el precio sugerido es una proyección");
+    expect(prompt).toContain("Si comparás CVU y precio sugerido, usá solo esta herramienta");
+    expect(prompt).toContain("no llames también a esta herramienta");
   });
 
   it("reports the 30 row limit and the truncated flag", () => {
@@ -68,7 +70,8 @@ describe("buildSystemPrompt", () => {
     expect(prompt).toContain("Ejecutala en cada respuesta que pida esos datos");
     expect(prompt).toContain("no copies cifras ni listas anteriores");
     expect(prompt).toContain("consultar los datos");
-    expect(prompt).toContain("la interfaz los presenta como lista");
+    expect(prompt).toContain("Respetá el formato que pidió el usuario");
+    expect(prompt).toContain("para que la interfaz la presente como lista");
   });
 
   it("keeps the tone of a data assistant", () => {

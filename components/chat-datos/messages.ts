@@ -39,12 +39,10 @@ export type QueryView = {
   formats?: Partial<Record<string, TableColumnFormat>>;
   // A structured result may contain both loaded costs and projected prices.
   projectionColumns?: string[];
-  // Catalog metrics are already rendered as a canonical table. Model-authored
-  // Markdown tables alongside them can aggregate or add unsupported columns.
-  suppressMarkdownTables?: boolean;
   // Capacity mode is a complete per-presentation answer; model text may repeat
-  // the same rows as lists, so the table is the sole presentation.
+  // rows as lists. Exact duplicates are removed while additional explanation stays.
   capacityOverview?: boolean;
+  skipped?: string[];
 };
 
 export type SourceView = { source: string; heading: string };
@@ -90,7 +88,6 @@ export function toAnswerView(message: UIMessage): AnswerView {
       const query = readQuery(tool.output, part.type === BREAK_EVEN_PART);
       if (query) {
         if (part.type === CATALOG_METRICS_PART) {
-          query.suppressMarkdownTables = true;
           if (isRecord(tool.output) && tool.output.mode === "capacity") query.capacityOverview = true;
         }
         queries.push(query);
@@ -184,6 +181,7 @@ function readQuery(output: unknown, isProjection: boolean): QueryView | null {
   if (Array.isArray(output.projectionColumns)) {
     query.projectionColumns = output.projectionColumns.filter((column): column is string => typeof column === "string");
   }
+  if (Array.isArray(output.skipped)) query.skipped = output.skipped.filter((name): name is string => typeof name === "string");
   return query;
 }
 

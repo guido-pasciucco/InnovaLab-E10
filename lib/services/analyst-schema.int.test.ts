@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { ANALYST_VIEWS } from "@/lib/analyst/views";
 import { getDrizzleClient, type Db } from "@/lib/db/client";
+import { formatColumnLabel } from "@/components/chat-datos/format";
 
 import { loadTestEnv } from "../../tests/support/test-env";
 import { clearAnalystSchemaCache, getAnalystSchemaDescriptionService } from "./analyst-schema";
@@ -54,6 +55,7 @@ describe("getAnalystSchemaDescriptionService", () => {
     for (const { table_name, column_name } of columns) {
       const viewBlock = blockFor(description, table_name);
       expect(viewBlock, `${table_name}.${column_name}`).toContain(`  - ${column_name} (`);
+      expect(formatColumnLabel(column_name), `${table_name}.${column_name}`).not.toBe("Dato");
     }
   });
 

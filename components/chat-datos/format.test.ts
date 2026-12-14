@@ -90,4 +90,21 @@ describe("formatResultValue", () => {
     expect(formatResultValue("1016522.10", "costo_variable_unitario", "number")).toBe("$ 1.016.522,10");
     expect(formatResultValue("2026-12-03", "due_date", "number")).toBe("03/12/2026");
   });
+
+  it("localizes analyst schema fields and formats their values by meaning", () => {
+    const columns = [
+      "default_markup_percent", "decrement_percent", "delivery_terms", "issued_at", "line_total",
+      "markup_percent", "negotiation_requested_at", "number", "purchase_quantity", "purchase_unit",
+      "payment_terms", "reference_price", "round", "round_count", "round_hours", "sku_or_slug",
+      "specs", "starting_price", "starts_at", "ends_at", "cancelled_at", "updated_at",
+      "supply_kind", "units_per_presentation",
+    ];
+    for (const column of columns) expect(formatColumnLabel(column), column).not.toBe("Dato");
+
+    expect(formatResultValue("30.00", "default_markup_percent", "number")).toBe("30 %");
+    expect(formatResultValue("1200.00", "line_total", "number")).toBe("$ 1.200,00");
+    expect(formatResultValue("500", "purchase_quantity", "number", undefined, { purchase_unit: "g" })).toBe("500 g");
+    expect(formatResultValue("2", "round", "number")).toBe("2.ª");
+    expect(formatResultValue("2026-12-13T18:30:00.000Z", "starts_at", "number")).toBe("13/12/2026, 18:30 UTC");
+  });
 });

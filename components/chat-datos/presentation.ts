@@ -32,25 +32,73 @@ export function combineCostAndSuggestedPrice(queries: readonly QueryView[]): Que
   const priceNameColumn = price.query.columns.find((column) => PRIMARY_LABEL_COLUMNS.has(columnKey(column)));
   if (!costNameColumn || !priceNameColumn || cost.index === price.index) return [...queries];
 
+  const projectionExtras = price.query.columns.filter((column) => column !== price.column && column !== priceNameColumn);
+  const costKeys = new Set(cost.query.columns.map(columnKey));
+  if (costKeys.has("precio_sugerido") || projectionExtras.some((column) => costKeys.has(columnKey(column)))) {
+    return [...queries];
+  }
+
+  // Do not combine if a projected row has no unambiguous cost row. Keeping two
+  // tables is preferable to silently losing a product or attaching wrong data.
+  const everyProjectionHasCostRow = price.query.rows.every((priceRow) => {
+    const name = priceRow[priceNameColumn];
+    if (typeof name !== "string") return false;
+    return cost.query.rows.filter((costRow) => {
+      const costName = costRow[costNameColumn];
+      return typeof costName === "string" && namesCorrespond(name, costName, true);
+    }).length === 1;
+  });
+  if (!everyProjectionHasCostRow) return [...queries];
+
   const rows: Record<string, unknown>[] = [];
   for (const costRow of cost.query.rows) {
     const productName = costRow[costNameColumn];
     if (typeof productName !== "string") return [...queries];
     const projectionMatches = matchingProjectionRows(price.query.rows, priceNameColumn, productName);
     if (projectionMatches === null) return [...queries];
-    rows.push({
-      [costNameColumn]: productName,
-      [cost.column]: costRow[cost.column],
-      precio_sugerido: projectionMatches[0]?.[price.column] ?? null,
-    });
+    const projectionRow = projectionMatches[0];
+    const row: Record<string, unknown> = { ...costRow };
+    if (projectionRow) {
+      const projectedName = projectionRow[priceNameColumn];
+      if (typeof projectedName === "string" && namesCorrespond(projectedName, productName, true)) {
+        row[costNameColumn] = projectedName;
+      }
+      for (const column of projectionExtras) row[column] = projectionRow[column] ?? null;
+    } else {
+      for (const column of projectionExtras) row[column] = null;
+    }
+    row.precio_sugerido = projectionRow?.[price.column] ?? null;
+    rows.push(row);
   }
 
+  const displayCostColumns = cost.query.columns.map((column) =>
+    column === costNameColumn ? "presentacion" : column,
+  );
+  const displayCostRows = rows.map((row) => {
+    const displayRow: Record<string, unknown> = {};
+    for (const column of cost.query.columns) {
+      const displayColumn = column === costNameColumn ? "presentacion" : column;
+      displayRow[displayColumn] = row[column];
+    }
+    for (const column of projectionExtras) displayRow[column] = row[column];
+    displayRow.precio_sugerido = row.precio_sugerido;
+    return displayRow;
+  });
   const combined: QueryView = {
-    columns: [costNameColumn, cost.column, "precio_sugerido"],
-    rows,
+    columns: [...displayCostColumns, ...projectionExtras, "precio_sugerido"],
+    rows: displayCostRows,
     truncated: cost.query.truncated || price.query.truncated,
-    isProjection: true,
+    projectionColumns: [
+      ...price.query.columns
+        .filter((column) => column !== priceNameColumn)
+        .map((column) => column === price.column ? "precio_sugerido" : column),
+    ],
   };
+  const formats = { ...cost.query.formats, ...price.query.formats };
+  if (price.query.formats?.[price.column]) formats.precio_sugerido = price.query.formats[price.column];
+  if (Object.keys(formats).length > 0) combined.formats = formats;
+  const skipped = [...new Set([...(cost.query.skipped ?? []), ...(price.query.skipped ?? [])])];
+  if (skipped.length > 0) combined.skipped = skipped;
   if (cost.query.sql) combined.sql = cost.query.sql;
   return queries.flatMap((query, index) => index === cost.index
     ? [combined]
@@ -89,13 +137,27 @@ export function removeRedundantQueryBlocks(text: string, queries: readonly Query
   const blocks = text.split(/(\r?\n[\t ]*\r?\n+)/);
   let changed = false;
   const filtered = blocks.map((block) => {
+    const capacityQuery = queries.find((query) => query.capacityOverview === true);
+    if (capacityQuery) {
+      const capacityBlock = removeExactCapacityListItems(block, capacityQuery);
+      if (capacityBlock !== null) {
+        changed ||= capacityBlock !== block;
+        return capacityBlock;
+      }
+    }
     const table = readMarkdownTable(block);
-    const catalogTable = table !== null && queries.some((query) => query.suppressMarkdownTables === true);
-    if (table && (catalogTable || queries.some((query) => matchesQueryTable(table, query)) || matchesCompositeQueryTable(table, queries))) {
+    if (table && (queries.some((query) => matchesQueryTable(table, query)) || matchesCompositeQueryTable(table, queries))) {
       changed = true;
       const lines = block.split(/\r?\n/);
       const start = lines.findIndex((line) => line.trim().startsWith("|") && line.trim().endsWith("|"));
       return lines.slice(0, start).join("\n");
+    }
+    if (!table) {
+      const rowFilteredBlock = removeExactQueryRowLines(block, queries);
+      if (rowFilteredBlock !== null) {
+        changed ||= rowFilteredBlock !== block;
+        return rowFilteredBlock;
+      }
     }
     const lines = block.split(/\r?\n/);
     const listStart = lines.findIndex((line) => readListItem(line) !== null);
@@ -108,6 +170,126 @@ export function removeRedundantQueryBlocks(text: string, queries: readonly Query
     return block;
   });
   return changed ? filtered.join("").replace(/\n{3,}/g, "\n\n").trim() : text;
+}
+
+function removeExactCapacityListItems(block: string, query: QueryView): string | null {
+  const lines = block.split(/\r?\n/);
+  const duplicateIndexes = new Set<number>();
+  const listIndexes: number[] = [];
+  const labelColumn = query.columns.find((column) => columnKey(column) === "presentacion");
+  if (!labelColumn) return null;
+
+  lines.forEach((line, index) => {
+    const item = readListItem(line);
+    if (item === null) return;
+    listIndexes.push(index);
+    const duplicate = query.rows.some((row) => {
+      const label = row[labelColumn];
+      if (typeof label !== "string" || !startsWithExactLabel(item, label)) return false;
+      const suffix = item.slice(label.length);
+      if (!normalize(suffix)) return true;
+      if (query.columns.some((column) => normalize(String(row[column] ?? "")) === normalize(suffix))) return true;
+      return suffixClaimsMatch(suffix, row, labelColumn, query.columns);
+    });
+    if (duplicate) duplicateIndexes.add(index);
+  });
+
+  if (listIndexes.length === 0 && lines.length === 1 && isCapacityListHeading(lines[0]) && query.rows.length > 0) return "";
+  if (duplicateIndexes.size === 0) return null;
+  const remainingItems = listIndexes.filter((index) => !duplicateIndexes.has(index));
+  if (remainingItems.length > 0) {
+    return lines.filter((_line, index) => !duplicateIndexes.has(index)).join("\n");
+  }
+
+  const firstList = listIndexes[0];
+  const prefix = lines.slice(0, firstList);
+  if (prefix.every((line) => line.trim() === "" || isCapacityListHeading(line))) return "";
+  return prefix.join("\n");
+}
+
+function isCapacityListHeading(line: string): boolean {
+  return /^(?:con|sin) capacidad(?: mensual)?(?: cargada)?:?$/i.test(normalize(line));
+}
+
+// Remove a model-authored line only when it contains a result label, every
+// numeric claim matches that row, categorical claims agree, and the remaining
+// words are just field names or list phrasing. Analytical prose stays visible.
+function removeExactQueryRowLines(block: string, queries: readonly QueryView[]): string | null {
+  const lines = block.split(/\r?\n/);
+  const duplicateIndexes = new Set<number>();
+  lines.forEach((line, index) => {
+    if (queries.some((query) => matchesQueryRowText(line, query))) duplicateIndexes.add(index);
+  });
+  if (duplicateIndexes.size === 0) return null;
+  const remaining = lines.filter((_line, index) => !duplicateIndexes.has(index));
+  const capacityQuery = queries.find((query) => query.capacityOverview === true);
+  if (capacityQuery && remaining.every((line) => line.trim() === "" || isCapacityListHeading(line))) return "";
+  return remaining.join("\n");
+}
+
+function matchesQueryRowText(line: string, query: QueryView): boolean {
+  const listItem = readListItem(line);
+  const item = (listItem ?? line.trim()).replace(/\*{1,2}|`/g, "");
+  const labelColumn = query.columns.find((column) => PRIMARY_LABEL_COLUMNS.has(columnKey(column))) ??
+    query.columns.find((column) => IDENTIFIER_COLUMNS.has(columnKey(column)));
+  if (!labelColumn || !item) return false;
+
+  return query.rows.some((row) => {
+    const label = row[labelColumn];
+    if (typeof label !== "string") return false;
+    const labelIndex = item.toLocaleLowerCase("es-AR").indexOf(label.toLocaleLowerCase("es-AR"));
+    if (labelIndex < 0) return false;
+    const outsideLabel = `${item.slice(0, labelIndex)} ${item.slice(labelIndex + label.length)}`;
+    const normalizedOutsideLabel = normalize(outsideLabel);
+    const numericClaims = outsideLabel.match(/-?\d[\d.,]*/g) ?? [];
+    if (numericClaims.length === 0) return false;
+
+    const numericColumns = query.columns.filter((column) => column !== labelColumn && isNumericColumn(column) && row[column] !== null && row[column] !== undefined);
+    const expected = numericColumns.map((column) => normalizeValue(row[column], column));
+    const claimed = numericClaims.map((claim) => normalizeValue(claim, "amount"));
+    if (claimed.some((claim) => !expected.includes(claim)) || expected.some((value) => !claimed.includes(value))) return false;
+    if (!categoryClaimsMatch(normalizedOutsideLabel, row, query.columns)) return false;
+
+    const recognized = new Set([
+      "a", "cada", "de", "del", "por", "para", "un", "una", "uno", "es", "son", "tiene", "tienen",
+      "necesitas", "vender", "total", "importe", "monto", "periodo", "presentacion", "producto", "concepto",
+      "costo", "costos", "variable", "unitario", "precio", "sugerido", "cvu", "cuota", "unidades", "unidad",
+      "ventas", "venta", "fijo", "fija", "indirecto", "directo", "comportamiento", "relacion", "con",
+      "capacidad", "mensual", "cargada", "cargado", "porcentaje", "margen", "ars", "pesos", "kg", "g", "gr",
+      "ml", "l", "litro", "litros", "u", "h", "mes", "meses",
+    ]);
+    const unexplained = normalizedOutsideLabel.replace(/-?\d[\d.,]*/g, " ").split(" ").filter((word) => word && !recognized.has(word));
+    return unexplained.length === 0;
+  });
+}
+
+function categoryClaimsMatch(text: string, row: Record<string, unknown>, columns: readonly string[]): boolean {
+  const words = text.split(" ");
+  const dimensions = [
+    {
+      columns: new Set(["behavior", "comportamiento"]),
+      values: new Map([["fixed", "fixed"], ["fijo", "fixed"], ["fija", "fixed"], ["variable", "variable"]]),
+    },
+    {
+      columns: new Set(["traceability", "trazabilidad", "relacion"]),
+      values: new Map([["direct", "direct"], ["directo", "direct"], ["indirect", "indirect"], ["indirecto", "indirect"]]),
+    },
+  ];
+
+  return dimensions.every(({ columns: aliases, values }) => {
+    const column = columns.find((candidate) => aliases.has(columnKey(candidate)));
+    if (!column) return true;
+    const categoryClaims = words.flatMap((word, index) => {
+      if (!values.has(word)) return [];
+      // "Costo variable" names a cost field; here "variable" is not a claim
+      // about the expense's behavior.
+      if (word === "variable" && ["costo", "costos"].includes(words[index - 1] ?? "")) return [];
+      return [word];
+    });
+    if (categoryClaims.length === 0) return true;
+    const expected = values.get(String(row[column] ?? "").toLocaleLowerCase("es-AR"));
+    return expected !== undefined && categoryClaims.every((claim) => values.get(claim) === expected);
+  });
 }
 
 type MarkdownTable = { headers: string[]; rows: string[][] };
@@ -176,7 +358,7 @@ function matchesCompositeQueryTable(table: MarkdownTable, queries: readonly Quer
 }
 
 function isProductHeader(header: string): boolean {
-  return ["producto", "product", "product name", "product_name"].includes(normalize(header));
+  return ["producto", "presentacion", "product", "presentation", "product name", "product_name"].includes(normalize(header));
 }
 
 function namesCorrespond(value: unknown, tableName: string, allowSuffix: boolean): boolean {
@@ -235,7 +417,16 @@ function suffixClaimsMatch(suffix: string, row: Record<string, unknown>, labelCo
       if (!matches) return false;
     }
   }
-  return numericClaims.length > 0 || knownCategories.some((category) => normalizedSuffix.split(" ").includes(category));
+  const recognized = new Set([
+    ...knownCategories,
+    "a", "cada", "de", "del", "por", "una", "uno", "unidad", "unidades", "u", "kg", "g", "gr", "ml", "l",
+    "litro", "litros", "peso", "pesos", "mes", "meses",
+  ]);
+  const unexplained = normalizedSuffix
+    .replace(/-?\d[\d.,]*/g, " ")
+    .split(" ")
+    .filter((word) => word !== "" && !recognized.has(word));
+  return numericClaims.length > 0 && unexplained.length === 0;
 }
 
 function hasSupplementaryMeaning(item: string): boolean {

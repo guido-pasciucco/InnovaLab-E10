@@ -23,9 +23,10 @@ const summaryClass =
 // it (CHAT_DATOS_SHOW_SQL).
 export function Answer({ view, finished }: AnswerProps) {
   const capacityQuery = view.queries.find((query) => query.capacityOverview === true);
-  const capacityOverview = capacityQuery !== undefined;
-  const capacitySummary = capacityQuery ? summarizeCapacity(capacityQuery) : null;
-  const text = capacityOverview ? "" : removeRedundantQueryBlocks(view.text, view.queries);
+  const text = removeRedundantQueryBlocks(view.text, view.queries);
+  // The deterministic summary is a fallback for tool-only answers. When the
+  // model already supplied explanation, keeping both repeats the capacity facts.
+  const capacitySummary = capacityQuery && text === "" ? summarizeCapacity(capacityQuery) : null;
   const displayQueries = combineCostAndSuggestedPrice(view.queries);
   const hasText = text !== "";
   const showFallback = finished && !hasText && view.queries.length === 0;
@@ -70,7 +71,10 @@ function summarizeCapacity(query: QueryView): string {
     missing > 0 ? `${missing} ${presentationWord(missing)} sin cargar` : null,
   ].filter((part): part is string => part !== null);
 
-  return `La capacidad se registra por presentación: ${parts.join(" y ")}.`;
+  const skipped = query.skipped?.length
+    ? ` No se pudo revisar ${query.skipped.length === 1 ? "el producto" : "los productos"} sin presentación: ${query.skipped.join(", ")}.`
+    : "";
+  return `La capacidad se registra por presentación: ${parts.join(" y ")}.${skipped}`;
 }
 
 function presentationWord(count: number): string {

@@ -292,7 +292,7 @@ describe("streamChatDatosAnswer", () => {
     expect(chunks.find((chunk) => chunk.type === "tool-output-available")).toMatchObject({
       output: {
         ok: true,
-        columns: ["producto", "costo_variable_unitario", "precio_sugerido"],
+        columns: ["presentacion", "costo_variable_unitario", "precio_sugerido"],
         projectionColumns: ["precio_sugerido"],
       },
     });

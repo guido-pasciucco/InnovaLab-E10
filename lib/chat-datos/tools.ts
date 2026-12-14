@@ -86,12 +86,12 @@ export type CatalogMetricsOutput =
       status: Pricing["status"];
       columns: string[];
       rows: {
-        producto: string;
+        presentacion: string;
         costo_variable_unitario: string | null;
         precio_sugerido: string | null;
-        capacidad_mensual: number | null;
-        motivo_precio: string | null;
       }[];
+      // Model-only context: not part of the visible table's declared columns.
+      modelContext: { presentacion: string; capacidad_mensual: number | null; motivo_precio: string | null }[];
       projectionColumns: string[];
       skipped: string[];
     }
@@ -100,6 +100,7 @@ export type CatalogMetricsOutput =
       mode: "capacity";
       columns: string[];
       rows: { presentacion: string; capacidad_mensual: number | null; estado_capacidad: string }[];
+      skipped: string[];
     }
   | { ok: false; reason: string };
 
@@ -221,6 +222,7 @@ export function createChatDatosTools(deps: ChatDatosToolDeps) {
       "Devuelve el costo variable unitario y el precio sugerido vigentes de cada producto o presentación. " +
       "Usa esta herramienta para esos valores; no los reconstruyas con SQL ni a partir de los ingredientes. " +
       "El costo variable lo calcula el motor de costos con conversión de unidades y rendimiento. " +
+      "El contexto modelContext incluye capacidad y motivo_precio para explicar por qué puede faltar el precio sugerido. " +
       "El precio sugerido puede faltar si faltan capacidad, gastos, costo o recargo; revisa motivo_precio. " +
       "El precio sugerido es una proyección; el costo variable es el costo calculado con los datos cargados.",
     inputSchema: z.object({
@@ -240,7 +242,7 @@ export function createChatDatosTools(deps: ChatDatosToolDeps) {
     toModelOutput: ({ output }) => {
       if (!output.ok) return { type: "json", value: { error: output.reason } };
       if (output.mode === "capacity") {
-        return { type: "json", value: { mode: output.mode, columns: output.columns, rows: output.rows as JSONValue } };
+        return { type: "json", value: { mode: output.mode, columns: output.columns, rows: output.rows as JSONValue, skipped: output.skipped } };
       }
       return {
         type: "json",
@@ -249,6 +251,7 @@ export function createChatDatosTools(deps: ChatDatosToolDeps) {
           status: output.status,
           columns: output.columns,
           rows: output.rows as JSONValue,
+          modelContext: output.modelContext as JSONValue,
           projectionColumns: output.projectionColumns,
           skipped: output.skipped,
         },
@@ -270,11 +273,14 @@ function toCatalogMetricsOutput(pricing: Pricing): CatalogMetricsOutput {
     mode: "metrics",
     period: pricing.period,
     status: pricing.status,
-    columns: ["producto", "costo_variable_unitario", "precio_sugerido"],
+    columns: ["presentacion", "costo_variable_unitario", "precio_sugerido"],
     rows: pricing.rows.map((row) => ({
-      producto: row.name,
+      presentacion: row.name,
       costo_variable_unitario: row.variableUnit,
       precio_sugerido: row.price,
+    })),
+    modelContext: pricing.rows.map((row) => ({
+      presentacion: row.name,
       capacidad_mensual: row.capacity,
       motivo_precio: pricingUnavailableReason(row),
     })),
@@ -293,6 +299,7 @@ function toCatalogCapacityOutput(pricing: Pricing): CatalogMetricsOutput {
       capacidad_mensual: row.capacity,
       estado_capacidad: row.capacity === null ? "Sin cargar" : row.capacity === 0 ? "Cargada en 0" : "Cargada",
     })),
+    skipped: pricing.skipped.map((row) => row.productName),
   };
 }
 
