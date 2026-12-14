@@ -5,6 +5,7 @@ import { AppError } from "@/lib/errors/app-error";
 import type { AnalystQueryResult } from "@/lib/services/analyst-query";
 import type { KnowledgeHit } from "@/lib/services/knowledge-search";
 import type { BreakEven, BreakEvenExclusionReason, BreakEvenStatus } from "@/lib/types/break-even";
+import type { Pricing, PricingRow } from "@/lib/types/pricing";
 
 import { chartSpecSchema, resolveChart, type ResolvedChart } from "./chart-spec";
 
@@ -14,6 +15,7 @@ import { chartSpecSchema, resolveChart, type ResolvedChart } from "./chart-spec"
 export type ChatDatosToolDeps = {
   searchDocuments: (query: string) => Promise<KnowledgeHit[]>;
   runSql: (sql: string) => Promise<AnalystQueryResult>;
+  getCatalogMetrics: () => Promise<Pricing>;
   getBreakEven: () => Promise<BreakEven>;
 };
 
@@ -40,6 +42,7 @@ export type RunSqlOutput =
 export const SEARCH_DOCUMENTS_TOOL = "search_documents";
 export const RUN_SQL_TOOL = "run_sql";
 export const GET_BREAK_EVEN_TOOL = "get_break_even";
+export const GET_CATALOG_METRICS_TOOL = "get_catalog_metrics";
 
 const BREAK_EVEN_STATUS: Record<BreakEvenStatus, string> = {
   ready: "Listo: estos son los números del catálogo vigente.",
@@ -72,6 +75,32 @@ export type BreakEvenOutput =
       formats?: Record<string, "currency" | "units">;
       truncated?: false;
       totales?: { gastos: string; unidades: string; ventas: string };
+    }
+  | { ok: false; reason: string };
+
+export type CatalogMetricsOutput =
+  | {
+      ok: true;
+      mode: "metrics";
+      period: string;
+      status: Pricing["status"];
+      columns: string[];
+      rows: {
+        presentacion: string;
+        costo_variable_unitario: string | null;
+        precio_sugerido: string | null;
+      }[];
+      // Model-only context: not part of the visible table's declared columns.
+      modelContext: { presentacion: string; capacidad_mensual: number | null; motivo_precio: string | null }[];
+      projectionColumns: string[];
+      skipped: string[];
+    }
+  | {
+      ok: true;
+      mode: "capacity";
+      columns: string[];
+      rows: { presentacion: string; capacidad_mensual: number | null; estado_capacidad: string }[];
+      skipped: string[];
     }
   | { ok: false; reason: string };
 
@@ -188,11 +217,99 @@ export function createChatDatosTools(deps: ChatDatosToolDeps) {
     },
   });
 
+  const getCatalogMetrics = tool({
+    description:
+      "Devuelve el costo variable unitario y el precio sugerido vigentes de cada producto o presentación. " +
+      "Usa esta herramienta para esos valores; no los reconstruyas con SQL ni a partir de los ingredientes. " +
+      "El costo variable lo calcula el motor de costos con conversión de unidades y rendimiento. " +
+      "El contexto modelContext incluye capacidad y motivo_precio para explicar por qué puede faltar el precio sugerido. " +
+      "El precio sugerido puede faltar si faltan capacidad, gastos, costo o recargo; revisa motivo_precio. " +
+      "El precio sugerido es una proyección; el costo variable es el costo calculado con los datos cargados.",
+    inputSchema: z.object({
+      mode: z.enum(["metrics", "capacity"]).default("metrics").describe(
+        "For capacity questions, choose capacity: one row per presentation, missing capacity differs from zero. Never infer presentation completeness from a product-level sum.",
+      ),
+    }),
+    execute: async ({ mode }): Promise<CatalogMetricsOutput> => {
+      try {
+        const pricing = await deps.getCatalogMetrics();
+        return mode === "capacity" ? toCatalogCapacityOutput(pricing) : toCatalogMetricsOutput(pricing);
+      } catch (err) {
+        if (err instanceof AppError) return { ok: false, reason: "No pude calcular los costos y precios del catálogo." };
+        throw err;
+      }
+    },
+    toModelOutput: ({ output }) => {
+      if (!output.ok) return { type: "json", value: { error: output.reason } };
+      if (output.mode === "capacity") {
+        return { type: "json", value: { mode: output.mode, columns: output.columns, rows: output.rows as JSONValue, skipped: output.skipped } };
+      }
+      return {
+        type: "json",
+        value: {
+          period: output.period,
+          status: output.status,
+          columns: output.columns,
+          rows: output.rows as JSONValue,
+          modelContext: output.modelContext as JSONValue,
+          projectionColumns: output.projectionColumns,
+          skipped: output.skipped,
+        },
+      };
+    },
+  });
+
   return {
     [SEARCH_DOCUMENTS_TOOL]: searchDocuments,
     [RUN_SQL_TOOL]: runSql,
+    [GET_CATALOG_METRICS_TOOL]: getCatalogMetrics,
     [GET_BREAK_EVEN_TOOL]: getBreakEven,
   };
+}
+
+function toCatalogMetricsOutput(pricing: Pricing): CatalogMetricsOutput {
+  return {
+    ok: true,
+    mode: "metrics",
+    period: pricing.period,
+    status: pricing.status,
+    columns: ["presentacion", "costo_variable_unitario", "precio_sugerido"],
+    rows: pricing.rows.map((row) => ({
+      presentacion: row.name,
+      costo_variable_unitario: row.variableUnit,
+      precio_sugerido: row.price,
+    })),
+    modelContext: pricing.rows.map((row) => ({
+      presentacion: row.name,
+      capacidad_mensual: row.capacity,
+      motivo_precio: pricingUnavailableReason(row),
+    })),
+    projectionColumns: ["precio_sugerido"],
+    skipped: pricing.skipped.map((row) => row.productName),
+  };
+}
+
+function toCatalogCapacityOutput(pricing: Pricing): CatalogMetricsOutput {
+  return {
+    ok: true,
+    mode: "capacity",
+    columns: ["presentacion", "capacidad_mensual", "estado_capacidad"],
+    rows: pricing.rows.map((row) => ({
+      presentacion: row.name,
+      capacidad_mensual: row.capacity,
+      estado_capacidad: row.capacity === null ? "Sin cargar" : row.capacity === 0 ? "Cargada en 0" : "Cargada",
+    })),
+    skipped: pricing.skipped.map((row) => row.productName),
+  };
+}
+
+function pricingUnavailableReason(row: PricingRow): string | null {
+  if (row.price !== null) return null;
+  if (row.capacity === null) return "Falta cargar capacidad mensual.";
+  if (row.capacity === 0) return "La capacidad mensual está cargada en 0.";
+  if (row.variableUnit === null) return "No se pudo calcular el costo variable.";
+  if (row.unavailableCode === "NO_MARKUP") return "Falta cargar el recargo.";
+  return "No se pudo calcular el precio sugerido.";
 }
 
 function toBreakEvenOutput(result: BreakEven): BreakEvenOutput {

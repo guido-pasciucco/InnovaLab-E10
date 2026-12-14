@@ -60,7 +60,12 @@ async function setup(overrides: Partial<ChatDatosHandlerDeps> = {}, scripted?: M
     readConfig: vi.fn(() => ENABLED),
     getUser: vi.fn(async () => user),
     createModel: vi.fn(() => model),
-    createToolDeps: vi.fn(() => ({ runSql, searchDocuments: vi.fn(async () => []), getBreakEven: vi.fn() })),
+    createToolDeps: vi.fn(() => ({
+      runSql,
+      searchDocuments: vi.fn(async () => []),
+      getCatalogMetrics: vi.fn(async () => ({ period: "2026-11", status: "no_capacity" as const, totalExpenses: "0.00", defaultMarkupPercent: null, rows: [], skipped: [] })),
+      getBreakEven: vi.fn(),
+    })),
     loadSchema: vi.fn(async () => "Vista products: Productos.\n  - name (text)"),
     today: vi.fn(() => "2026-11-23"),
     log: vi.fn(),

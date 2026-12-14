@@ -23,6 +23,9 @@ describe("buildSystemPrompt", () => {
   it("names the tools and the step limit", () => {
     expect(prompt).toContain("search_documents");
     expect(prompt).toContain("run_sql");
+    expect(prompt).toContain("get_catalog_metrics");
+    expect(prompt).toContain("mode=capacity");
+    expect(prompt).toContain("fila por presentación");
     expect(prompt).toContain("get_break_even");
     expect(prompt).toContain(`hasta ${CHAT_DATOS_MAX_STEPS} pasos`);
   });
@@ -41,6 +44,13 @@ describe("buildSystemPrompt", () => {
     expect(prompt).toContain("La pantalla ya muestra la tabla");
   });
 
+  it("routes catalog costs and suggested prices through the deterministic engine", () => {
+    expect(prompt).toContain("Usá siempre este motor en vez de calcularlos con SQL");
+    expect(prompt).toContain("el precio sugerido es una proyección");
+    expect(prompt).toContain("Si comparás CVU y precio sugerido, usá solo esta herramienta");
+    expect(prompt).toContain("no llames también a esta herramienta");
+  });
+
   it("reports the 30 row limit and the truncated flag", () => {
     expect(prompt).toContain("30 filas");
     expect(prompt).toContain("truncated");
@@ -56,10 +66,19 @@ describe("buildSystemPrompt", () => {
     expect(prompt).toContain("La adjudicación vigente de un insumo es la de fecha más reciente.");
   });
 
+  it("re-queries current account data instead of reusing an earlier answer", () => {
+    expect(prompt).toContain("Ejecutala en cada respuesta que pida esos datos");
+    expect(prompt).toContain("no copies cifras ni listas anteriores");
+    expect(prompt).toContain("consultar los datos");
+    expect(prompt).toContain("Respetá el formato que pidió el usuario");
+    expect(prompt).toContain("para que la interfaz la presente como lista");
+  });
+
   it("keeps the tone of a data assistant", () => {
     expect(prompt).toContain("una pregunta de aclaración");
     expect(prompt).toContain("No mezcles recargo, margen y contribución");
     expect(prompt).toContain("es hipotético");
+    expect(prompt).toContain("no dupliques letras");
     expect(prompt).not.toContain("Mora");
   });
 

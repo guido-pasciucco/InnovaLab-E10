@@ -23,6 +23,7 @@ export const POST = createChatDatosHandler({
     return {
       searchDocuments: (query) => searchKnowledgeService(query, embedTexts),
       runSql: (sql) => runAnalystQueryService(userId, sql),
+      getCatalogMetrics: () => getPricingService(userId),
       getBreakEven: () => getBreakEvenService(userId, { getPricing: getPricingService }),
     };
   },

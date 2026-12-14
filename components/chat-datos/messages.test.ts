@@ -2,10 +2,11 @@ import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
 
 import { CHAT_DATOS_MAX_HISTORY_MESSAGE_CHARS } from "@/lib/chat-datos/request";
-import { GET_BREAK_EVEN_TOOL, RUN_SQL_TOOL, SEARCH_DOCUMENTS_TOOL } from "@/lib/chat-datos/tools";
+import { GET_BREAK_EVEN_TOOL, GET_CATALOG_METRICS_TOOL, RUN_SQL_TOOL, SEARCH_DOCUMENTS_TOOL } from "@/lib/chat-datos/tools";
 
 import {
   BREAK_EVEN_PART,
+  CATALOG_METRICS_PART,
   GENERIC_ERROR_TEXT,
   RUN_SQL_PART,
   SEARCH_DOCUMENTS_PART,
@@ -45,6 +46,11 @@ describe("tool part names", () => {
     expect(RUN_SQL_PART).toBe(`tool-${RUN_SQL_TOOL}`);
     expect(SEARCH_DOCUMENTS_PART).toBe(`tool-${SEARCH_DOCUMENTS_TOOL}`);
     expect(BREAK_EVEN_PART).toBe(`tool-${GET_BREAK_EVEN_TOOL}`);
+    expect(CATALOG_METRICS_PART).toBe(`tool-${GET_CATALOG_METRICS_TOOL}`);
+  });
+
+  it("corrects the known duplicated-t typo in assistant text", () => {
+    expect(messageText(assistant("listt\u00e9"))).toBe("list\u00e9");
   });
 });
 
@@ -63,6 +69,42 @@ describe("messageText", () => {
 });
 
 describe("toAnswerView", () => {
+  it("keeps per-column projection markers for catalog cost results", () => {
+    const metrics = {
+      ok: true,
+      columns: ["presentacion", "costo_variable_unitario", "precio_sugerido"],
+      rows: [{ producto: "Pan lactal", costo_variable_unitario: "900.00", precio_sugerido: "1300.00" }],
+      projectionColumns: ["precio_sugerido"],
+    };
+    const view = toAnswerView(message("assistant", part({
+      type: CATALOG_METRICS_PART, toolCallId: "cm1", state: "output-available", input: {}, output: metrics,
+    })));
+
+    expect(view.queries).toHaveLength(1);
+    expect(view.queries[0]).toMatchObject({
+      isProjection: false,
+      columns: metrics.columns,
+      projectionColumns: ["precio_sugerido"],
+    });
+  });
+
+  it("marks capacity mode as a table-only overview", () => {
+    const view = toAnswerView(message("assistant", part({
+      type: CATALOG_METRICS_PART,
+      toolCallId: "cm-capacity",
+      state: "output-available",
+      input: { mode: "capacity" },
+      output: {
+        ok: true,
+        mode: "capacity",
+        columns: ["presentacion", "capacidad_mensual", "estado_capacidad"],
+        rows: [{ presentacion: "Focaccia · Unidad", capacidad_mensual: null, estado_capacidad: "Sin cargar" }],
+      },
+    })));
+
+    expect(view.queries[0]).toMatchObject({ capacityOverview: true });
+  });
+
   it("collects the text, the queries that ran and the sources without repeats", () => {
     const sources = {
       ok: true,
@@ -87,7 +129,12 @@ describe("toAnswerView", () => {
       { source: "docs/b.md", heading: "Margen" },
     ]);
     expect(view.queries).toHaveLength(1);
-    expect(view.queries[0]).toMatchObject({ sql: "select 1", columns: ["name", "margin"], truncated: false });
+    expect(view.queries[0]).toMatchObject({
+      sql: "select 1",
+      columns: ["name", "margin"],
+      truncated: false,
+      isProjection: false,
+    });
     expect(view.working).toBe(false);
   });
 
@@ -148,6 +195,7 @@ describe("toAnswerView", () => {
         columns: ["producto", "precio", "cuota", "ventas"],
         rows: [{ producto: "Alfajor", precio: "663.00", cuota: "7", ventas: "4641.00" }],
         truncated: false,
+        isProjection: true,
         // "bold" is not a known format, so producto falls back to the plain table format.
         formats: { precio: "currency", cuota: "units", ventas: "currency" },
       },

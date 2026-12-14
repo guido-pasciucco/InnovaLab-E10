@@ -6,13 +6,14 @@ import type { ReactNode } from "react";
 // Everything is built as React elements: text nodes are escaped by React, so
 // no HTML from the model ever reaches the DOM, there is no
 // dangerouslySetInnerHTML and nothing here can execute. Supported syntax is
-// deliberately small: paragraphs, bold, italic, inline code, lists and
-// headings sized for a chat bubble. Anything else (including links and raw
-// HTML) stays visible as plain text.
+// deliberately small: paragraphs, bold, italic, inline code, lists, tables
+// and headings sized for a chat bubble. Anything else (including links and
+// raw HTML) stays visible as plain text.
 
 type Block =
   | { type: "heading"; level: number; text: string }
   | { type: "list"; ordered: boolean; items: string[] }
+  | { type: "table"; headers: string[]; rows: string[][] }
   | { type: "paragraph"; text: string };
 
 const HEADING_PATTERN = /^(#{1,6})\s+(.*)$/;
@@ -45,9 +46,18 @@ export function parseHelpMarkdown(source: string): Block[] {
     flushList();
   }
 
-  for (const line of lines) {
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
     if (line.trim() === "") {
       flushAll();
+      continue;
+    }
+
+    const table = readMarkdownTableAt(lines, index);
+    if (table) {
+      flushAll();
+      blocks.push({ type: "table", headers: table.headers, rows: table.rows });
+      index = table.endIndex;
       continue;
     }
 
@@ -87,6 +97,31 @@ export function parseHelpMarkdown(source: string): Block[] {
 
   flushAll();
   return blocks;
+}
+
+function readMarkdownTableAt(lines: readonly string[], start: number): { headers: string[]; rows: string[][]; endIndex: number } | null {
+  if (!isPipeRow(lines[start]) || !isPipeRow(lines[start + 1])) return null;
+  const headers = splitPipeRow(lines[start]);
+  const separator = splitPipeRow(lines[start + 1]);
+  if (headers.length === 0 || separator.length !== headers.length || separator.some((cell) => !/^:?-{3,}:?$/.test(cell))) return null;
+
+  const rows: string[][] = [];
+  let endIndex = start + 1;
+  while (isPipeRow(lines[endIndex + 1])) {
+    const row = splitPipeRow(lines[endIndex + 1]);
+    if (row.length !== headers.length) break;
+    rows.push(row);
+    endIndex += 1;
+  }
+  return rows.length > 0 ? { headers, rows, endIndex } : null;
+}
+
+function isPipeRow(line: string | undefined): line is string {
+  return line !== undefined && line.trim().startsWith("|") && line.trim().endsWith("|");
+}
+
+function splitPipeRow(line: string): string[] {
+  return line.trim().slice(1, -1).split("|").map((cell) => cell.trim());
 }
 
 // Inline formatting: **bold**, *italic* and `code`. Unmatched markers stay
@@ -222,6 +257,23 @@ function renderBlock(block: Block, index: number, chatDatosEnabled: boolean): Re
         <p key={key} className="whitespace-pre-line">
           {renderInline(block.text, key, chatDatosEnabled)}
         </p>
+      );
+    case "table":
+      return (
+        <div key={key} className="overflow-x-auto rounded-2xl border border-border-default">
+          <table className="w-full min-w-max border-collapse text-left text-sm">
+            <thead className="bg-surface-tint text-fg">
+              <tr>{block.headers.map((cell, index) => <th key={index} scope="col" className="px-3 py-2 font-semibold">{renderInline(cell, `${key}-head-${index}`, chatDatosEnabled)}</th>)}</tr>
+            </thead>
+            <tbody>
+              {block.rows.map((row, rowIndex) => (
+                <tr key={rowIndex} className="border-t border-border-default">
+                  {row.map((cell, cellIndex) => <td key={cellIndex} className="px-3 py-2 tabular-nums text-fg">{renderInline(cell, `${key}-${rowIndex}-${cellIndex}`, chatDatosEnabled)}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       );
   }
 }

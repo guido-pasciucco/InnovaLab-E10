@@ -102,6 +102,7 @@ export function streamChatDatosAnswer(options: ChatDatosAgentOptions): ReadableS
         throw err;
       }
     },
+    getCatalogMetrics: async () => options.deps.getCatalogMetrics(),
   });
 
   const result = streamText({

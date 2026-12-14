@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatChartValue, formatTableValue } from "./format";
+import { formatChartValue, formatColumnLabel, formatResultValue, formatTableValue } from "./format";
 
 describe("formatTableValue", () => {
   it("writes a money column in pesos, even when it arrived as text", () => {
@@ -62,5 +62,49 @@ describe("formatChartValue", () => {
     expect(formatChartValue(Number.NaN, "number")).toBe("—");
     expect(formatChartValue(true, "number")).toBe("Sí");
     expect(formatChartValue(false, "number")).toBe("No");
+  });
+});
+
+describe("formatResultValue", () => {
+  it("formats known money columns and localizes behavior values", () => {
+    expect(formatResultValue("600000.00", "amount_period", "number")).toBe("$ 600.000,00");
+    expect(formatResultValue("fixed", "behavior", "number")).toBe("Fijo");
+    expect(formatResultValue("indirect", "traceability", "number")).toBe("Indirecto");
+  });
+
+  it("uses an explicit format before the inferred display format", () => {
+    expect(formatResultValue("7", "cuota", "number", "units")).toBe("7 u.");
+  });
+
+  it("localizes analyst aliases and additional currency columns", () => {
+    expect(formatResultValue("1200.00", "unit_price", "number")).toBe("$ 1.200,00");
+    expect(formatResultValue("fixed", "comportamiento", "number")).toBe("Fijo");
+    expect(formatResultValue("indirect", "trazabilidad", "number")).toBe("Indirecto");
+    expect(formatColumnLabel("supplier_name")).toBe("Proveedor");
+    expect(formatColumnLabel("tender_number")).toBe("Número de licitación");
+    expect(formatColumnLabel("costo_variable_unitario")).toBe("Costo variable unitario");
+    expect(formatColumnLabel("recargo")).toBe("Recargo");
+    expect(formatColumnLabel("unmapped_field")).toBe("Dato");
+    expect(formatResultValue("12.5", "percentage", "number")).toBe("12,5 %");
+    expect(formatResultValue("30.00", "recargo", "number")).toBe("30 %");
+    expect(formatResultValue("1016522.10", "costo_variable_unitario", "number")).toBe("$ 1.016.522,10");
+    expect(formatResultValue("2026-12-03", "due_date", "number")).toBe("03/12/2026");
+  });
+
+  it("localizes analyst schema fields and formats their values by meaning", () => {
+    const columns = [
+      "default_markup_percent", "decrement_percent", "delivery_terms", "issued_at", "line_total",
+      "markup_percent", "negotiation_requested_at", "number", "purchase_quantity", "purchase_unit",
+      "payment_terms", "reference_price", "round", "round_count", "round_hours", "sku_or_slug",
+      "specs", "starting_price", "starts_at", "ends_at", "cancelled_at", "updated_at",
+      "supply_kind", "units_per_presentation",
+    ];
+    for (const column of columns) expect(formatColumnLabel(column), column).not.toBe("Dato");
+
+    expect(formatResultValue("30.00", "default_markup_percent", "number")).toBe("30 %");
+    expect(formatResultValue("1200.00", "line_total", "number")).toBe("$ 1.200,00");
+    expect(formatResultValue("500", "purchase_quantity", "number", undefined, { purchase_unit: "g" })).toBe("500 g");
+    expect(formatResultValue("2", "round", "number")).toBe("2.ª");
+    expect(formatResultValue("2026-12-13T18:30:00.000Z", "starts_at", "number")).toBe("13/12/2026, 18:30 UTC");
   });
 });

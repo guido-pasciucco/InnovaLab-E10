@@ -15,7 +15,7 @@ import {
 
 import type { ChartCell, ResolvedChart } from "@/lib/chat-datos/chart-spec";
 
-import { formatChartValue } from "./format";
+import { formatChartValue, formatColumnLabel } from "./format";
 import { ResultTable } from "./result-table";
 
 // Same palette as the break-even chart, so both read as one product.
@@ -85,6 +85,7 @@ export function ChartView({ chart }: { chart: ResolvedChart }) {
                 key={column}
                 type="monotone"
                 dataKey={column}
+                name={formatColumnLabel(column)}
                 stroke={SERIES_COLORS[index % SERIES_COLORS.length]}
                 strokeWidth={2.5}
                 dot={data.length <= 24}
@@ -105,6 +106,7 @@ export function ChartView({ chart }: { chart: ResolvedChart }) {
               <Bar
                 key={column}
                 dataKey={column}
+                name={formatColumnLabel(column)}
                 fill={SERIES_COLORS[index % SERIES_COLORS.length]}
                 radius={chart.type === "histogram" ? 0 : [6, 6, 0, 0]}
                 isAnimationActive={false}

@@ -51,6 +51,19 @@ expect(ordered).toContain(">segundo</li>");
     expect(html).toContain("linea uno\nlinea dos");
   });
 
+  it("renders complete Markdown tables with every column", () => {
+    const html = render(
+      "| Presentación | CVU | Precio sugerido | Margen |\n" +
+      "|---|---|---|---|\n" +
+      "| Pan lactal | $ 1.161,26 | $ 30.031,64 | $ 28.870,38 |",
+    );
+    expect(html).toContain("<table");
+    expect(html).toContain("<th");
+    expect(html).toContain("Margen");
+    expect(html).toContain("$ 28.870,38");
+    expect(html).not.toContain("| Presentación |");
+  });
+
   it("renders inline code", () => {
     const html = render("El total es `1.234`.");
     expect(html).toContain("<code");
