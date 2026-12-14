@@ -169,6 +169,11 @@ h4 {
   color-scheme: light;
 }
 
+/* The data chat uses the document scrollbar like the other business pages. */
+.business-content:has([data-chat-datos-page]) {
+  padding-bottom: 0;
+}
+
 /* Safety net for native buttons not yet migrated to `Button` (#328). */
 button:not(:disabled) {
   cursor: pointer;

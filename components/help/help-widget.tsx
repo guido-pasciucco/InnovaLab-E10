@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import { ArrowUp, X } from "lucide-react";
+import { usePathname } from "next/navigation";
 import {
   useEffect,
   useRef,
@@ -145,6 +146,7 @@ function HelpWidgetSession({
   userId,
   chatDatosEnabled = false,
 }: Pick<HelpWidgetProps, "preview" | "userId" | "chatDatosEnabled">) {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [greetingVisible, setGreetingVisible] = useState(false);
   const [avatarHovered, setAvatarHovered] = useState(false);
@@ -161,6 +163,23 @@ function HelpWidgetSession({
   const launcherRef = useRef<HTMLButtonElement>(null);
   const loadedRef = useRef(false);
   const requestGuardRef = useRef(createHelpRequestGuard());
+
+  // Mora's floating panel can cover the chat composer on narrow screens.
+  useEffect(() => {
+    function closeOnNarrowChat() {
+      if (
+        pathname === "/chat-datos" &&
+        window.matchMedia("(max-width: 1120px)").matches
+      ) {
+        setOpen(false);
+        setGreetingVisible(false);
+      }
+    }
+
+    closeOnNarrowChat();
+    window.addEventListener("resize", closeOnNarrowChat);
+    return () => window.removeEventListener("resize", closeOnNarrowChat);
+  }, [pathname]);
 
   // Cancelar solicitudes al desmontar el componente.
   useEffect(() => {
@@ -411,7 +430,7 @@ function HelpWidgetSession({
   }
 
   return (
-    <div ref={viewportContainerRef} className="pointer-events-none fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-[70] flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-3 sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:right-[max(1rem,env(safe-area-inset-right))] sm:max-w-[calc(100vw-2rem)]">
+    <div data-help-widget ref={viewportContainerRef} className="pointer-events-none fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-[70] flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-3 sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:right-[max(1rem,env(safe-area-inset-right))] sm:max-w-[calc(100vw-2rem)]">
       {open && (
         <section
           ref={chatPanelRef}
@@ -578,6 +597,7 @@ function HelpWidgetSession({
       {/* Botón flotante: solo la mascota, sin recuadro */}
       <Button variant="ghost" size="md"
         ref={launcherRef}
+        data-mora-launcher
         type="button"
         aria-expanded={open}
         aria-controls={open ? "mora-chat" : undefined}

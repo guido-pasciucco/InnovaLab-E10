@@ -29,7 +29,7 @@ export default async function FlowOneLayout({ children }: { children: ReactNode 
         chatDatosEnabled={chatDatosEnabled}
         currentMonthLabel={currentMonthLabel}
       />
-      <div className="min-w-0 max-w-full flex-1 pb-20 md:pl-56">
+      <div className="business-content min-w-0 max-w-full flex-1 pb-20 md:pl-56">
         <AppNavbar
           chatDatosEnabled={chatDatosEnabled}
         currentMonthLabel={currentMonthLabel}
