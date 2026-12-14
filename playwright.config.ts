@@ -57,6 +57,12 @@ export default defineConfig({
     // inlined and used at runtime.
     // Test-only keys (the Admin secret) are stripped: the app must never
     // run with admin privileges during the suite.
-    env: { ...appEnv, NEXT_TELEMETRY_DISABLED: "1" },
+    env: {
+      ...appEnv,
+      // The chat UI E2E suite exercises the protected route even when the
+      // developer's .env.test does not opt into the feature by default.
+      CHAT_DATOS_ENABLED: "true",
+      NEXT_TELEMETRY_DISABLED: "1",
+    },
   },
 });

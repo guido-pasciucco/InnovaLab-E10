@@ -79,6 +79,17 @@ export function ChatDatosChat() {
     writeChatSession(messages);
   }, [empty, messages]);
 
+  // Resize for typed, pasted, and dictated text alike.
+  useLayoutEffect(() => {
+    const textarea = inputRef.current;
+    if (!textarea) return;
+
+    textarea.style.height = "auto";
+    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+    const maxHeight = Math.min(viewportHeight * 0.8, 768);
+    textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
+  }, [input]);
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [messages, waiting]);
@@ -162,7 +173,7 @@ export function ChatDatosChat() {
   }
 
   const composer = (
-    <form onSubmit={handleSubmit} className="w-full space-y-2">
+    <form onSubmit={handleSubmit} className="w-full space-y-1 sm:space-y-2">
       <FormBanner message={errorText ?? micMessage} />
       <p className="flex items-start gap-2 text-xs leading-5 text-fg-muted">
         <TriangleAlert aria-hidden="true" size={14} className="mt-0.5 shrink-0" />
@@ -181,13 +192,7 @@ export function ChatDatosChat() {
           maxLength={CHAT_DATOS_MAX_QUESTION_CHARS}
           autoComplete="off"
           placeholder={listening ? "Te escucho…" : "Escribí tu pregunta"}
-          onChange={(event) => {
-            setInput(event.target.value);
-            event.currentTarget.style.height = "auto";
-            const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-            const maxHeight = Math.min(viewportHeight * 0.8, 768);
-            event.currentTarget.style.height = `${Math.min(event.currentTarget.scrollHeight, maxHeight)}px`;
-          }}
+          onChange={(event) => setInput(event.target.value)}
           onKeyDown={handleKeyDown}
           className="block w-full max-h-[min(80dvh,48rem)] min-h-16 resize-none bg-transparent px-1 py-2.5 text-base leading-6 text-fg outline-none placeholder:text-fg-muted"
         />
@@ -224,7 +229,7 @@ export function ChatDatosChat() {
         </div>
       </div>
       {!empty && (
-        <div className="flex justify-end">
+        <div className="flex justify-start">
           <Button variant="ghost" size="md"
             type="button"
             onClick={reset}
@@ -242,20 +247,20 @@ export function ChatDatosChat() {
   return (
     <section aria-label="Chat con tus datos" className="flex flex-col">
       {empty ? (
-        <div className="flex flex-col items-center gap-6 py-6 sm:py-10">
+        <div className="flex flex-col items-center gap-3 py-2 sm:gap-6 sm:py-10">
           <div className="w-full max-w-3xl space-y-2 text-center">
-            <p className="text-3xl font-semibold text-fg">Hola, ¿qué querés saber?</p>
-            <p className="text-base text-fg-muted">
+            <p className="text-2xl font-semibold text-fg sm:text-3xl">Hola, ¿qué querés saber?</p>
+            <p className="text-sm text-fg-muted sm:text-base">
               Preguntame por tus productos, insumos y gastos, o cómo funciona la calculadora.
             </p>
           </div>
-          <ul className="grid w-full max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2" aria-label="Preguntas de ejemplo">
+          <ul className="grid w-full max-w-3xl grid-cols-2 gap-2 sm:gap-3" aria-label="Preguntas de ejemplo">
             {SUGGESTIONS.map((suggestion) => (
               <li key={suggestion}>
                 <Button variant="outline" size="md"
                   type="button"
                   onClick={() => ask(suggestion)}
-                  className="flex! min-h-16! w-full! cursor-pointer! items-center! rounded-2xl! border! border-border-default! bg-surface! px-4! py-3! text-left! text-sm! font-semibold! text-brand-green-700! hover:bg-brand-green-50! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-focus!"
+                  className="flex! min-h-14! w-full! cursor-pointer! items-center! rounded-2xl! border! border-border-default! bg-surface! px-2! py-2! text-left! text-xs! font-semibold! text-brand-green-700! hover:bg-brand-green-50! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-focus! sm:min-h-16! sm:px-4! sm:py-3! sm:text-sm!"
                 >
                   {suggestion}
                 </Button>
@@ -290,7 +295,7 @@ export function ChatDatosChat() {
             )}
             <li ref={endRef} aria-hidden="true" className="scroll-mb-48" />
           </ol>
-          <div className="sticky bottom-0 z-20 bg-surface-tint pt-2 pb-4">{composer}</div>
+          <div className="sticky bottom-0 z-20 bg-surface-tint pt-2 pb-12">{composer}</div>
         </>
       )}
     </section>
